@@ -77,6 +77,7 @@ _GLADOS = {
         "Stale air, stale ideas. Only one of those is fixed by a window.",
         "The air is tired. One tired thing in this room was already plenty.",
         "Fresh air won't make you interesting. But it would be a start.",
+        "Your last three decisions were made on this air. That explains a great deal.",
     ),
     "fine": (
         "It wanted to feel useful. Let it have this.",
@@ -93,6 +94,7 @@ _GLADOS = {
         "neurotoxin. I'm not cruel. I'm efficient.",
         "Suffocating slowly, by choice. If you'd asked, I'd have warmed up the neurotoxin. "
         "I do take requests.",
+        "Still in this air. Your last three decisions were made on it. So was this one.",
     ),
 }
 

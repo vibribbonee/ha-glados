@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3
+
+- "Your last three decisions were made on this air" now also comes with stale air and ignored reminders, not only at critical levels.
+
 ## 0.14.2
 
 - **Neurotoxin, in character.** An ignored CO2 reminder gets the offer: "If I'd known you wanted to suffocate, I would have gladly warmed up the neurotoxin. It's faster. And it smells nicer."
