@@ -50,7 +50,7 @@ from .const import (
     VOICE_ANNOUNCER,
     VOICE_GLADOS,
 )
-from .people import people_home, person_area
+from .people import people_home, person_area, preferred_temperature
 from .registry import area_of, label_entities
 from .rooms import RoomContext, describe
 from .setpieces import (
@@ -140,6 +140,15 @@ class Character:
 
     # Comfort --------------------------------------------------------------------
 
+    def _comfort_band(self, ctx: RoomContext) -> tuple[float, float]:
+        """Too cold below, too warm above: the house's, or around what the room's people like."""
+        liked = [t for p in people_home(self.hass) if p.name in ctx.people
+                 and (t := preferred_temperature(self.hass, p)) is not None]
+        if liked:
+            middle = sum(liked) / len(liked)
+            return middle - 1.5, middle + 2.5
+        return float(self.options.get(CONF_COLD_BELOW, 16)), float(self.options.get(CONF_WARM_ABOVE, 25))
+
     def _recent_answer(self, key: str, kind: str, now: datetime) -> bool:
         raw = self.data.memory.get(key)
         at = self.data.memory.stored_at(key)
@@ -160,10 +169,11 @@ class Character:
             return None
         heat_on = any(self.hass.states.is_state(e, s) for e in ctx.heaters for s in _HEAT_ON)
         cool_on = any(self.hass.states.is_state(e, s) for e in ctx.coolers for s in _COOL_ON)
-        if t < float(self.options.get(CONF_COLD_BELOW, 16)) and ctx.heaters and not heat_on \
+        cold, warm = self._comfort_band(ctx)
+        if t < cold and ctx.heaters and not heat_on \
                 and not ctx.open_windows:
             kind, devices = "heat", ctx.heaters
-        elif t > float(self.options.get(CONF_WARM_ABOVE, 25)) and ctx.coolers and not cool_on:
+        elif t > warm and ctx.coolers and not cool_on:
             kind, devices = "cool", ctx.coolers
         else:
             return None

@@ -50,6 +50,7 @@ from .people import (
     phones,
     sleep_goal_hours,
     usual_bedtime,
+    wake_time,
 )
 from .registry import area_of, label_entities
 from .rooms import describe
@@ -104,6 +105,14 @@ def bedtime_for(hass: HomeAssistant, options: dict[str, Any], person: Person,
         target, last_call = alarm - goal, alarm - minimum
         bed = stepped(hass, person.entity_id, target, last_call) if steps else target
         return Bedtime(person, bed, last_call, alarm, target)
+    if wake := parse_time(wake_time(hass, person)):
+        # No alarm, but their profile says when they get up: count back from that.
+        up = datetime.combine(now.date(), wake, tzinfo=now.tzinfo)
+        if up - goal + timedelta(hours=6) < now:
+            up += timedelta(days=1)
+        target, last_call = up - goal, up - minimum
+        bed = stepped(hass, person.entity_id, target, last_call) if steps else target
+        return Bedtime(person, bed, last_call, None, target)
     usual = parse_time(usual_bedtime(hass, person, str(options.get(CONF_USUAL_BEDTIME) or "")))
     if usual is None:
         return Bedtime(person, None, None, None)

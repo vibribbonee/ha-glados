@@ -47,6 +47,8 @@ from .const import (
 from .dates import days_away, parse_time, resolve_date, resolve_moment, spoken_date
 from .people import (
     Person,
+    names_of,
+    people_profiles,
     all_people,
     android_phone_alarms,
     async_set_leave,
@@ -265,7 +267,7 @@ def writable_calendars(hass: HomeAssistant, person: Person | None = None) -> lis
         if int(s.attributes.get(ATTR_SUPPORTED_FEATURES) or 0) & CalendarEntityFeature.CREATE_EVENT
     ]
     labelled = label_entities(hass, LABEL_GLADOS)
-    names = {person.name.lower(), person.slug.lower()} if person else set()
+    names = names_of(person) if person else set()
 
     def theirs(state) -> bool:
         text = f"{state.entity_id} {state.name}".lower()
@@ -793,6 +795,7 @@ class GladosAPI(llm.API):
             f"{file}"
             + (f"\nHouse notes: {notes_text}" if (notes_text := str(
                 self.data.options.get(CONF_HOUSE_NOTES) or "").strip()) else "")
+            + (f"\n{shared}" if (shared := people_profiles(self.hass)) else "")
             + (f"\n{house_state(self.hass)}" if self.data.options.get(CONF_LIVE_HOUSE, True) else "")
         )
 

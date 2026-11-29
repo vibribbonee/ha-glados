@@ -34,7 +34,7 @@ from homeassistant.util import dt as dt_util
 from .announce import AnnounceRequest
 from .briefing import delivery_calendars
 from .const import CONF_EVENT_LEAD, CONF_EVENT_TRAVEL, CONF_TOMORROW_AT_BEDTIME, VOICE_ANNOUNCER
-from .people import Person, people_home, person_area, phones, real_people
+from .people import Person, names_of, people_home, person_area, phones, real_people
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -107,7 +107,7 @@ def _owners(hass: HomeAssistant, calendar: str) -> list[Person]:
     text = f"{calendar} {state.name if state else ''}".lower()
     return [p for p in real_people(hass)
             if any(re.search(rf"(^|[^a-z]){re.escape(n)}([^a-z]|$)", text)
-                   for n in {p.name.lower(), p.slug.lower()} if n)]
+                   for n in names_of(p))]
 
 
 class Events:

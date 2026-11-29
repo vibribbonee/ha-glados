@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .bedtime import bedtime_for
 from .const import DOMAIN
-from .people import Person, real_people
+from .people import Person, _person, real_people
 
 UPDATE_EVERY = timedelta(minutes=1)
 
@@ -90,7 +90,7 @@ class BedtimeSensor(SensorEntity):
         state = self.hass.states.get(self._person)
         if state is None:
             return
-        person = Person(state.entity_id, state.name, state.state)
+        person = _person(state)
         bt = bedtime_for(self.hass, {**self._entry.options}, person)
         value: datetime | None = bt.bedtime if self._kind == "bedtime" else bt.last_call
         self._attr_native_value = value

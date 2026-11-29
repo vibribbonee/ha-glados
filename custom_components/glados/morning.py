@@ -53,6 +53,8 @@ from .people import (
     has_leave_helper,
     leave_time,
     age_on,
+    names_of,
+    pronoun,
     people_in_area,
     person_birthday,
     person_area,
@@ -98,7 +100,7 @@ def birthday_names(option: str, person: Person) -> list[str]:
 
     Setting format: "nico: Sjors, Nico; byte: Bee".
     """
-    names = {person.name.lower(), person.slug.lower()}
+    names = names_of(person)
     for part in (option or "").split(";"):
         key, _, value = part.partition(":")
         if key.strip().lower() in names:
@@ -352,9 +354,11 @@ class Mornings:
             slept = self.slept_minutes(person, now)
             spoken = await async_say(self.hass, options, facts, task=TASK.format(name=name),
                                      context=context)
-            others = [p.name.capitalize() for p in real_people(self.hass)
+            others = [p for p in real_people(self.hass)
                       if p.entity_id != person.entity_id and await self._birthday(p)]
-            notice = birthday_notice(others) + " " if others else ""
+            notice = birthday_notice(
+                [p.name.capitalize() for p in others],
+                them=pronoun(others[0]) if len(others) == 1 else "them") + " " if others else ""
             if slept is not None:
                 down = self.data.memory.stored_at(f"asleep {person.entity_id}")
                 if down is not None and not satellite:  # a test greeting is not a night

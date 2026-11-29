@@ -468,7 +468,7 @@ _BIRTHDAY_OPENING = (
 _BIRTHDAY_NOTICE = (
     "Notice. Today is {name}'s birthday. Appropriate celebration is expected of all "
     "test subjects. Cake has been scheduled. Cake is not guaranteed.",
-    "Notice. {name} has completed another year. Please congratulate them at your "
+    "Notice. {name} has completed another year. Please congratulate {them} at your "
     "earliest convenience. Failure to do so will be noted.",
 )
 
@@ -478,10 +478,12 @@ def birthday_opening(name: str, rng: random.Random | None = None) -> str:
     return (rng or random).choice(_BIRTHDAY_OPENING).format(name=name)
 
 
-def birthday_notice(names: list[str], rng: random.Random | None = None) -> str:
-    """The Announcer to someone else waking up on a birthday."""
+def birthday_notice(names: list[str], rng: random.Random | None = None,
+                    them: str = "them") -> str:
+    """The Announcer to someone else waking up on a birthday. `them`: their object pronoun."""
     who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    return (rng or random).choice(_BIRTHDAY_NOTICE).format(name=who)
+    them = them if len(names) == 1 else "them"
+    return (rng or random).choice(_BIRTHDAY_NOTICE).format(name=who, them=them)
 
 
 # Bedtime. Fixed lines: the moment a small model goes soft.

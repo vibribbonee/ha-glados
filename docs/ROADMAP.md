@@ -31,6 +31,14 @@ Features that read another integration (trains, parcels, a 3D printer) become **
 - [ ] **Music Assistant**: music by voice, party volume.
 - [ ] **Focus timer**: quiet during a focus session.
 
+## Her panel
+
+A GLaDOS panel in the Home Assistant sidebar, after modules:
+
+- What she said, and why she stayed quiet; the sleep log per person; people; her settings.
+- A module store: the built-in modules, switched on and set up there, and a list of third-party add-ons. Those are installed through HACS, never downloaded by GLaDOS herself: HACS already handles downloads, updates and trust.
+- The look: a clinical test-facility feel (white, thin grey rules, signage-style pictograms, numbered "chamber" headers, one orange and one blue accent), with our own pictograms and wording. No Aperture name or logo, no game art, icons, sounds or fonts: those are Valve's.
+
 ## Done recently
 
 - Calendar events before they start, tomorrow at bedtime, birthdays with the Announcer and the age (0.14.0).

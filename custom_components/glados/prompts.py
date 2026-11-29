@@ -122,7 +122,14 @@ def persona(hass: HomeAssistant, home_town: str = "") -> str:
     """Her full character, with this home's town, people and time."""
     from .people import real_people  # people imports nothing from here
 
-    names = sorted(p.name.capitalize() for p in real_people(hass))
+    def label(p) -> str:  # "Nico (he/him)" with a profile's pronouns
+        state = hass.states.get(p.entity_id)
+        shown = state.attributes.get("pronouns") if state else None
+        if not shown and p.pronouns:
+            shown = f"{p.pronouns[0]}/{p.pronouns[1]}"
+        return f"{p.name.capitalize()} ({shown})" if shown else p.name.capitalize()
+
+    names = sorted(label(p) for p in real_people(hass))
     if len(names) == 1:
         people = f"The occupant is {names[0]}. "
     elif names:

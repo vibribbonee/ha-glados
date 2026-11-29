@@ -50,8 +50,10 @@ class Person:
     """A person entity, with the slug their own helpers are named after."""
 
     entity_id: str
-    name: str
+    name: str  # what she calls them: their preferred name when a profile gives one
     state: str
+    aliases: tuple[str, ...] = ()  # every name they go by: entity name, preferred, nicknames
+    pronouns: tuple[str, str, str, str] = ()  # subject, object, possessive, reflexive
 
     @property
     def slug(self) -> str:
@@ -70,7 +72,41 @@ class Person:
 
 
 def _person(state: State) -> Person:
-    return Person(state.entity_id, state.name, state.state)
+    """A person, with what a profile puts on their entity (Person Profiles, say).
+
+    Read live from the entity's attributes and never required: without a profile
+    it is their entity name and no pronouns.
+    """
+    attrs = state.attributes
+    preferred = str(attrs.get("preferred_name") or "").strip()
+    nicknames = attrs.get("nicknames") or []
+    if isinstance(nicknames, str):
+        nicknames = [n.strip() for n in nicknames.split(",")]
+    names = [n for n in (state.name, preferred, *nicknames) if n]
+    forms = tuple(str(attrs.get(k) or "").strip() for k in (
+        "pronoun_subject", "pronoun_object", "pronoun_possessive", "pronoun_reflexive"))
+    return Person(state.entity_id, preferred or state.name, state.state,
+                  aliases=tuple(dict.fromkeys(n.strip() for n in names if n.strip())),
+                  pronouns=forms if all(forms) else ())
+
+
+def names_of(person: Person) -> set[str]:
+    """Every name a person goes by, lowercased, with their object id."""
+    return {n.lower() for n in (person.name, *person.aliases, person.slug) if n}
+
+
+def pronoun(person: Person, form: str = "object") -> str:
+    """their / them / they / themselves for this person; "they" forms without a profile."""
+    forms = dict(zip(("subject", "object", "possessive", "reflexive"),
+                     person.pronouns or ("they", "them", "their", "themselves")))
+    return forms[form]
+
+
+def profile(hass: HomeAssistant, person: Person, key: str) -> Any:
+    """One shared profile field from the person entity, or None."""
+    state = hass.states.get(person.entity_id)
+    value = state.attributes.get(key) if state else None
+    return None if value in (None, "", []) else value
 
 
 def all_people(hass: HomeAssistant) -> list[Person]:
@@ -167,14 +203,15 @@ def people_in_area(hass: HomeAssistant, area_id: str) -> list[Person]:
 
 
 def phones(hass: HomeAssistant, person: Person) -> list[str]:
-    """Notify entities of a person's phones (not their headset or watch)."""
-    return sorted(
-        {
-            e
-            for e in _device_matches(hass, person, _NOTIFY)
-            if not _NOT_A_PHONE.search(e)
-        }
-    )
+    """Where a person's pushes go: their profile's notify entity first, then their phones.
+
+    Phones are the notify entities of their tracked devices (not a headset or watch).
+    """
+    own = profile(hass, person, "notify_entity")
+    found = sorted({e for e in _device_matches(hass, person, _NOTIFY) if not _NOT_A_PHONE.search(e)})
+    if isinstance(own, str) and own.startswith("notify.") and hass.states.get(own) is not None:
+        return [own] + [e for e in found if e != own]
+    return found
 
 
 def android_phones(hass: HomeAssistant, person: Person) -> list[str]:
@@ -247,7 +284,7 @@ def resolve_person(
     wanted = (name or "").strip().lower()
     if wanted:
         for p in people:
-            if wanted in (p.entity_id, p.slug, p.name.lower()):
+            if wanted == p.entity_id or wanted in names_of(p):
                 return p
         return None
     if user_id:
@@ -371,8 +408,25 @@ def sleep_goal_hours(hass: HomeAssistant, person: Person, default: float = 8) ->
 
 
 def usual_bedtime(hass: HomeAssistant, person: Person, default: str = "") -> str:
-    """Their own "Usual bedtime <name>" (HH:MM:SS), else the house setting."""
-    return _own_value(hass, "time", USUAL_BEDTIME_UNIQUE.format(person.entity_id)) or default
+    """Their own "Usual bedtime <name>" (HH:MM:SS), else their profile's, else the house's."""
+    own = _own_value(hass, "time", USUAL_BEDTIME_UNIQUE.format(person.entity_id))
+    shared = profile(hass, person, "bedtime")
+    return own or (str(shared) if shared else "") or default
+
+
+def wake_time(hass: HomeAssistant, person: Person) -> str:
+    """When their profile says they get up (HH:MM:SS), or "" when it doesn't."""
+    value = profile(hass, person, "wake_time")
+    return str(value) if value else ""
+
+
+def preferred_temperature(hass: HomeAssistant, person: Person) -> float | None:
+    """The room temperature their profile says they like, or None."""
+    value = profile(hass, person, "preferred_temperature")
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 _DISTANCE_SENSOR = re.compile(r"^sensor\..*_distance$")
@@ -449,3 +503,37 @@ def age_on(born: date, day: date) -> int | None:
     if born.year < 1900:
         return None
     return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
+
+
+_TASTES = (
+    ("diet", "diet"), ("allergies", "allergic to"), ("intolerances", "intolerant of"),
+    ("dislikes", "dislikes"), ("favourite_foods", "likes eating"),
+    ("favourite_artists", "listens to"), ("music_genres", "music"), ("languages", "speaks"),
+)
+PROFILES_MAX = 700  # characters in her instructions
+
+
+def people_profiles(hass: HomeAssistant) -> str:
+    """What the people who live here shared about themselves, for her instructions.
+
+    From their profiles (Person Profiles, say): pronouns, food, music. Only what
+    is on the entity, which is only what they chose to share. Empty without any.
+    """
+    lines = []
+    for person in real_people(hass):
+        state = hass.states.get(person.entity_id)
+        if state is None:
+            continue
+        bits = []
+        if shown := state.attributes.get("pronouns"):
+            bits.append(str(shown))
+        for key, said in _TASTES:
+            value = state.attributes.get(key)
+            if isinstance(value, (list, tuple)):
+                value = ", ".join(str(v) for v in value if v)
+            if value:
+                bits.append(f"{said} {value}")
+        if bits:
+            lines.append(f"{person.name.capitalize()}: {'; '.join(bits)}.")
+    text = " ".join(lines)
+    return f"About the people here: {text}"[:PROFILES_MAX] if text else ""

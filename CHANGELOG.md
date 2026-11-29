@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0
+
+### New: person profiles
+GLaDOS reads what a profile puts on a person entity (such as the Person Profiles integration), live and only what each person shares. Without one, everything works as before.
+
+- **Names:** she calls people by their `preferred_name`, and knows them by every name (`nicknames`, the entity name), for calendars, reminders and birthdays. This replaces the Birthday names setting.
+- **Pronouns:** used when she talks about someone ("Please congratulate him"), and each occupant's are in her instructions ("Sjors (he/him)").
+- **Birthday and age:** from `birthday`, as since 0.14.
+- **Bedtime:** with no phone alarm, a profile's `wake_time` sets the bedtime (wake time minus sleep goal, stepped as usual). A profile's `bedtime` is their usual bedtime unless they set their own in GLaDOS.
+- **Comfort:** offers to heat or cool around the `preferred_temperature` of whoever is in the room.
+- **Pushes** go to a profile's `notify_entity` first.
+- **Her model knows** each person's diet, allergies, intolerances, dislikes, favourite foods and music, so a recipe or a playlist fits who asked.
+
 ## 0.14.3
 
 - "Your last three decisions were made on this air" now also comes with stale air and ignored reminders, not only at critical levels.
