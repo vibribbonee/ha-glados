@@ -30,6 +30,9 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_ALARM_BACKUP,
+    CONF_EVENT_LEAD,
+    CONF_EVENT_TRAVEL,
+    CONF_TOMORROW_AT_BEDTIME,
     CONF_APPLIANCES,
     CONF_ANNOUNCER_VOICE,
     CONF_BEDTIME,
@@ -180,6 +183,9 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_LEAVE_HEADS_UP, True, _number(0, 120, 5, "min"), int),
         (CONF_ROUTINE_MINUTES, True, _number(5, 180, 5, "min"), int),
         (CONF_ALARM_BACKUP, True, _number(1, 60, 1, "min"), int),
+        (CONF_EVENT_LEAD, True, _number(0, 240, 5, "min"), int),
+        (CONF_EVENT_TRAVEL, True, _number(0, 240, 5, "min"), int),
+        (CONF_TOMORROW_AT_BEDTIME, True, SWITCH, bool),
     ],
     "nights": [
         (CONF_MORNING, True, SWITCH, bool),

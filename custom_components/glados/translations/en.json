@@ -121,6 +121,9 @@
               "leave_heads_up_minutes": "Leave heads-up",
               "routine_minutes": "Default morning routine",
               "alarm_backup_minutes": "Alarm backup after",
+              "event_heads_up_minutes": "Event heads-up",
+              "event_travel_minutes": "Travel to events",
+              "tomorrow_at_bedtime": "Tomorrow at bedtime",
               "welcome_home": "Welcome home",
               "appliance_notices": "Appliance notices"
             },
@@ -129,6 +132,9 @@
               "leave_heads_up_minutes": "Minutes before a person's leave time that the Announcer gives a heads-up. At the time itself it says leave now, with what is still on and open. 0: only leave now.",
               "routine_minutes": "Minutes from alarm to the door, for people without their own Morning routine helper.",
               "alarm_backup_minutes": "A morning alarm on a phone that has not been dismissed by then, or a phone that is off or never showed the alarm, rings on the room's speaker.",
+              "event_heads_up_minutes": "Minutes before a timed calendar event starts that she says so. An event's own reminder wins, written in its title or description: \"remind 30m\", \"remind 1h\", \"⏰ 45\"; \"no reminder\" for none. 0: only events with their own reminder.",
+              "event_travel_minutes": "Added for an event with a location, said as time to leave.",
+              "tomorrow_at_bedtime": "The \"bedtime in an hour\" nudge names tomorrow's appointments from their own and the shared calendars. Off: only events that ask, with \"remind night before\" in their title or description.",
               "welcome_home": "Coming home after at least an hour away: how long they were gone, the reminders that came due while they were out, and what is still on or open.",
               "appliance_notices": "Label a power sensor glados_appliance (a washing machine's smart plug, say). When it has run for ten minutes and then goes idle, she says the cycle is done, with how long it took."
             }

@@ -47,6 +47,7 @@ from .bedtime import Bedtimes
 from .character import Character
 from .morning import Mornings
 from .ducking import Ducking
+from .events import Events
 from .reminders import Reminders
 from .safety import Safety, fire_risks
 from .welcome import Welcome
@@ -228,6 +229,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("air and windows", air.async_tick)
     heart.add("her own initiative", Character(hass, run).async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)
+    heart.add("calendar events", Events(hass, run).async_tick)
     heart.add("appliances", Appliances(hass, run).async_tick)
     run.ducking = Ducking(hass, run)
     entry.async_on_unload(run.ducking.start())

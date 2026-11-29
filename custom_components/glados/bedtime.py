@@ -54,6 +54,7 @@ from .people import (
 from .registry import area_of, label_entities
 from .rooms import describe
 from .setpieces import bedtime_glados, last_call_lines
+from .events import tomorrow_line
 from .sleep import stepped
 
 if TYPE_CHECKING:
@@ -203,7 +204,8 @@ class Bedtimes:
         bed = bt.bedtime.strftime("%H:%M") if bt.bedtime else ""
         if kind == "heads_up":
             brief = await async_briefing(self.hass, self.data.options, False, area)
-            line = f"Bedtime is in an hour, at {bed}. {brief['say']}".strip()
+            tomorrow = await tomorrow_line(self.hass, self.data.options, person)
+            line = " ".join(p for p in (f"Bedtime is in an hour, at {bed}.", tomorrow, brief["say"]) if p)
             req = AnnounceRequest(facts=line, voice=VOICE_GLADOS, area=area,
                                   glados_line=line, ignore_schedule=True, awake=True)
         elif kind == "bedtime":

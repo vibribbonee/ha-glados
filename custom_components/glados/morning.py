@@ -51,14 +51,17 @@ from .people import (
     async_set_leave,
     has_leave_helper,
     leave_time,
+    age_on,
     people_in_area,
+    person_birthday,
     person_area,
+    real_people,
     routine_minutes,
     tracker_devices,
 )
 from .registry import area_entities, area_of, device_entities, device_of, label_entities
 from .rooms import describe
-from .setpieces import birthday_line, suspension_line
+from .setpieces import birthday_line, birthday_notice, birthday_opening, suspension_line
 from .sleep import log_night, spoken, week
 from .voice import async_say
 
@@ -280,6 +283,10 @@ class Mornings:
         return at is not None and dt_util.as_local(at).date() == now.date()
 
     async def _birthday(self, person: Person) -> bool:
+        """Their birthday today: from their profile, else from a calendar that names them."""
+        today = dt_util.now().date()
+        if (born := person_birthday(self.hass, person)) is not None:
+            return (born.month, born.day) == (today.month, today.day)
         names = birthday_names(str(self.data.options.get(CONF_BIRTHDAY_NAMES) or ""), person)
         start = dt_util.start_of_local_day()
         calendars = [s.entity_id for s in self.hass.states.async_all("calendar")
@@ -320,11 +327,17 @@ class Mornings:
         options = self.data.options
         announcer = self.data.announcer
         if pretend_birthday or await self._birthday(person):
+            # The Announcer opens, with the chime; then the song; then GLaDOS.
+            await announcer.async_announce(AnnounceRequest(
+                facts=birthday_opening(name), voice=VOICE_ANNOUNCER, area=area,
+                ignore_schedule=True, satellite=satellite or ""), context)
             if song := str(options.get(CONF_BIRTHDAY_SONG) or ""):
                 await announcer._play(speaker, media_id=song, preannounce=False)
             facts = await async_facts(self.hass, options, morning=True, area=area)
             plan = re.search(r"First commitment: ([^.]*)\.", facts)
-            line = birthday_line(name, str(options.get(CONF_HOME_TOWN) or ""))
+            born = person_birthday(self.hass, person)
+            age = age_on(born, now.date()) if born else None
+            line = birthday_line(name, str(options.get(CONF_HOME_TOWN) or ""), age=age)
             if plan:
                 line += f" Your first commitment today is {plan.group(1)}. Try to be on time."
             result = await announcer.async_announce(
@@ -336,15 +349,22 @@ class Mornings:
             slept = self.slept_minutes(person, now)
             spoken = await async_say(self.hass, options, facts, task=TASK.format(name=name),
                                      context=context)
+            others = [p.name.capitalize() for p in real_people(self.hass)
+                      if p.entity_id != person.entity_id and await self._birthday(p)]
+            notice = birthday_notice(others) + " " if others else ""
             if slept is not None:
                 down = self.data.memory.stored_at(f"asleep {person.entity_id}")
                 if down is not None and not satellite:  # a test greeting is not a night
                     log_night(self.data.memory, person.entity_id, dt_util.as_local(down), now)
-                line = suspension_line(slept) + self._week_line(person, now)
+                line = notice + suspension_line(slept) + self._week_line(person, now)
                 result = await announcer.async_announce(
                     AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER,
                                     area=area, glados_line=spoken, ignore_schedule=True, satellite=satellite or ""), context)
             else:
+                if notice:  # someone else's birthday: the Announcer tells them first
+                    await announcer.async_announce(AnnounceRequest(
+                        facts=notice.strip(), voice=VOICE_ANNOUNCER, area=area,
+                        ignore_schedule=True, satellite=satellite or ""), context)
                 result = await announcer.async_announce(
                     AnnounceRequest(facts=spoken, voice=VOICE_GLADOS, area=area,
                                     glados_line=spoken, ignore_schedule=True, satellite=satellite or ""), context)

@@ -21,7 +21,7 @@ NOTE_PREFIX = "note "
 PRUNE_AFTER = timedelta(days=14)
 # Bookkeeping that only matters for a while: what was said, when, per item.
 TRANSIENT = ("reminded ", "heads_up ", "leave ", "bedtime ", "window ", "greeted ",
-             "asleep ", "docked ", "switched on ", "fiddling ", "in bed ", "leak ", "phone warned ", "phone bed ", "presence ", "comfort ", "air ", "appliance ")
+             "asleep ", "docked ", "event ", "switched on ", "fiddling ", "in bed ", "leak ", "phone warned ", "phone bed ", "presence ", "comfort ", "air ", "appliance ")
 
 
 class GladosMemory:

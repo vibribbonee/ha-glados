@@ -12,7 +12,7 @@ device trackers, so new people work without configuration:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 import re
 
@@ -419,3 +419,33 @@ def _setting_value(hass: HomeAssistant, key: str, default: Any) -> Any:
         return default
     value = entries[0].options.get(key)
     return default if value in (None, "") else value
+
+
+_BIRTHDAY_KEYS = ("birthday", "birth_date", "birthdate", "date_of_birth", "dob")
+
+
+def person_birthday(hass: HomeAssistant, person: Person) -> date | None:
+    """Their date of birth, when a profile puts one on the person entity.
+
+    Any of the usual attribute names; with a year when known. Read, never stored:
+    whatever keeps people's profiles stays the one place it lives.
+    """
+    state = hass.states.get(person.entity_id)
+    if state is None:
+        return None
+    for key in _BIRTHDAY_KEYS:
+        value = state.attributes.get(key)
+        if isinstance(value, date):
+            return value
+        if isinstance(value, str) and value:
+            parsed = dt_util.parse_date(value[:10])
+            if parsed:
+                return parsed
+    return None
+
+
+def age_on(born: date, day: date) -> int | None:
+    """Their age on that day, or None for a birthday stored without a real year."""
+    if born.year < 1900:
+        return None
+    return day.year - born.year - ((day.month, day.day) < (born.month, born.day))

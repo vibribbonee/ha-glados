@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+### New
+- **Calendar events, before they start.** Every timed event on any calendar gets a heads-up, **Event heads-up** minutes before (15). An event with a location gets **Travel to events** more (30) and is said as time to leave. Home Assistant can't see Google Calendar's own reminder times, so an event can carry its own in its title or description: "remind 30m", "remind 1h, 15m" (both), "herinner 10 min", "⏰ 45", or "no reminder". An event on someone's own calendar (its name has theirs) goes to them, in their room, or to their phone when they're out. Shared calendars go to whoever is home. All-day events and deliveries stay in the briefings.
+- **Tomorrow at bedtime.** The "bedtime in an hour" nudge names tomorrow's appointments: "Tomorrow: Doctor at 10:00." With **Tomorrow at bedtime** off, only events that ask ("remind night before").
+- **Birthdays, properly.** The Announcer opens with its chime ("Today marks the anniversary of test subject Nico's activation. Celebration is mandatory."), then the song, then GLaDOS. With a birthday on the person (any of `birthday`, `birth_date`, `date_of_birth` on the person entity, such as from a profile integration), she knows the day without a calendar and says the age, with a remark about it. When someone else in the house wakes up on your birthday, the Announcer tells them first.
+- **Neurotoxin.** CO2 reminders that are being ignored can now get the neurotoxin, as an offer.
+- **docs/VOICE.md**: how her lines and the Announcer's are written, with links to the original voice lines.
+
 ## 0.13.0
 
 ### Better to live with

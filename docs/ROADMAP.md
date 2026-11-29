@@ -33,6 +33,8 @@ Features that read another integration (trains, parcels, a 3D printer) become **
 
 ## Done recently
 
+- Calendar events before they start, tomorrow at bedtime, birthdays with the Announcer and the age (0.14.0).
+- Only speak where someone surely is (0.13.0).
 - Safety alarm, fire risks with their own limits, left on when nobody's home, 3D printers (0.11.0).
 - Music goes down while a satellite listens or speaks (0.11.1).
 - Habits: the heater on again and again, a whole day in bed (0.10.0).

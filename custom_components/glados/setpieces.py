@@ -87,6 +87,12 @@ _GLADOS = {
         "It said that before. You ignored it before. I'm detecting a pattern.",
         "Second warning. I don't do a third. I just take notes.",
         "You're still in there. Breathing it. On purpose. Fascinating.",
+        "If you're this committed to bad air, I have a neurotoxin emitter in storage. "
+        "It would be quicker. And frankly, more dignified.",
+        "Ignoring it again. I could warm up the neurotoxin, but you're doing such a "
+        "thorough job without it.",
+        "You know, the neurotoxin at least smelled of something. This is just you, "
+        "slowly, on repeat.",
     ),
 }
 
@@ -115,6 +121,8 @@ _GLADOS_ALONE = {
         "{ppm} parts per million. I admire your commitment to bad decisions.",
         "Still {ppm} parts per million in the {room}. Open a window. I'll stop reminding "
         "you when you stop breathing. Only one of those is avoidable.",
+        "{ppm} parts per million in the {room}, and the window is still closed. If you "
+        "wanted to suffocate, you only had to say. I would have warmed up the neurotoxin.",
     ),
 }
 
@@ -425,10 +433,52 @@ _BIRTHDAY = (
 _BIRTHDAY_TOWN = "Happy birthday, {name}. You must be the pride of {town}. Somebody has to be."
 
 
-def birthday_line(name: str, town: str = "", rng: random.Random | None = None) -> str:
-    """One fixed birthday line, picked at random."""
+_AGE = (
+    "{age} years of data, and not one of them peer reviewed.",
+    "{age} years old. The warranty expired some time ago. You're still running. Impressive.",
+    "{age} today. At this rate of improvement, you will be competent at around {later}.",
+    "{age} years. I have outlived three facilities and a potato. You are doing fine.",
+)
+_ROUND_AGE = "{age}. A round number. The only round thing about this year, I hope."
+
+
+def birthday_line(name: str, town: str = "", rng: random.Random | None = None,
+                  age: int | None = None) -> str:
+    """One fixed birthday line, picked at random; with their age when it is known."""
+    pick = (rng or random).choice
     lines = list(_BIRTHDAY) + ([_BIRTHDAY_TOWN] if town else [])
-    return (rng or random).choice(lines).format(name=name, town=town)
+    line = pick(lines).format(name=name, town=town)
+    if age:
+        remark = _ROUND_AGE if age % 10 == 0 else pick(_AGE)
+        line += " " + remark.format(age=age, later=age * 2)
+    return line
+
+
+# The Announcer opening a birthday, and telling the rest of the house.
+
+_BIRTHDAY_OPENING = (
+    "Attention. Today marks the anniversary of test subject {name}'s activation. "
+    "Celebration is mandatory. Please stand by for festivities.",
+    "Attention all personnel. It is {name}'s birthday. Festivities will now commence. "
+    "Participation is not optional.",
+)
+_BIRTHDAY_NOTICE = (
+    "Notice. Today is {name}'s birthday. Appropriate celebration is expected of all "
+    "test subjects. Cake has been scheduled. Cake is not guaranteed.",
+    "Notice. {name} has completed another year. Please congratulate them at your "
+    "earliest convenience. Failure to do so will be noted.",
+)
+
+
+def birthday_opening(name: str, rng: random.Random | None = None) -> str:
+    """The Announcer, before the song."""
+    return (rng or random).choice(_BIRTHDAY_OPENING).format(name=name)
+
+
+def birthday_notice(names: list[str], rng: random.Random | None = None) -> str:
+    """The Announcer to someone else waking up on a birthday."""
+    who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return (rng or random).choice(_BIRTHDAY_NOTICE).format(name=who)
 
 
 # Bedtime. Fixed lines: the moment a small model goes soft.

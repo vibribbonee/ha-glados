@@ -114,7 +114,8 @@ async def test_greet_on_a_chosen_speaker(home: Home) -> None:
     result = await mornings.async_greet(_nico(home.hass), satellite="assist_satellite.office_puck")
     assert result["birthday"]
     assert {c.data["entity_id"] for c in said} == {"assist_satellite.office_puck"}
-    assert said[0].data["media_id"] == "media-source://song.mp3"
+    assert "voice=announcer" in said[0].data["media_id"]  # the Announcer opens
+    assert said[1].data["media_id"] == "media-source://song.mp3"  # then the song
 
 
 async def test_a_watch_on_its_pad_is_not_going_to_bed(home: Home, freezer) -> None:
@@ -133,3 +134,24 @@ async def test_a_watch_on_its_pad_is_not_going_to_bed(home: Home, freezer) -> No
     hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
     mornings._note_sleep(dt_util.now())
     assert mornings.slept_minutes(_nico(hass), dt_util.now() + timedelta(hours=7)) == 420
+
+
+
+async def test_birthday_from_the_profile_with_age_and_a_notice_for_others(home: Home) -> None:
+    from .sim import add_person
+    hass = home.hass
+    mornings, said = await _mornings(home)
+    attrs = dict(hass.states.get("person.nico").attributes)
+    hass.states.async_set("person.nico", "home", {**attrs, "birthday": "2002-11-27"})
+    result = await mornings.async_greet(_nico(hass))
+    assert result["birthday"]
+    assert "24 " in result["speech"]
+    # Edo wakes up: the Announcer tells him first.
+    edo = add_person(home, "edo", "Office")
+    home.entity("binary_sensor.office_motion", "on", area=home.office, device_class="motion")
+    from custom_components.glados.people import all_people
+    person = next(p for p in all_people(hass) if p.entity_id == edo)
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
+        await mornings.async_greet(person)
+    texts = " ".join(str(c.data) for c in said)
+    assert "Nico%27s%20birthday" in texts or "Nico has completed" in texts or "Nico%20has%20completed" in texts
