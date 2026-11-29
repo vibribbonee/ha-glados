@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.0
+
+### Changed
+- **The Announcer does the morning.** The wake-up is the facility's report, in its own format: how long you were in suspension, the time, today's appointments, the weather, and anything that changes plans (a delivery, replacement buses, a leave time), then "Please proceed to your day." GLaDOS doesn't do mornings. She adds one remark only when something is worth it: a short night (under 6 hours), an appointment, rain, snow or storm, a delivery, buses, an alarm that's too late. **GLaDOS in the morning** (Days and nights): *when it matters*, *always*, or *never*.
+
+### New
+- **Lives here, from the profile.** A person profile's `lives_here` decides whether someone is an occupant. Without one, it's anyone with a phone or a login, as before. **Not people** still always wins.
+- **Renaming a person keeps everything.** person.vulpo becoming person.edo moves their sleep log, memories and their own entities (leave time, routine, sleep goal, bedtime) to the new name instead of starting over.
+
+### Fixed
+- **The idle remark no longer reads her notes aloud** ("Their permanent file says…"). The notes she's given are now short notes rather than sentences, and any sentence of a reply that repeats them is cut.
+
 ## 0.15.0
 
 ### New: person profiles

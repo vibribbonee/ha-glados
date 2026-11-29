@@ -119,16 +119,22 @@ def real_people(hass: HomeAssistant) -> list[Person]:
 
     Everyone with a device tracker or a Home Assistant login, so a new roommate
     counts from the day their person is made, except the "Not people" in the
-    settings (a wall tablet, a guest login). Living here or staying over makes
-    no difference: everything follows who is home.
+    settings (a wall tablet, a guest login). A profile's `lives_here` (Person
+    Profiles, say) decides for that person when it is there. Living here or
+    staying over makes no difference: everything follows who is home.
     """
     not_people = set(_setting(hass, CONF_NOT_PEOPLE))
-    return [
-        _person(state)
-        for state in hass.states.async_all("person")
-        if state.entity_id not in not_people
-        and (state.attributes.get("device_trackers") or state.attributes.get("user_id"))
-    ]
+    found = []
+    for state in hass.states.async_all("person"):
+        if state.entity_id in not_people:
+            continue
+        lives_here = state.attributes.get("lives_here")
+        if isinstance(lives_here, bool):  # a profile says so: that is the answer
+            if lives_here:
+                found.append(_person(state))
+        elif state.attributes.get("device_trackers") or state.attributes.get("user_id"):
+            found.append(_person(state))
+    return found
 
 
 def _setting(hass: HomeAssistant, key: str) -> list[str]:

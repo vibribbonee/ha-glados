@@ -70,7 +70,7 @@ async def test_alarm_then_out_of_bed_then_greeting(home: Home, freezer) -> None:
         hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
         [greeting] = await mornings.async_tick()
     assert "You have been in suspension for 7 hours and 33 minutes" in greeting["speech"]
-    assert greeting["after"] == "Up. Finally."
+    assert greeting["after"] == ""  # a normal morning: GLaDOS doesn't bother
     # Once a day: a light later does not greet again.
     hass.states.async_set("light.bedroom_main", "off")
     await mornings.async_tick()
@@ -96,7 +96,9 @@ async def test_no_alarm_first_light(home: Home) -> None:
     hass.states.async_set("light.bedroom_main", "on")
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Oh. Awake.")):
         [greeting] = await mornings.async_tick()
-    assert greeting["speech"] == "Oh. Awake."  # no night noted: no suspension line
+    # No night noted: no suspension line, the Announcer's report alone.
+    assert greeting["speech"].startswith("Good morning. The time is 10:00.")
+    assert "suspension" not in greeting["speech"]
 
 
 async def test_quiet_in_bed_in_the_dark(home: Home) -> None:
@@ -155,3 +157,20 @@ async def test_birthday_from_the_profile_with_age_and_a_notice_for_others(home: 
         await mornings.async_greet(person)
     texts = " ".join(str(c.data) for c in said)
     assert "Nico%27s%20birthday" in texts or "Nico has completed" in texts or "Nico%20has%20completed" in texts
+
+
+
+def test_glados_only_when_it_matters() -> None:
+    from custom_components.glados.morning import worth_a_remark
+    assert worth_a_remark("Nothing timed on the calendars. Weather today: 8 degrees.", 480) == ""
+    assert worth_a_remark("Weather today: 4 degrees, rain.", 480) == "the rain"
+    assert "First commitment" not in worth_a_remark("First commitment: Dentist at 09:00.", 480)
+    assert worth_a_remark("Weather today: 8 degrees.", 300) == "only 5 hours and 0 minutes of sleep"
+
+
+def test_a_reply_that_reads_the_notes_back_is_cut() -> None:
+    from custom_components.glados.voice import strip_recited
+    facts = "Notes. Time: Sunday 18:52. Room: Bedroom, occupied 21 min. File: Nico hates mushrooms."
+    line = "Room: Bedroom, occupied 21 min. Still hiding from mushrooms, I see."
+    assert strip_recited(line, facts) == "Still hiding from mushrooms, I see."
+    assert strip_recited("File: Nico hates mushrooms.", facts) == ""

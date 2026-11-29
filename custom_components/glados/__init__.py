@@ -251,6 +251,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
         per-person and per-device entities appear or go."""
         if event.data["entity_id"].startswith("person.") and event.data["action"] in ("create", "remove"):
             hass.config_entries.async_schedule_reload(entry.entry_id)
+        elif (event.data["action"] == "update" and (old := event.data.get("old_entity_id"))
+              and old.startswith("person.")):
+            # Renamed (person.vulpo to person.edo): their memories, sleep log and own
+            # entities move with them instead of starting over.
+            new = event.data["entity_id"]
+            run.memory.rename(old, new)
+            reg = er.async_get(hass)
+            for item in er.async_entries_for_config_entry(reg, entry.entry_id):
+                if item.unique_id and item.unique_id.endswith(old):
+                    reg.async_update_entity(item.entity_id,
+                                            new_unique_id=item.unique_id[: -len(old)] + new)
+            hass.config_entries.async_schedule_reload(entry.entry_id)
         elif set(fire_risks(hass)) != risks:
             hass.config_entries.async_schedule_reload(entry.entry_id)
 

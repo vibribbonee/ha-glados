@@ -34,8 +34,8 @@ async def test_weekend_without_an_alarm(home: Home, freezer, caplog) -> None:
         DAY.replace(hour=10, minute=31): lambda: hass.states.async_set("light.bedroom_main", "on"),
     })
     assert "the other features carry on" not in caplog.text
-    greetings = [t for t in run.texts(NICO) if "Today is" in t or "commitment" in t
-                 or "Nothing timed" in t]
+    from urllib.parse import unquote
+    greetings = [t for t in run.texts(NICO) if "Good morning" in unquote(t)]
     assert len(greetings) == 1, run.texts()  # once, at the first light, not again at 10:31
 
 

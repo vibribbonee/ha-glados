@@ -62,7 +62,7 @@ from .setpieces import (
     comfort_lines,
     notice_lines,
 )
-from .voice import async_say
+from .voice import async_say, strip_recited
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -341,19 +341,22 @@ class Character:
                             if s.state == "playing" and s.attributes.get("media_title")
                             and area_of(self.hass, s.entity_id) in (ctx.area, None)), "")
             notes = self.data.memory.notes()[:3]
-            facts = (f"It is {now.strftime('%A %H:%M')}. They have been in the {ctx.area_name} for "
-                     f"{ctx.occupied_minutes} minutes.")
+            # Notes, not sentences: a small model recites sentences it is given.
+            facts = (f"Notes. Time: {now.strftime('%A %H:%M')}. Room: {ctx.area_name}, "
+                     f"occupied {ctx.occupied_minutes} min.")
             if ctx.temperature is not None:
-                facts += f" It is {round(ctx.temperature)} degrees in here."
+                facts += f" Temperature: {round(ctx.temperature)} C."
             if playing:
-                facts += f" {playing} is playing."
+                facts += f" Playing: {playing}."
             if notes:
-                facts += " Their permanent file says: " + "; ".join(notes) + "."
+                facts += " File: " + "; ".join(notes) + "."
             line = await async_say(
                 self.hass, self.options, facts,
                 task=("Nobody asked. One unprompted remark to fill the silence, using this "
-                      f"technique: {random.choice(TECHNIQUES)}. One or two short sentences."),
+                      f"technique: {random.choice(TECHNIQUES)}. One or two short sentences. "
+                      "Never read the notes out; use at most one detail from them."),
                 fallback="")
+            line = strip_recited(line, facts)
             if not line:
                 return None
             result = await self.data.announcer.async_announce(AnnounceRequest(

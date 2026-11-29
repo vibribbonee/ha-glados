@@ -19,6 +19,7 @@ lines carry the room, the reading and the window.
 from __future__ import annotations
 
 import random
+import re
 
 CO2_STALE = 1000
 CO2_CRITICAL = 1500
@@ -416,13 +417,28 @@ def leave_glados(rng: random.Random | None = None) -> str:
 
 # Mornings. The Announcer opens with how long they slept; birthdays get their own.
 
-def suspension_line(minutes: int) -> str:
+def suspension_line(minutes: int, closing: bool = True) -> str:
     """The Announcer's good morning, with how long they were asleep."""
     h, m = divmod(minutes, 60)
     hours = f"{h} hour" if h == 1 else f"{h} hours"
     mins = f"{m} minute" if m == 1 else f"{m} minutes"
-    return (f"Good morning. You have been in suspension for {hours} and {mins}. "
-            "Please proceed to your day.")
+    line = f"Good morning. You have been in suspension for {hours} and {mins}."
+    return f"{line} Please proceed to your day." if closing else line
+
+
+def morning_report(facts: str, now_hm: str, slept: int | None, extra: str = "") -> str:
+    """The Announcer's wake-up report, from the morning facts, in its own format.
+
+    The suspension, the time, then the day: commitments, weather, anything that
+    changes plans. The facts are already plain sentences; only the opener and
+    the empty calendar are said its way.
+    """
+    rest = re.sub(r"^Today is [^.]*\.\s*", "", facts.strip())
+    rest = rest.replace("Nothing timed on the calendars for the rest of today.",
+                        "No activities are scheduled today.")
+    opener = suspension_line(slept, closing=False) if slept is not None else "Good morning."
+    return (f"{opener} The time is {now_hm}. {rest}{extra} Please proceed to your day."
+            .replace("  ", " "))
 
 
 _BIRTHDAY = (

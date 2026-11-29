@@ -44,6 +44,19 @@ def echoes(line: str, task: str) -> bool:
     )
 
 
+def strip_recited(line: str, facts: str, run: int = 4) -> str:
+    """Drop the sentences of a reply that read the facts back (four fact words in a row)."""
+    tokens = lambda text: re.findall(r"[a-z0-9']+", text.lower())  # noqa: E731
+    fact_words = " ".join(tokens(facts))
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\s+", line.strip()):
+        words = tokens(sentence)
+        if any(" ".join(words[i:i + run]) in fact_words for i in range(max(0, len(words) - run + 1))):
+            continue
+        kept.append(sentence)
+    return " ".join(kept).strip()
+
+
 def drop_repeat(line: str, said: str) -> str:
     """Cut a reply's opening repeat of what was just said (the Announcer's line)."""
     text = re.sub(r"^\s*the facility announcer (just )?(announced|said)[:,]?\s*", "", line, flags=re.I)

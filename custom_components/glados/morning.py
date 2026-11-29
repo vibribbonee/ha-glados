@@ -41,6 +41,7 @@ from .const import (
     CONF_BIRTHDAY_SONG,
     CONF_HOME_TOWN,
     CONF_MORNING,
+    CONF_MORNING_GLADOS,
     CONF_ROUTINE_MINUTES,
     LABEL_GLADOS,
     VOICE_ANNOUNCER,
@@ -64,9 +65,9 @@ from .people import (
 )
 from .registry import area_entities, area_of, device_entities, device_of, label_entities
 from .rooms import describe
-from .setpieces import birthday_line, birthday_notice, suspension_line
+from .setpieces import birthday_line, birthday_notice, morning_report
 from .sleep import log_night, spoken, week
-from .voice import async_say
+from .voice import async_say, drop_repeat
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -80,6 +81,33 @@ _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
 _RINGING = re.compile(r"^binary_sensor\..*alarm_ringing$")
 _BIRTHDAY = re.compile(r"birthday|bday|verjaardag|jarig|compleanno|geburtstag", re.I)
 PENDING_KEY = "morning pending"
+
+REMARK = (
+    "The facility Announcer has just given {name} the morning report. Reply with one "
+    "short, dry remark of your own about this, the one thing worth it: {worth}. Never "
+    "repeat the report, never list, never more than two sentences."
+)
+# What makes a morning worth her attention. Otherwise she doesn't bother.
+_WORTH = (
+    (re.compile(r"First commitment: ([^.]*)"), "the first appointment, {0}"),
+    (re.compile(r"\b(rain|snow|storm|stormy)\b", re.I), "the {0}"),
+    (re.compile(r"No trains ([^:]*)"), "the replacement buses {0}"),
+    (re.compile(r"delivery is due|deliveries? today", re.I), "the delivery"),
+    (re.compile(r"too late", re.I), "an alarm that is too late"),
+)
+SHORT_NIGHT = 6 * 60  # minutes
+
+
+def worth_a_remark(facts: str, slept: int | None) -> str:
+    """The one thing in the morning worth a GLaDOS remark, or "" when nothing is."""
+    if slept is not None and slept < SHORT_NIGHT:
+        h, m = divmod(slept, 60)
+        return f"only {h} hours and {m} minutes of sleep"
+    for pattern, what in _WORTH:
+        if match := pattern.search(facts):
+            return what.format(*(match.groups() or [match.group(0)]))
+    return ""
+
 
 TASK = (
     "Good morning, said directly to {name}, as you, never in the third person. In this "
@@ -352,8 +380,15 @@ class Mornings:
         else:
             facts = await async_facts(self.hass, options, morning=True, area=area)
             slept = self.slept_minutes(person, now)
-            spoken = await async_say(self.hass, options, facts, task=TASK.format(name=name),
-                                     context=context)
+            # The Announcer gives the morning report. GLaDOS doesn't do mornings: she
+            # remarks only when something in it is worth it (setting: always, never).
+            mode = str(options.get(CONF_MORNING_GLADOS) or "matters")
+            worth = worth_a_remark(facts, slept)
+            spoken = ""
+            if mode == "always" or (mode == "matters" and worth):
+                spoken = await async_say(
+                    self.hass, options, facts, task=REMARK.format(name=name, worth=worth or "the day"),
+                    context=context, fallback="")
             others = [p for p in real_people(self.hass)
                       if p.entity_id != person.entity_id and await self._birthday(p)]
             notice = birthday_notice(
@@ -363,18 +398,12 @@ class Mornings:
                 down = self.data.memory.stored_at(f"asleep {person.entity_id}")
                 if down is not None and not satellite:  # a test greeting is not a night
                     log_night(self.data.memory, person.entity_id, dt_util.as_local(down), now)
-                line = notice + suspension_line(slept) + self._week_line(person, now)
-                result = await announcer.async_announce(
-                    AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER,
-                                    area=area, glados_line=spoken, ignore_schedule=True, satellite=satellite or ""), context)
-            else:
-                if notice:  # someone else's birthday: the Announcer tells them first
-                    await announcer.async_announce(AnnounceRequest(
-                        facts=notice.strip(), voice=VOICE_ANNOUNCER, area=area,
-                        ignore_schedule=True, satellite=satellite or ""), context)
-                result = await announcer.async_announce(
-                    AnnounceRequest(facts=spoken, voice=VOICE_GLADOS, area=area,
-                                    glados_line=spoken, ignore_schedule=True, satellite=satellite or ""), context)
+            week_line = self._week_line(person, now) if slept is not None else ""
+            line = notice + morning_report(facts, now.strftime("%H:%M"), slept, week_line)
+            result = await announcer.async_announce(
+                AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER, area=area,
+                                glados_line=drop_repeat(spoken, line) if spoken else "",
+                                ignore_schedule=True, satellite=satellite or ""), context)
         if result.get("spoken"):
             self.data.memory.set(f"greeted {person.entity_id}", now.isoformat())
             self.data.memory.forget(f"asleep {person.entity_id}")

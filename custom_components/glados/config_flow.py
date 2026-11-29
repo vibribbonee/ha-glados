@@ -63,6 +63,7 @@ from .const import (
     CONF_LIVE_HOUSE,
     CONF_MIN_SLEEP,
     CONF_MORNING,
+    CONF_MORNING_GLADOS,
     CONF_NOTICES,
     CONF_PERSONALITY,
     CONF_REMINDERS,
@@ -189,6 +190,8 @@ SECTIONS: dict[str, list[Field]] = {
     ],
     "nights": [
         (CONF_MORNING, True, SWITCH, bool),
+        (CONF_MORNING_GLADOS, True, selector.SelectSelector(selector.SelectSelectorConfig(
+            options=["matters", "always", "never"], translation_key=CONF_MORNING_GLADOS)), str),
         (CONF_BIRTHDAY_SONG, False, SOUND, _media_id),
         (CONF_BIRTHDAY_NAMES, False, TEXT, str),
         (CONF_BEDTIME, True, SWITCH, bool),

@@ -97,6 +97,16 @@ class GladosMemory:
         keys = sorted((k for k in self._data if k.startswith(NOTE_PREFIX)), reverse=True)
         return [self._data[k]["value"] for k in keys]
 
+    def rename(self, old: str, new: str) -> int:
+        """A person (or anything) renamed: every key that names the old id now names the new."""
+        moved = 0
+        for key in [k for k in self._data if old in k]:
+            self._data[key.replace(old, new)] = self._data.pop(key)
+            moved += 1
+        if moved:
+            self._store.async_delay_save(lambda: self._data, SAVE_DELAY)
+        return moved
+
     def as_dict(self) -> dict[str, dict[str, str]]:
         """Everything, for diagnostics."""
         return dict(self._data)

@@ -53,3 +53,32 @@ async def test_with_a_profile(home: Home, freezer) -> None:
                          assistant="conversation", device_id=None)
     prompt = (await llm.async_get_api(hass, "glados", ctx)).api_prompt
     assert "Sjors: he/him; diet vegetarian; allergic to peanuts." in prompt
+
+
+async def test_lives_here_from_the_profile(home: Home) -> None:
+    from custom_components.glados.people import real_people
+    hass = home.hass
+    hass.states.async_set("person.guest", "unknown", {"friendly_name": "Guest", "user_id": "u", "lives_here": False})
+    hass.states.async_set("person.edo", "not_home", {"friendly_name": "Edo", "lives_here": True})
+    found = {p.entity_id for p in real_people(hass)}
+    assert "person.edo" in found and "person.guest" not in found
+
+
+async def test_a_renamed_person_keeps_their_memories(home: Home) -> None:
+    from homeassistant.helpers import entity_registry as er
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    memory = entry.runtime_data.memory
+    memory.set("sleep log person.nico", "[]")
+    reg = er.async_get(hass)
+    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.nico")
+    attrs = dict(hass.states.get("person.nico").attributes)
+    hass.states.async_remove("person.nico")
+    hass.states.async_set("person.sjors", "home", attrs)
+    hass.bus.async_fire(er.EVENT_ENTITY_REGISTRY_UPDATED, {
+        "action": "update", "entity_id": "person.sjors", "old_entity_id": "person.nico",
+        "changes": {"entity_id": "person.nico"}})
+    await hass.async_block_till_done()
+    assert memory.get("sleep log person.sjors") == "[]"
+    assert memory.get("sleep log person.nico") is None
+    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.sjors")
