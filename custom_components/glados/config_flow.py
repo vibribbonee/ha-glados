@@ -44,6 +44,7 @@ from .const import (
     CONF_COMFORT,
     CONF_CO2_REMINDER,
     CONF_CO2_REPEATS,
+    CONF_DUCK,
     CONF_FIRE_RISK,
     CONF_LEFT_ON,
     CONF_SAFETY,
@@ -145,6 +146,7 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_BEEP_OUT, False, SOUND, _media_id),
         (CONF_SCHEDULE, False, selector.EntitySelector(
             selector.EntitySelectorConfig(domain="schedule")), str),
+        (CONF_DUCK, True, _number(0, 50, 1, "%"), int),
     ],
     "warnings": [
         (CONF_CO2_ALERTS, True, selector.SelectSelector(selector.SelectSelectorConfig(

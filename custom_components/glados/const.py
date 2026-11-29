@@ -55,6 +55,7 @@ CONF_ROUTINE_MINUTES = "routine_minutes"
 CONF_CO2_ALERTS = "co2_alerts"  # announcer, glados or off
 CONF_CO2_REMINDER = "co2_reminder_minutes"  # 0: no reminder
 CONF_CO2_REPEATS = "co2_max_reminders"  # reminders per stuffy spell
+CONF_DUCK = "duck_volume"  # percent the music goes down to while a satellite talks; 0: off
 CONF_SAFETY = "safety_alarm"  # smoke, gas, carbon monoxide, water leak
 CONF_FIRE_RISK = "fire_risk"  # glados_fire_risk devices left on too long
 CONF_LEFT_ON = "left_on_push"  # nobody home and something is still on
@@ -98,6 +99,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_CO2_REMINDER: 30,
     CONF_CO2_REPEATS: 2,
     CONF_SAFETY: True,
+    CONF_DUCK: 10,
     CONF_FIRE_RISK: True,
     CONF_LEFT_ON: True,
     CONF_COLD_OUTSIDE: 8,
@@ -124,6 +126,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_BIRTHDAY_SONG: "",
     CONF_BIRTHDAY_NAMES: "",
 }
+
+# Settings from earlier versions, dropped when GLaDOS loads
+OBSOLETE_OPTIONS = ("visitors",)
 
 # Labels people put on their own devices
 LABEL_GLADOS = "glados"

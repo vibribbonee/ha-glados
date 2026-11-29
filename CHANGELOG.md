@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.1
+
+### New
+- **The music goes down while she listens or speaks.** When a voice satellite starts listening, thinking or answering (you talking to it, or GLaDOS announcing), every speaker playing in its room goes down to **Lower music to** (Voices and sounds, 10% by default; 0 turns it off). When the room's satellites are idle again, each speaker gets its own volume back, unless you changed it meanwhile. It works for any room, satellite and speaker, with nothing to list. It leaves alone the satellite's own speaker, speaker groups, muted speakers, and anything already quieter.
+
+### Fixed
+- Settings from earlier versions (0.9.7's "Stays sometimes") are dropped when GLaDOS loads.
+
 ## 0.11.0
 
 The last automations from before the integration, now part of GLaDOS for any home.

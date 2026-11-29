@@ -46,6 +46,7 @@ from .heartbeat import Heartbeat
 from .bedtime import Bedtimes
 from .character import Character
 from .morning import Mornings
+from .ducking import Ducking
 from .reminders import Reminders
 from .safety import Safety, fire_risks
 from .welcome import Welcome
@@ -75,6 +76,7 @@ from .const import (
     CONF_SCHEDULE,
     DEFAULTS,
     DOMAIN,
+    OBSOLETE_OPTIONS,
     SERVICE_ANNOUNCE,
     SERVICE_BRIEFING,
     SERVICE_GREET,
@@ -192,6 +194,7 @@ class GladosData:
     alarms: AlarmClock | None = None
     mornings: Mornings | None = None
     heartbeat: Heartbeat | None = None
+    ducking: Ducking | None = None
 
 
 type GladosConfigEntry = ConfigEntry[GladosData]
@@ -203,6 +206,9 @@ def _options(entry: ConfigEntry) -> dict[str, Any]:
 
 async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bool:
     """Set up GLaDOS from a config entry."""
+    if stale := [k for k in OBSOLETE_OPTIONS if k in entry.options]:
+        hass.config_entries.async_update_entry(  # before the update listener exists: no reload
+            entry, options={k: v for k, v in entry.options.items() if k not in stale})
     memory = GladosMemory(hass)
     await memory.async_load()
     options = _options(entry)
@@ -223,6 +229,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("her own initiative", Character(hass, run).async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)
     heart.add("appliances", Appliances(hass, run).async_tick)
+    run.ducking = Ducking(hass, run)
+    entry.async_on_unload(run.ducking.start())
     safety = Safety(hass, run)
     heart.add("safety", safety.async_tick)
     entry.async_on_unload(safety.start())

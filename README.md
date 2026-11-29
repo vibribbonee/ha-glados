@@ -94,6 +94,8 @@ Nothing is hard-coded. She works it out from your areas, labels and names:
 | `glados_fire_risk` | Dangerous when forgotten (a soldering iron, a space heater): each gets its own **Fire risk limit** |
 | `glados_appliance` | A power sensor: she says when its cycle is done |
 
+While a voice satellite listens or speaks, the speakers playing in its room go down (**Lower music to**, 10%) and come back to their own volume after, unless you changed it meanwhile.
+
 Smoke, gas, carbon monoxide and water-leak sensors need no label: any sensor of that kind sets off the safety alarm on every speaker and phone. 3D printers with a `…print_status` sensor are found the same way.
 
 She stays quiet when someone is in bed, before a morning alarm, in a dark bedroom, on Do Not Disturb, or while a video plays in that room.
