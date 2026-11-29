@@ -191,9 +191,13 @@ class Safety:
         result: dict[str, Any] = {"spoken": False, "reason": "night"}
         if not night:
             line = fire_risk_line(name, minutes)
-            result = await self.data.announcer.async_announce(AnnounceRequest(
-                facts=line, voice=VOICE_GLADOS, glados_line=line,
-                area=area_of(self.hass, state.entity_id), ignore_schedule=True, awake=True))
+            # In its own room first; nobody there, then where people are.
+            for area in (area_of(self.hass, state.entity_id), None):
+                result = await self.data.announcer.async_announce(AnnounceRequest(
+                    facts=line, voice=VOICE_GLADOS, glados_line=line,
+                    area=area, ignore_schedule=True, awake=True))
+                if result.get("spoken") or area is None:
+                    break
         if not result.get("spoken"):
             await self._switch_off([state.entity_id])
             people = people_home(self.hass) or real_people(self.hass)

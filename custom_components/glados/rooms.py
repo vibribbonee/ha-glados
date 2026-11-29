@@ -29,7 +29,15 @@ from .const import (
     MORNING_ENDS_HOUR,
     PRESENCE_CLASSES,
 )
-from .people import all_people, next_alarms, people_home, people_in_area, person_area
+from .people import (
+    all_people,
+    next_alarms,
+    people_home,
+    people_in_area,
+    person_area,
+    surely_in,
+    tracked_by_room,
+)
 from .registry import area_entities, area_name, area_of, label_entities
 
 _BED = re.compile(BED_PATTERN)
@@ -50,6 +58,8 @@ class RoomContext:
     people: list[str] = field(default_factory=list)
     anyone_home: bool = False
     occupied: bool = False
+    sure: bool = False  # a presence sensor sees someone, or a room tracker has held here
+    verifiable: bool = False  # the room has a presence sensor, or people carry room trackers
     occupied_minutes: int = -1
     in_bed: bool = False
     in_bed_since: datetime | None = None  # the earliest bed sensor on, of those on now
@@ -212,6 +222,17 @@ def describe(
     if since:
         ctx.occupied_minutes = int(round((now - min(since)).total_seconds() / 60))
     ctx.occupied = ctx.occupied_minutes >= 0 or bool(ctx.people)
+
+    # Surely someone here: a presence sensor sees them, or a room tracker has held.
+    presence_here = [
+        s for e in ents if e.startswith("binary_sensor.")
+        and (s := hass.states.get(e)) and _device_class(s) in PRESENCE_CLASSES
+        and not _BED.search(e)
+    ]
+    home_now = people_home(hass)
+    ctx.sure = bool(since) or any(
+        surely_in(hass, p, a, dt_util.as_utc(now)) for p in home_now if a)
+    ctx.verifiable = bool(presence_here) or any(tracked_by_room(hass, p) for p in home_now)
 
     # Sleep
     beds = [

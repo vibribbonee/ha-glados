@@ -24,7 +24,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     BED_PATTERN,
+    CONF_NEAR_METRES,
     CONF_NOT_PEOPLE,
+    CONF_SETTLE,
     DOMAIN,
     LEAVE_HELPER_PREFIX,
     OWN_LIST_TEMPLATE,
@@ -371,3 +373,49 @@ def sleep_goal_hours(hass: HomeAssistant, person: Person, default: float = 8) ->
 def usual_bedtime(hass: HomeAssistant, person: Person, default: str = "") -> str:
     """Their own "Usual bedtime <name>" (HH:MM:SS), else the house setting."""
     return _own_value(hass, "time", USUAL_BEDTIME_UNIQUE.format(person.entity_id)) or default
+
+
+_DISTANCE_SENSOR = re.compile(r"^sensor\..*_distance$")
+
+
+def surely_in(hass: HomeAssistant, person: Person, area: str, now: datetime | None = None) -> bool:
+    """Their room tracker has put them in this area long enough, and close enough.
+
+    Bermuda's nearest room flips while someone is on the stairs. A room that has
+    held for "Room settles after" seconds counts; with "Near a scanner within"
+    set, their device must also be that close to it.
+    """
+    settle = float(_setting_value(hass, CONF_SETTLE, 90))
+    near = float(_setting_value(hass, CONF_NEAR_METRES, 0))
+    now = now or dt_util.utcnow()
+    reg = er.async_get(hass)
+    for sensor in _device_matches(hass, person, _AREA_SENSOR):
+        state = hass.states.get(sensor)
+        if not state or resolve_area(hass, state.state) != area:
+            continue
+        if (now - state.last_changed).total_seconds() < settle:
+            continue
+        if near > 0:
+            entry = reg.async_get(sensor)
+            device = entry.device_id if entry else None
+            distances = [hass.states.get(e) for e in device_entities(hass, device)
+                         if _DISTANCE_SENSOR.match(e)] if device else []
+            values = [float(d.state) for d in distances
+                      if d and d.state.replace(".", "", 1).isdigit()]
+            if values and min(values) > near:
+                continue
+        return True
+    return False
+
+
+def tracked_by_room(hass: HomeAssistant, person: Person) -> bool:
+    """They have a room tracker (Bermuda or similar) on one of their devices."""
+    return bool(_device_matches(hass, person, _AREA_SENSOR))
+
+
+def _setting_value(hass: HomeAssistant, key: str, default: Any) -> Any:
+    entries = hass.config_entries.async_entries(DOMAIN)
+    if not entries:
+        return default
+    value = entries[0].options.get(key)
+    return default if value in (None, "") else value

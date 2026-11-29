@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+### Better to live with
+- **She speaks only where someone surely is.** Unprompted lines (reminders, notices, nudges) go to a room only when a presence or motion sensor there sees someone, or a room tracker such as Bermuda has kept a person there for **Room settles after** (90 seconds). Optionally, their device must also be within **Near a scanner within** metres (off by default, since Bermuda's distance is often noisy). A guess that flips between floors while you're on the stairs no longer gets a speech in the attic. When she isn't sure, reminders and leave times go to the phone as before. Alarms and the safety alarm always sound. A home with neither presence sensors nor room trackers works as before. **Only speak where someone surely is** in Voices and sounds turns it off.
+- A fire-risk warning tries the device's own room first, then wherever people are, before switching the device off.
+
 ## 0.12.0
 
 ### New: sleep coach

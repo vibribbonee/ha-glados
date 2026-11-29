@@ -55,14 +55,20 @@
               "beep_in": "Opening beep",
               "beep_out": "Closing beep",
               "speaking_schedule": "Speaking schedule",
-              "duck_volume": "Lower music to"
+              "duck_volume": "Lower music to",
+              "speak_when_near": "Only speak where someone surely is",
+              "room_settle_seconds": "Room settles after",
+              "near_metres": "Near a scanner within"
             },
             "data_description": {
               "announcer_voice": "The facility Announcer's text-to-speech voice: pick one from the list. Empty: her own voice reads the notices.",
               "beep_in": "A sound played before she speaks: pick it from your media. Empty: no beep.",
               "beep_out": "A sound played after she speaks. Empty: no beep.",
               "speaking_schedule": "She only speaks up unprompted while this schedule is on. Empty: any time, still never while someone sleeps.",
-              "duck_volume": "While a voice satellite listens or speaks, speakers playing in its room go down to this volume, then back to their own. 0: off."
+              "duck_volume": "While a voice satellite listens or speaks, speakers playing in its room go down to this volume, then back to their own. 0: off.",
+              "speak_when_near": "Unprompted lines (reminders, notices, nudges) only in a room where a presence sensor sees someone, or where a room tracker such as Bermuda has held long enough. Otherwise reminders and leave times go to the phone. Alarms and the safety alarm always sound. Homes with neither presence sensors nor room trackers are not affected.",
+              "room_settle_seconds": "How long a room tracker must keep someone in a room before it counts, so a guess flipping between floors on the stairs does not.",
+              "near_metres": "Optional: their device must also be this close to the room's scanner. 0: distance not used (Bermuda's distance is often noisy)."
             }
           },
           "warnings": {

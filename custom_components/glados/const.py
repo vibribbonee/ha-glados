@@ -55,6 +55,9 @@ CONF_ROUTINE_MINUTES = "routine_minutes"
 CONF_CO2_ALERTS = "co2_alerts"  # announcer, glados or off
 CONF_CO2_REMINDER = "co2_reminder_minutes"  # 0: no reminder
 CONF_CO2_REPEATS = "co2_max_reminders"  # reminders per stuffy spell
+CONF_NEAR_ONLY = "speak_when_near"  # unprompted only where someone surely is
+CONF_SETTLE = "room_settle_seconds"  # a tracked room must hold this long
+CONF_NEAR_METRES = "near_metres"  # and the device be this close to a scanner; 0: any
 CONF_DUCK = "duck_volume"  # percent the music goes down to while a satellite talks; 0: off
 CONF_SAFETY = "safety_alarm"  # smoke, gas, carbon monoxide, water leak
 CONF_FIRE_RISK = "fire_risk"  # glados_fire_risk devices left on too long
@@ -101,6 +104,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_CO2_REPEATS: 2,
     CONF_SAFETY: True,
     CONF_DUCK: 10,
+    CONF_NEAR_ONLY: True,
+    CONF_SETTLE: 90,
+    CONF_NEAR_METRES: 0,
     CONF_FIRE_RISK: True,
     CONF_LEFT_ON: True,
     CONF_COLD_OUTSIDE: 8,

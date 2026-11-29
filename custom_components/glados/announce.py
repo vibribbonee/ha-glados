@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ANNOUNCER_VOICE,
+    CONF_NEAR_ONLY,
     CONF_BEEP_IN,
     CONF_BEEP_OUT,
     CONF_SCHEDULE,
@@ -207,6 +208,11 @@ class Announcer:
                 ctx, req.ignore_schedule, req.anywhere or bool(req.satellite), req.awake,
                 req.awake_in_bed,
             )
+        if (not reason and not req.wake and not req.satellite
+                and self.options.get(CONF_NEAR_ONLY, True) and ctx.verifiable and not ctx.sure):
+            # Unprompted, she speaks only where someone surely is: not to a room a
+            # tracker guessed while they were on the stairs.
+            reason = "not sure anyone is near that speaker"
         if reason:
             return {"spoken": False, "reason": reason, "speech": "", "after": "", "area": ctx.area}
 
