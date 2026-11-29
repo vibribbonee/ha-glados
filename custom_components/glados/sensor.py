@@ -96,5 +96,6 @@ class BedtimeSensor(SensorEntity):
         self._attr_native_value = value
         self._attr_extra_state_attributes = {
             "alarm": bt.alarm.isoformat() if bt.alarm else None,
+            "target": bt.target.isoformat() if bt.target and self._kind == "bedtime" else None,
         }
         self.async_write_ha_state()

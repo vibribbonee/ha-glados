@@ -63,6 +63,7 @@ CONF_BEDTIME_SENSOR = "bedtime_sensor"  # optional timestamp sensor: when to be 
 CONF_BEDTIME = "bedtime_nudges"  # per person: an hour before, bedtime, last call
 CONF_SLEEP_GOAL = "sleep_goal_hours"
 CONF_MIN_SLEEP = "minimum_sleep_hours"
+CONF_BEDTIME_STEPS = "bedtime_steps"  # walk a late habit back, 15 minutes at a time
 CONF_NOT_PEOPLE = "not_people"  # person entities that are a tablet or a guest login
 CONF_KEEP_CHARGED = "keep_charged"  # battery sensors of devices to charge overnight
 CONF_CHARGE_BELOW = "charge_below"  # percent under which they are mentioned
@@ -119,6 +120,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_BEDTIME: True,
     CONF_SLEEP_GOAL: 8,
     CONF_MIN_SLEEP: 6,
+    CONF_BEDTIME_STEPS: True,
     CONF_USUAL_BEDTIME: "",
     CONF_KEEP_CHARGED: [],
     CONF_NOT_PEOPLE: [],

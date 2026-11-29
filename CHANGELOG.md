@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+### New: sleep coach
+- **A sleep log per person.** Each night she notes when someone goes down (their phone on the charger, or now also a bed sensor in their room with the lights off) and when they get up (the morning greeting). 30 nights, kept in her own memory: no helper, and Home Assistant forgetting after 10 days doesn't matter.
+- **A late bedtime walks back.** When this week's nights started later than the real bedtime (alarm minus sleep goal), the bedtime she nudges towards is 15 minutes earlier than the habit, never earlier than the real one and never past last call. Keep it and it moves another 15 minutes. A 2 a.m. habit becomes 8 hours instead of nudges nobody follows. **Walk a late bedtime back** in Days and nights; off means always the real bedtime.
+- **The morning says how it went.** "You have been in suspension for 6 hours and 30 minutes. Weekly average: 6 hours and 5 minutes. Tonight's bedtime is 01:30. The target remains 23:30." This needs three nights in the log.
+- The Bedtime sensor shows the stepped bedtime, with the real one as its `target` attribute. Anything using the sensor (a bed warmer, notifications) follows the step.
+
 ## 0.11.1
 
 ### New

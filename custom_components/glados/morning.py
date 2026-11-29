@@ -1,6 +1,7 @@
 """Mornings: when they fell asleep, the wake-up, and the greeting.
 
-- Asleep: between 20:00 and 05:00, their phone going on a wireless charger notes
+- Asleep: between 20:00 and 05:00, their phone going on a wireless charger (or a
+  bed sensor in their room with the lights off) notes
   the start of that person's "suspension" (a re-dock within 20 minutes is
   ignored). Only phones: a watch on its pad all evening is not going to bed.
 - Wake-up: a phone alarm reaching its time, or an alarm clock's "alarm ringing"
@@ -10,6 +11,9 @@
   up to 45 minutes), she greets them.
 - No alarm: the first time a light labelled glados goes on in the room a person
   is in, she greets them there.
+- The night goes into their sleep log (sleep.py). With three nights or more, the
+  greeting adds the weekly average, and tonight's bedtime while it is still a
+  step away from the real one.
 
 The greeting, once per person per day: on their birthday the birthday song and
 a fixed birthday line, with their first commitment. Otherwise the Announcer's
@@ -55,6 +59,7 @@ from .people import (
 from .registry import area_entities, area_of, device_entities, device_of, label_entities
 from .rooms import describe
 from .setpieces import birthday_line, suspension_line
+from .sleep import log_night, spoken, week
 from .voice import async_say
 
 if TYPE_CHECKING:
@@ -136,7 +141,9 @@ class Mornings:
                 continue
             # Their phone on a wireless charger: a phone is the device with an alarm
             # sensor. A watch or an earbuds case on its own pad is not going to bed.
-            docked = False
+            # In bed (a bed sensor in their room) with the room dark counts too.
+            room = describe(self.hass, person_area(self.hass, person), None)
+            docked = room.in_bed and room.dark_bedroom
             for d in tracker_devices(self.hass, person):
                 ents = device_entities(self.hass, d)
                 if any(_NEXT_ALARM.match(e) for e in ents):
@@ -148,6 +155,19 @@ class Mornings:
             if docked and (last is None or last > timedelta(minutes=20)) and not memory.get(f"docked {person.entity_id}"):
                 memory.set(key, now.isoformat())
             memory.set(f"docked {person.entity_id}", "yes" if docked else "")
+
+    def _week_line(self, person: Person, now: datetime) -> str:
+        """This week's average, and tonight's bedtime when it is still a step away."""
+        summary = week(self.data.memory, person.entity_id, now)
+        if summary is None:
+            return ""
+        line = f" Weekly average: {spoken(summary['asleep'])}."
+        from .bedtime import bedtime_for  # bedtime imports nothing from here
+        bt = bedtime_for(self.hass, self.data.options, person, now)
+        if bt.bedtime and bt.target and bt.bedtime > bt.target:
+            line += (f" Tonight's bedtime is {bt.bedtime.strftime('%H:%M')}. "
+                     f"The target remains {bt.target.strftime('%H:%M')}.")
+        return line
 
     def slept_minutes(self, person: Person, now: datetime) -> int | None:
         at = self.data.memory.stored_at(f"asleep {person.entity_id}")
@@ -317,8 +337,12 @@ class Mornings:
             spoken = await async_say(self.hass, options, facts, task=TASK.format(name=name),
                                      context=context)
             if slept is not None:
+                down = self.data.memory.stored_at(f"asleep {person.entity_id}")
+                if down is not None and not satellite:  # a test greeting is not a night
+                    log_night(self.data.memory, person.entity_id, dt_util.as_local(down), now)
+                line = suspension_line(slept) + self._week_line(person, now)
                 result = await announcer.async_announce(
-                    AnnounceRequest(facts=suspension_line(slept), voice=VOICE_ANNOUNCER,
+                    AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER,
                                     area=area, glados_line=spoken, ignore_schedule=True, satellite=satellite or ""), context)
             else:
                 result = await announcer.async_announce(

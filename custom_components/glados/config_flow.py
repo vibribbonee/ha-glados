@@ -33,6 +33,7 @@ from .const import (
     CONF_APPLIANCES,
     CONF_ANNOUNCER_VOICE,
     CONF_BEDTIME,
+    CONF_BEDTIME_STEPS,
     CONF_BEDTIME_SENSOR,
     CONF_BEEP_IN,
     CONF_BEEP_OUT,
@@ -181,6 +182,7 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_BEDTIME, True, SWITCH, bool),
         (CONF_SLEEP_GOAL, True, _number(4, 12, 0.5, "h"), float),
         (CONF_MIN_SLEEP, True, _number(3, 10, 0.5, "h"), float),
+        (CONF_BEDTIME_STEPS, True, SWITCH, bool),
         (CONF_USUAL_BEDTIME, False, selector.TimeSelector(), str),
         (CONF_BEDTIME_SENSOR, False, selector.EntitySelector(
             selector.EntitySelectorConfig(domain="sensor", device_class="timestamp")), str),

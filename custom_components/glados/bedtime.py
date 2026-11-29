@@ -32,6 +32,7 @@ from .announce import AnnounceRequest
 from .briefing import async_briefing, device_warnings, phone_battery
 from .const import (
     CONF_BEDTIME,
+    CONF_BEDTIME_STEPS,
     CONF_MIN_SLEEP,
     CONF_SLEEP_GOAL,
     CONF_USUAL_BEDTIME,
@@ -53,6 +54,7 @@ from .people import (
 from .registry import area_of, label_entities
 from .rooms import describe
 from .setpieces import bedtime_glados, last_call_lines
+from .sleep import stepped
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -74,9 +76,10 @@ NIGHT_FROM, NIGHT_UNTIL = 21, 4
 @dataclass
 class Bedtime:
     person: Person
-    bedtime: datetime | None
+    bedtime: datetime | None  # the one she nudges towards: stepped from the habit
     last_call: datetime | None
     alarm: datetime | None
+    target: datetime | None = None  # the real one: alarm minus sleep goal, or the usual
 
 
 def morning_alarm(hass: HomeAssistant, person: Person, now: datetime) -> datetime | None:
@@ -95,15 +98,19 @@ def bedtime_for(hass: HomeAssistant, options: dict[str, Any], person: Person,
     alarm = morning_alarm(hass, person, now)
     goal = timedelta(hours=sleep_goal_hours(hass, person, float(options.get(CONF_SLEEP_GOAL, 8))))
     minimum = timedelta(hours=float(options.get(CONF_MIN_SLEEP, 6)))
+    steps = bool(options.get(CONF_BEDTIME_STEPS, True))
     if alarm:
-        return Bedtime(person, alarm - goal, alarm - minimum, alarm)
+        target, last_call = alarm - goal, alarm - minimum
+        bed = stepped(hass, person.entity_id, target, last_call) if steps else target
+        return Bedtime(person, bed, last_call, alarm, target)
     usual = parse_time(usual_bedtime(hass, person, str(options.get(CONF_USUAL_BEDTIME) or "")))
     if usual is None:
         return Bedtime(person, None, None, None)
     at = datetime.combine(now.date(), usual, tzinfo=now.tzinfo)
     if at + timedelta(hours=6) < now:
         at += timedelta(days=1)  # tonight's, unless last night's was only just now
-    return Bedtime(person, at, None, None)
+    bed = stepped(hass, person.entity_id, at) if steps else at
+    return Bedtime(person, bed, None, None, at)
 
 
 class Bedtimes:
