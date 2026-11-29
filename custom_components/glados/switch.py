@@ -1,4 +1,6 @@
-"""Quiet mode: no unprompted speech while it is on. Alarms still ring.
+"""Quiet mode, and one switch per installed add-on.
+
+Quiet mode: no unprompted speech while it is on. Alarms still ring.
 
 Switched on by hand it stays on until switched off; by voice ("be quiet for an
 hour") it ends by itself, and the switch goes off again.
@@ -15,6 +17,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .addon import _ADDER, Addon, _registry, addon_enabled, async_set_addon_enabled, registered_addons
 from .const import DOMAIN
 
 FOREVER = datetime(2100, 1, 1, tzinfo=dt_util.UTC)
@@ -24,6 +27,23 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     async_add_entities([QuietMode(entry)])
+    made: set[str] = set()
+
+    @callback
+    def add_switch(addon: Addon) -> None:
+        if addon.domain not in made:
+            made.add(addon.domain)
+            async_add_entities([AddonSwitch(entry, addon)])
+
+    for addon in registered_addons(hass, include_off=True):
+        add_switch(addon)
+    hass.data[_ADDER] = add_switch
+
+    @callback
+    def forget_adder() -> None:
+        hass.data.pop(_ADDER, None)
+
+    entry.async_on_unload(forget_adder)
 
 
 class QuietMode(SwitchEntity):
@@ -66,3 +86,33 @@ class QuietMode(SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self._announcer.set_quiet(None)
+
+
+class AddonSwitch(SwitchEntity):
+    """An installed add-on, on or off. Off: its tools, lines and job are left out."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:puzzle"
+    _attr_should_poll = False
+
+    def __init__(self, entry: ConfigEntry, addon: Addon) -> None:
+        self._domain = addon.domain
+        self._attr_unique_id = f"{entry.entry_id}_addon_{addon.domain}"
+        self._attr_name = f"Add-on {addon.name}"
+        self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}}
+
+    @property
+    def available(self) -> bool:
+        return self._domain in _registry(self.hass)  # uninstalled or not loaded: unavailable
+
+    @property
+    def is_on(self) -> bool:
+        return addon_enabled(self.hass, self._domain)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        async_set_addon_enabled(self.hass, self._domain, True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        async_set_addon_enabled(self.hass, self._domain, False)
+        self.async_write_ha_state()

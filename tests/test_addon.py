@@ -112,3 +112,41 @@ async def test_addon_facts_in_the_briefing(home: Home) -> None:
     night = await async_facts(hass, entry.options)
     assert "Replacement buses run between Hoogkarspel and Hoorn today." in morning
     assert "Replacement buses are running on the train line now." in night
+
+
+async def test_an_addon_can_be_switched_off(home: Home) -> None:
+    hass = home.hass
+    events: list[str] = []
+
+    @callback
+    def start(hass: HomeAssistant, data) -> callback:
+        events.append("start")
+        return lambda: events.append("stop")
+
+    async_register_addon(hass, Addon(
+        domain="glados_trains", name="Trains", tools=lambda data: [NextTrain(data)],
+        prompt=lambda hass: "For trains, use next_train.", start=start,
+        briefing=lambda h, m: ["Buses today."]))
+    await _setup(hass)
+    switch = next(s.entity_id for s in hass.states.async_all("switch") if "trains" in s.entity_id)
+    assert hass.states.get(switch).state == "on" and events == ["start"]
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+    api = await llm.async_get_api(hass, DOMAIN, _ctx())
+    assert "next_train" not in {t.name for t in api.tools}
+    assert "next_train" not in api.api_prompt
+    assert events == ["start", "stop"]
+    from custom_components.glados.addon import addon_briefing
+    assert addon_briefing(hass, True) == []
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    api = await llm.async_get_api(hass, DOMAIN, _ctx())
+    assert "next_train" in {t.name for t in api.tools} and events[-1] == "start"
+
+
+async def test_an_addon_installed_later_gets_its_switch(home: Home) -> None:
+    hass = home.hass
+    await _setup(hass)
+    async_register_addon(hass, Addon(domain="glados_parcels", name="Parcels"))
+    await hass.async_block_till_done()
+    assert any("parcels" in s.entity_id for s in hass.states.async_all("switch"))

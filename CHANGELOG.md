@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0
+
+### New
+- **A switch per add-on.** Every installed add-on gets an **Add-on \<name\>** switch on the GLaDOS device, made automatically, also for one installed later. Off: its tools, instructions, briefing lines and background job are all left out, without uninstalling anything. The choice is kept across restarts. An add-on that is uninstalled or not loaded shows as unavailable.
+
 ## 0.16.0
 
 ### Changed

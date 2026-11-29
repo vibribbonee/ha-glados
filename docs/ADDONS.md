@@ -23,6 +23,8 @@ And it can use her parts:
 | `people_home`, `person_area`, `phones` | Who is home, the room they are in, their phones' notify entities |
 | `who_is_asking(hass, llm_context, name)` | Who a tool call is for: a name said, else the person in the speaker's room |
 
+Every add-on gets an on/off switch on the GLaDOS device by itself; nothing to do for it. While it is off, GLaDOS leaves out its tools, prompt, briefing and job.
+
 Only what `custom_components.glados.addon` exports is the stable interface (`API_VERSION = 2`). Everything else in GLaDOS can change between versions.
 
 ## A minimal add-on

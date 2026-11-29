@@ -67,6 +67,7 @@ __all__ = [
     "people_home",
     "person_area",
     "phones",
+    "addon_enabled",
     "registered_addons",
     "resolve_date",
     "resolve_moment",
@@ -110,15 +111,44 @@ def glados_data(hass: HomeAssistant) -> GladosData | None:
     return None
 
 
+_ADDER: HassKey[Callable[[Addon], None]] = HassKey(f"{DOMAIN}_addon_switches")
+OFF_KEY = "addon off {}"
+
+
 @callback
-def registered_addons(hass: HomeAssistant) -> list[Addon]:
-    """Every add-on registered right now."""
-    return [r.addon for r in _registry(hass).values()]
+def addon_enabled(hass: HomeAssistant, domain: str) -> bool:
+    """On unless its switch was turned off (kept in her memory, so it survives a restart)."""
+    data = glados_data(hass)
+    return data is None or data.memory.get(OFF_KEY.format(domain)) is None
+
+
+@callback
+def async_set_addon_enabled(hass: HomeAssistant, domain: str, on: bool) -> None:
+    """Its switch: off stops its tools, instructions, briefing lines and job."""
+    data = glados_data(hass)
+    if data is None:
+        return
+    reg = _registry(hass).get(domain)
+    if on:
+        data.memory.forget(OFF_KEY.format(domain))
+        if reg is not None:
+            _start(hass, reg, data)
+    else:
+        data.memory.set(OFF_KEY.format(domain), "yes")
+        if reg is not None:
+            _stop(reg)
+
+
+@callback
+def registered_addons(hass: HomeAssistant, include_off: bool = False) -> list[Addon]:
+    """Every add-on registered right now, and switched on unless include_off."""
+    return [r.addon for r in _registry(hass).values()
+            if include_off or addon_enabled(hass, r.addon.domain)]
 
 
 @callback
 def _start(hass: HomeAssistant, reg: _Registered, data: GladosData) -> None:
-    if reg.addon.start is not None and reg.stop is None:
+    if reg.addon.start is not None and reg.stop is None and addon_enabled(hass, reg.addon.domain):
         reg.stop = reg.addon.start(hass, data)
 
 
@@ -138,6 +168,8 @@ def async_register_addon(hass: HomeAssistant, addon: Addon) -> CALLBACK_TYPE:
     reg = registry[addon.domain] = _Registered(addon)
     if (data := glados_data(hass)) is not None:
         _start(hass, reg, data)
+    if (add_switch := hass.data.get(_ADDER)) is not None:
+        add_switch(addon)  # GLaDOS already loaded: its switch appears now
 
     @callback
     def unregister() -> None:
