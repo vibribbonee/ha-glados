@@ -271,8 +271,8 @@ _FIDDLING = (
     "The {device}, on again. For the {times} time. I've started a chart. It is not "
     "flattering.",
     "On, off, on. The {device} has no idea what you want either.",
-    "Switched on {count} times this hour. If you set it to a temperature, it would stop "
-    "being a personality test.",
+    "The {device}, switched on {count} times this hour. If you set it to a temperature, "
+    "it would stop being a personality test.",
 )
 
 

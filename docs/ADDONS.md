@@ -9,6 +9,7 @@ An add-on gets three things from GLaDOS, and reuses her instead of copying her:
 | Tools she can use | `tools`: a function that returns tool objects, usually subclasses of `GladosTool` |
 | Lines in her tool instructions | `prompt`: a function that returns a short paragraph |
 | A background job | `start`: a function that starts it and returns its stop function. It runs while GLaDOS is loaded |
+| Facts for the morning and bedtime briefing | `briefing`: a function `(hass, morning)` that returns plain sentences, such as "Replacement buses run between Hoogkarspel and Hoorn." She picks what matters. Since `API_VERSION = 2` |
 
 And it can use her parts:
 
@@ -22,7 +23,7 @@ And it can use her parts:
 | `people_home`, `person_area`, `phones` | Who is home, the room they are in, their phones' notify entities |
 | `who_is_asking(hass, llm_context, name)` | Who a tool call is for: a name said, else the person in the speaker's room |
 
-Only what `custom_components.glados.addon` exports is the stable interface (`API_VERSION = 1`). Everything else in GLaDOS can change between versions.
+Only what `custom_components.glados.addon` exports is the stable interface (`API_VERSION = 2`). Everything else in GLaDOS can change between versions.
 
 ## A minimal add-on
 

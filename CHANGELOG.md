@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+- **Add-ons can add to the briefing.** New in the add-on interface (`API_VERSION = 2`): `Addon.briefing`, plain facts for the morning and bedtime briefing. GLaDOS trains 0.2.0 uses it for replacement buses. An add-on whose facts fail is left out, and the briefing carries on.
+- The morning and bedtime briefing count a replacement bus on the train route as something that matters, since it makes the trip longer.
+- Every heater-fiddling line names the device.
+
 ## 0.10.0
 
 ### New: habits

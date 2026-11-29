@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
@@ -45,7 +46,9 @@ from .speech import clean_for_speech
 if TYPE_CHECKING:
     from . import GladosData
 
-API_VERSION = 1
+_LOGGER = logging.getLogger(__name__)
+
+API_VERSION = 2  # 2: Addon.briefing
 
 __all__ = [
     "API_VERSION",
@@ -81,6 +84,9 @@ class Addon:
     tools: Callable[[GladosData], Iterable[llm.Tool]] = field(default=lambda data: ())
     prompt: Callable[[HomeAssistant], str] | None = None
     start: Callable[[HomeAssistant, GladosData], CALLBACK_TYPE] | None = None
+    # Facts for the morning (True) or bedtime (False) briefing, in plain sentences:
+    # "Replacement buses run between Hoogkarspel and Hoorn." Since API_VERSION 2.
+    briefing: Callable[[HomeAssistant, bool], list[str]] | None = None
 
 
 @dataclass
@@ -164,6 +170,19 @@ def addon_tools(hass: HomeAssistant, data: GladosData) -> list[llm.Tool]:
             tool.integration = addon.domain
             tools.append(tool)
     return tools
+
+
+def addon_briefing(hass: HomeAssistant, morning: bool) -> list[str]:
+    """The add-ons' facts for the briefing. One that fails is left out."""
+    facts: list[str] = []
+    for addon in registered_addons(hass):
+        if addon.briefing is None:
+            continue
+        try:
+            facts += [f.strip() for f in addon.briefing(hass, morning) if f and f.strip()]
+        except Exception:  # noqa: BLE001  (an add-on never breaks the briefing)
+            _LOGGER.exception("The %s add-on's briefing failed", addon.name)
+    return facts
 
 
 def addon_prompts(hass: HomeAssistant) -> str:

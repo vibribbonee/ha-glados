@@ -27,7 +27,7 @@ async def test_the_heater_on_again_and_again(home: Home, freezer) -> None:
         freezer.tick(timedelta(minutes=3))
         hass.states.async_set("switch.heater", "off", {"friendly_name": "Heater"})
         await character.async_fiddling(_rooms(hass), dt_util.now())
-    assert result["spoken"] and ("third" in result["speech"] or "three" in result["speech"])
+    assert result["spoken"] and "Heater" in result["speech"]
     # Twice more within two hours: no second remark.
     for _ in range(2):
         freezer.tick(timedelta(minutes=5))

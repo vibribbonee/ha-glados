@@ -91,3 +91,24 @@ async def test_addon_can_announce(home: Home) -> None:
         hass, AnnounceRequest(facts="Train in ten.", voice="announcer", ignore_schedule=True)
     )
     assert result["spoken"] and calls[0].data["entity_id"] == "assist_satellite.puck_3"
+
+
+async def test_addon_facts_in_the_briefing(home: Home) -> None:
+    from homeassistant.core import SupportsResponse
+    from custom_components.glados.briefing import async_facts
+    hass = home.hass
+    entry = await _setup(hass)
+    async_mock_service(hass, "calendar", "get_events", supports_response=SupportsResponse.ONLY,
+                       response={})
+
+    def broken(hass, morning):
+        raise RuntimeError("offline")
+
+    async_register_addon(hass, Addon(domain="glados_trains", name="Trains", briefing=lambda h, m: [
+        "Replacement buses run between Hoogkarspel and Hoorn today." if m else
+        "Replacement buses are running on the train line now."]))
+    async_register_addon(hass, Addon(domain="glados_broken", name="Broken", briefing=broken))
+    morning = await async_facts(hass, entry.options, morning=True)
+    night = await async_facts(hass, entry.options)
+    assert "Replacement buses run between Hoogkarspel and Hoorn today." in morning
+    assert "Replacement buses are running on the train line now." in night

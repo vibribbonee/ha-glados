@@ -57,12 +57,13 @@ _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
 TASK_NIGHT = (
     "Bedtime briefing. Pick only the two or three facts that matter tonight: an early "
     "start, an alarm that is too late or missing, a birthday, a phone that needs "
-    "charging, bad weather. Skip everything that is fine. Short spoken sentences, never "
+    "charging, a replacement bus on the train route, bad weather. Skip everything that is fine. Short spoken sentences, never "
     "a list, each time said once. End with one dry remark of your own."
 )
 TASK_MORNING = (
     "Morning briefing. Pick only what matters for the rest of today: the next "
-    "commitment, a leave time, the weather only if it changes what to wear or carry. "
+    "commitment, a leave time, a replacement bus on the train route (it takes longer), "
+    "the weather only if it changes what to wear or carry. "
     "Skip everything that is fine. They have just woken up: two or three short spoken "
     "sentences at most, never a list, never a number they do not need. End with one dry remark of your own."
 )
@@ -339,6 +340,9 @@ async def async_facts(
         if line := _weather_line(forecast, "today" if morning else "tomorrow",
                                  forecast.get("_wind_unit", "km/h")):
             parts.append(line)
+    from .addon import addon_briefing  # add-ons import from GLaDOS, not the other way round
+
+    parts.extend(addon_briefing(hass, morning))
     return " ".join(parts)
 
 
