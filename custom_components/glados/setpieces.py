@@ -263,6 +263,56 @@ def heat_leak_line(kind: str, device: str, window: str, out: float | None = None
         device=device, window=window, out=there if degrees is not None else "the")
 
 
+# Switching the same heater or cooler on again and again. {device}, {times}.
+
+_FIDDLING = (
+    "That is the {times} time the {device} has gone on in the last hour. It is a heater, "
+    "not a fidget toy.",
+    "The {device}, on again. For the {times} time. I've started a chart. It is not "
+    "flattering.",
+    "On, off, on. The {device} has no idea what you want either.",
+    "Switched on {count} times this hour. If you set it to a temperature, it would stop "
+    "being a personality test.",
+)
+
+
+def fiddling_line(device: str, times: int, rng: random.Random | None = None) -> str:
+    """GLaDOS on someone switching the same heater or cooler on again and again."""
+    nth = {3: "third", 4: "fourth", 5: "fifth", 6: "sixth"}.get(times, f"{times}th")
+    count = {3: "three", 4: "four", 5: "five", 6: "six"}.get(times, str(times))
+    line = (rng or random).choice(_FIDDLING).format(device=device, times=nth, count=count)
+    return line[0].upper() + line[1:]
+
+
+# Still in bed in the afternoon, awake. One per stage: after noon, mid-afternoon,
+# early evening. {hours}: how long they have been in it.
+
+_IN_BED = (
+    (
+        "It is past noon and you are still in bed. Horizontal testing is not a recognised "
+        "discipline.",
+        "You have been in bed for {hours}. The mattress is starting to think it owns you.",
+        "Good afternoon. I'm saying afternoon so you know what you've missed.",
+    ),
+    (
+        "{hours} in bed. At this point it isn't a lie-in, it's a residency.",
+        "Still in bed. The rest of the house has had a full day. Some of it was even "
+        "productive.",
+    ),
+    (
+        "{hours} in bed. I'll note in your file that today was a rest day. I'll note "
+        "that yesterday was too.",
+        "The sun is setting. You may want to see what it looked like while it was up.",
+    ),
+)
+
+
+def in_bed_line(stage: int, hours: int, rng: random.Random | None = None) -> str:
+    """GLaDOS on someone awake in bed all day: stage 0, 1 or 2."""
+    spoken = f"{hours} hour" if hours == 1 else f"{hours} hours"
+    return (rng or random).choice(_IN_BED[min(stage, 2)]).format(hours=spoken)
+
+
 # Alarms ringing in a room. {time} is the alarm time, {label} what it is for.
 
 _WAKE_ANNOUNCER = (

@@ -60,23 +60,26 @@ class AnnounceRequest:
     glados_line: str = ""  # a fixed GLaDOS line: after the Announcer, or on her own
     wake: bool = False  # an alarm: rings past the sleep and quiet rules
     awake: bool = False  # the person is known to be up: an alarm later is no reason for quiet
+    awake_in_bed: bool = False  # in bed but plainly awake (lights, music, phone in hand)
 
 
 def blocked_reason(
-    ctx: RoomContext, ignore_schedule: bool, anywhere: bool, awake: bool = False
+    ctx: RoomContext, ignore_schedule: bool, anywhere: bool, awake: bool = False,
+    awake_in_bed: bool = False,
 ) -> str:
     """Why she must stay quiet in this room, or '' when she may speak.
 
     awake: the person is known to be up (for a bedtime nudge), so an alarm later
-    on is no reason to think they are asleep.
+    on is no reason to think they are asleep. awake_in_bed: they are in bed (or
+    in the dark) but plainly awake, so neither is a reason for quiet.
     """
     if not ctx.anyone_home:
         return "nobody is home"  # a pet on the presence sensor is no audience
     if not ignore_schedule and not ctx.may_speak:
         return "outside speaking hours"
-    if ctx.in_bed:
+    if ctx.in_bed and not awake_in_bed:
         return "someone is in bed"
-    if ctx.dark_bedroom:
+    if ctx.dark_bedroom and not awake_in_bed:
         return "the bedroom is dark, people may be asleep"
     if ctx.before_alarm and not awake:
         return f"people may be asleep until the {ctx.before_alarm} alarm"
@@ -182,7 +185,8 @@ class Announcer:
                       else f"quiet mode until {dt_util.as_local(until).strftime('%H:%M')}")
         else:
             reason = blocked_reason(
-                ctx, req.ignore_schedule, req.anywhere or bool(req.satellite), req.awake
+                ctx, req.ignore_schedule, req.anywhere or bool(req.satellite), req.awake,
+                req.awake_in_bed,
             )
         if reason:
             return {"spoken": False, "reason": reason, "speech": "", "after": "", "area": ctx.area}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+### New: habits
+- **The heater on, off, on.** The same heater or air conditioner switched on three times within an hour gets one remark ("On, off, on. The heater has no idea what you want either."). At most every two hours. Since you just touched it, the speaking hours don't apply.
+- **A whole day in bed.** Awake in bed after noon for 90 minutes or more gets a remark after noon, mid-afternoon and early evening, each drier than the last. Awake means a light on, something playing, or your phone off the charger. In bed with none of those is a nap, or being ill, and she leaves you alone. Nothing after 21:00, when bed is just evening. It needs a bed sensor: any occupancy or presence sensor with "bed" in its name, in the room or with no room.
+
+Both are per room and per device, for any number of rooms, heaters and beds. They can be turned off with the comfort offers and the facility notices.
+
 ## 0.9.9
 
 - **Heating the outdoors** also covers a heater or air conditioner with no room assigned, for rooms that have none of their own (as the comfort offers already do).

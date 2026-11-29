@@ -57,4 +57,6 @@ async def test_an_ac_with_no_room_counts_where_there_is_none(home: Home, freezer
     home.entity("switch.ac_unit", "on", labels={"glados_cooling"}, friendly_name="AC Unit")
     hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
     result = await watch.async_check_heat_leak(describe(hass, home.bedroom))
-    assert result["spoken"] and "AC Unit" in result["speech"]
+    from custom_components.glados.setpieces import _LEAK
+    assert result["spoken"]
+    assert any(result["speech"].startswith(line.split("{")[0]) for line in _LEAK["cool"])

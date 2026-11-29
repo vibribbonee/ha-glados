@@ -52,6 +52,7 @@ class RoomContext:
     occupied: bool = False
     occupied_minutes: int = -1
     in_bed: bool = False
+    in_bed_since: datetime | None = None  # the earliest bed sensor on, of those on now
     before_alarm: str = ""
     dark_bedroom: bool = False
     sleeping: bool = False
@@ -213,12 +214,14 @@ def describe(
     ctx.occupied = ctx.occupied_minutes >= 0 or bool(ctx.people)
 
     # Sleep
-    ctx.in_bed = any(
-        _is_presence(s, BED_CLASSES)
+    beds = [
+        s for s in hass.states.async_all("binary_sensor")
+        if _is_presence(s, BED_CLASSES)
         and _BED.search(s.entity_id)
         and area_of(hass, s.entity_id) in (a, None)
-        for s in hass.states.async_all("binary_sensor")
-    )
+    ]
+    ctx.in_bed = bool(beds)
+    ctx.in_bed_since = min((s.last_changed for s in beds), default=None)
     ctx.before_alarm = _before_alarm(hass, a, ctx.people, now)
     lights = [e for e in glados if e.startswith("light.") and e in ents]
     ctx.dark_bedroom = bool(
