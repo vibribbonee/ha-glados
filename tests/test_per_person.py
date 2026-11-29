@@ -52,23 +52,21 @@ async def test_my_calendar_is_the_speakers(home: Home) -> None:
     assert writable_calendars(hass, _person(hass, "person.nico"))[0] != "calendar.edo"
 
 
-async def test_not_people_and_visitors(home: Home, freezer) -> None:
+async def test_not_people(home: Home) -> None:
     from custom_components.glados.house import house_state
-    from custom_components.glados.people import real_people, residents
+    from custom_components.glados.people import real_people
     from custom_components.glados.prompts import persona
     hass = home.hass
     hass.states.async_set("person.tablet", "unknown", {"friendly_name": "Tablet", "user_id": "u-t"})
     hass.states.async_set("person.byte", "not_home", {"friendly_name": "byte", "user_id": "u-b"})
     entry, _ = await setup(hass, {})
-    assert {p.entity_id for p in real_people(hass)} == {"person.nico", "person.tablet", "person.byte"}
     hass.config_entries.async_update_entry(entry, options={
-        **entry.options, "not_people": ["person.tablet"], "visitors": ["person.byte"]})
+        **entry.options, "not_people": ["person.tablet"]})
     await hass.async_block_till_done()
-    assert [p.entity_id for p in residents(hass)] == ["person.nico"]
-    assert "The occupant is Nico. Byte stays over now and then; not an occupant." in persona(hass)
-    assert "Byte" not in house_state(hass)  # away: nothing to say
-    hass.states.async_set("person.byte", "home", {"friendly_name": "byte", "user_id": "u-b"})
-    assert "- Byte: home" in house_state(hass)
+    assert {p.entity_id for p in real_people(hass)} == {"person.nico", "person.byte"}
+    assert "The occupants are Byte and Nico." in persona(hass)
+    assert "- Byte: away" in house_state(hass)
+    assert "Tablet" not in house_state(hass)
 
 
 async def test_a_new_roommate_counts_at_once(home: Home) -> None:

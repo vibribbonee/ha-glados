@@ -138,10 +138,18 @@ class Announcer:
             listener()
 
     def _record(self, req: AnnounceRequest, result: dict[str, Any]) -> dict[str, Any]:
+        last = self.history[0] if self.history else None
+        if (not result.get("spoken") and last and not last["spoken"]
+                and last["reason"] == result.get("reason", "") and last.get("what") == req.facts):
+            # The same thing held back again (a feature retrying until it may
+            # speak): one entry, not a history full of it.
+            last["at"] = dt_util.now().isoformat()
+            return result
         self.history.appendleft({
             "at": dt_util.now().isoformat(), "voice": req.voice, "area": result.get("area"),
             "spoken": result.get("spoken"), "reason": result.get("reason", ""),
             "speech": result.get("speech", ""), "after": result.get("after", ""),
+            "what": req.facts,
         })
         for listener in list(self.listeners):
             listener()

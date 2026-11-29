@@ -35,8 +35,14 @@ async def test_said_then_quiet(home: Home) -> None:
     await announcer.async_announce(AnnounceRequest(facts="Psst.", voice="announcer"))
     await hass.async_block_till_done()
     state = hass.states.get(sensor)
-    assert state.state == "Quiet: someone is in bed"
+    assert state.state == "Train in ten."  # what she last said
+    assert state.attributes["quiet_now"] == "someone is in bed"
     assert len(state.attributes["history"]) == 2
+
+    # A feature retrying the same thing every beat: one entry, not ten.
+    for _ in range(5):
+        await announcer.async_announce(AnnounceRequest(facts="Psst.", voice="announcer"))
+    assert len(announcer.history) == 2
 
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["announcements"][0]["reason"] == "someone is in bed"

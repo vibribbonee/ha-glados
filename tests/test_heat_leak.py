@@ -1,0 +1,50 @@
+"""A heater or the air conditioning running against an open window: one remark."""
+
+from __future__ import annotations
+
+from custom_components.glados.air import AirWatch
+from custom_components.glados.rooms import describe
+
+from .conftest import NOW, Home
+from .sim import setup
+
+
+async def _watch(home: Home):
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    from pytest_homeassistant_custom_component.common import async_mock_service
+    said = async_mock_service(hass, "assist_satellite", "announce")
+    home.entity("switch.bedroom_heater", "off", area=home.bedroom, labels={"glados_heating"},
+                friendly_name="Heater")
+    home.entity("binary_sensor.bedroom_window", "off", area=home.bedroom,
+                device_class="window", friendly_name="Bedroom window contact sensor")
+    return AirWatch(hass, entry.runtime_data), said
+
+
+async def test_heater_on_with_the_window_open(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    watch, said = await _watch(home)
+    hass.states.async_set("binary_sensor.bedroom_window", "on",
+                          {"device_class": "window", "friendly_name": "Bedroom window contact sensor"})
+    assert await watch.async_check_heat_leak(describe(hass, home.bedroom)) is None  # no heater on
+    hass.states.async_set("switch.bedroom_heater", "on", {"friendly_name": "Heater"})
+    result = await watch.async_check_heat_leak(describe(hass, home.bedroom))
+    assert result["spoken"] and "Bedroom window" in result["speech"]
+    assert "contact sensor" not in result["speech"]
+    assert await watch.async_check_heat_leak(describe(hass, home.bedroom)) is None  # once
+    # Closed, then opened again with the heater still on: a new occurrence.
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await watch.async_check_heat_leak(describe(hass, home.bedroom))
+    hass.states.async_set("binary_sensor.bedroom_window", "on",
+                          {"device_class": "window", "friendly_name": "Bedroom window contact sensor"})
+    assert (await watch.async_check_heat_leak(describe(hass, home.bedroom)))["spoken"]
+
+
+async def test_a_heater_in_another_room_is_not_this_rooms(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    watch, said = await _watch(home)
+    home.entity("switch.office_heater", "on", area=home.office, labels={"glados_heating"})
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    assert await watch.async_check_heat_leak(describe(hass, home.bedroom)) is None

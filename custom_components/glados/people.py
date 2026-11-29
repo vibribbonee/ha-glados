@@ -25,7 +25,6 @@ from homeassistant.util import dt as dt_util
 from .const import (
     BED_PATTERN,
     CONF_NOT_PEOPLE,
-    CONF_VISITORS,
     DOMAIN,
     LEAVE_HELPER_PREFIX,
     OWN_LIST_TEMPLATE,
@@ -51,7 +50,6 @@ class Person:
     entity_id: str
     name: str
     state: str
-    visitor: bool = False  # stays now and then: everything while here, nothing while gone
 
     @property
     def slug(self) -> str:
@@ -79,29 +77,20 @@ def all_people(hass: HomeAssistant) -> list[Person]:
 
 
 def real_people(hass: HomeAssistant) -> list[Person]:
-    """The people GLaDOS looks after: those who live here and those who stay.
+    """The people GLaDOS looks after.
 
     Everyone with a device tracker or a Home Assistant login, so a new roommate
     counts from the day their person is made, except the "Not people" in the
-    settings (a wall tablet, a guest login). "Stays sometimes" people are in,
-    marked as visitors.
+    settings (a wall tablet, a guest login). Living here or staying over makes
+    no difference: everything follows who is home.
     """
     not_people = set(_setting(hass, CONF_NOT_PEOPLE))
-    visitors = set(_setting(hass, CONF_VISITORS))
-    found = []
-    for state in hass.states.async_all("person"):
-        if state.entity_id in not_people:
-            continue
-        if (state.entity_id in visitors or state.attributes.get("device_trackers")
-                or state.attributes.get("user_id")):
-            found.append(Person(state.entity_id, state.name, state.state,
-                                visitor=state.entity_id in visitors))
-    return found
-
-
-def residents(hass: HomeAssistant) -> list[Person]:
-    """The people who live here (not the visitors)."""
-    return [p for p in real_people(hass) if not p.visitor]
+    return [
+        _person(state)
+        for state in hass.states.async_all("person")
+        if state.entity_id not in not_people
+        and (state.attributes.get("device_trackers") or state.attributes.get("user_id"))
+    ]
 
 
 def _setting(hass: HomeAssistant, key: str) -> list[str]:

@@ -41,6 +41,7 @@ from .people import people_home
 from .registry import area_name, area_of
 from .rooms import RoomContext, describe
 from .setpieces import (
+    heat_leak_line,
     CO2_STALE,
     STYLE_GLADOS,
     STYLE_OFF,
@@ -57,6 +58,28 @@ CHECK_EVERY = timedelta(minutes=1)
 FRESH_BELOW = CO2_STALE - 150  # hysteresis: back to fine only well below stale
 WINDOW_AFTER = timedelta(minutes=20)
 _RANK = {"fine": 0, "stale": 1, "critical": 2}
+
+
+_HEAT_ON = ("on", "heat", "heat_cool", "auto")
+_COOL_ON = ("on", "cool", "heat_cool", "auto", "dry")
+
+
+def _running(hass: HomeAssistant, entity_id: str, states: tuple[str, ...]) -> bool:
+    state = hass.states.get(entity_id)
+    if state is None:
+        return False
+    if state.domain == "climate":
+        action = str(state.attributes.get("hvac_action") or "")
+        return state.state in states and action not in ("idle", "off")
+    return state.state in states
+
+
+def _short(name: str) -> str:
+    """'Bedroom window contact sensor' reads as 'Bedroom window'."""
+    for tail in (" contact sensor", " contact", " sensor", " plug", " switch"):
+        if name.lower().endswith(tail):
+            return name[: -len(tail)]
+    return name.lower() if name.isupper() else name
 
 
 def _request(style: str, announcer: str | None, glados: str, area: str | None,
@@ -118,6 +141,7 @@ class AirWatch:
                 await self.async_check_room(area.id, area.name, ctx.co2, ctx.occupied,
                                             self.style, reminder, ctx)
             await self.async_check_windows_here(ctx)
+            await self.async_check_heat_leak(ctx)
         await self.async_check_loose_windows(rooms)
 
     # CO2 ------------------------------------------------------------------
@@ -211,6 +235,35 @@ class AirWatch:
                 self._mark(entity_id)
             return result
         return None
+
+    async def async_check_heat_leak(self, ctx: RoomContext) -> dict[str, Any] | None:
+        """A heater or cooler running in a room with a window open: one remark.
+
+        Said once per occurrence (the same devices on with the same windows open),
+        when either is the newer: switching the heater on with the window open, or
+        opening the window with the heater on. Only devices in that room count.
+        """
+        key = f"leak {ctx.area}"
+        here = [e for e in ctx.heaters + ctx.coolers if area_of(self.hass, e) == ctx.area]
+        heat = [e for e in ctx.heaters if e in here and _running(self.hass, e, _HEAT_ON)]
+        cool = [e for e in ctx.coolers if e in here and _running(self.hass, e, _COOL_ON)]
+        kind, running = ("heat", heat) if heat else ("cool", cool)
+        signature = "|".join(sorted(running) + sorted(ctx.open_windows)) if running and ctx.open_windows else ""
+        memory = self.data.memory
+        before = memory.get(key) or ""
+        if signature == before:
+            return None
+        memory.set(key, signature)  # once per occurrence, said or not
+        if not signature or not ctx.occupied:
+            return None
+        device = self.hass.states.get(running[0])
+        line = heat_leak_line(kind, _short(device.name if device else "heater"),
+                              _short(ctx.open_windows[0]), ctx.outside)
+        # Someone just did this, so they are awake and nearby: the speaking
+        # schedule does not apply, the sleep and quiet rules do.
+        return await self.data.announcer.async_announce(AnnounceRequest(
+            facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line,
+            ignore_schedule=True))
 
     async def async_check_loose_windows(
         self, rooms: dict[str, RoomContext]

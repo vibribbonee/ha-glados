@@ -1,7 +1,8 @@
 """Mornings: when they fell asleep, the wake-up, and the greeting.
 
-- Asleep: between 20:00 and 05:00, a phone going on a wireless charger notes the
-  start of that person's "suspension" (a re-dock within 20 minutes is ignored).
+- Asleep: between 20:00 and 05:00, their phone going on a wireless charger notes
+  the start of that person's "suspension" (a re-dock within 20 minutes is
+  ignored). Only phones: a watch on its pad all evening is not going to bed.
 - Wake-up: a phone alarm reaching its time, or an alarm clock's "alarm ringing"
   sensor, between 04:00 and 13:00. The lights labelled glados_wakeup in that room
   fade on while it is still dark; a person without a leave time for today gets
@@ -133,11 +134,15 @@ class Mornings:
         for person in all_people(self.hass):
             if person.away:
                 continue
-            docked = any(
-                self.hass.states.is_state(e, "wireless")
-                for d in tracker_devices(self.hass, person)
-                for e in device_entities(self.hass, d) if _CHARGER.match(e)
-            )
+            # Their phone on a wireless charger: a phone is the device with an alarm
+            # sensor. A watch or an earbuds case on its own pad is not going to bed.
+            docked = False
+            for d in tracker_devices(self.hass, person):
+                ents = device_entities(self.hass, d)
+                if any(_NEXT_ALARM.match(e) for e in ents):
+                    docked = docked or any(
+                        _CHARGER.match(e) and self.hass.states.is_state(e, "wireless")
+                        for e in ents)
             key = f"asleep {person.entity_id}"
             last = memory.age(key)
             if docked and (last is None or last > timedelta(minutes=20)) and not memory.get(f"docked {person.entity_id}"):

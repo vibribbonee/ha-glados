@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.8
+
+### New
+- **Heating the outdoors.** A heater or the air conditioning switched on in a room with a window open (or the window opened with it running) gets one remark from GLaDOS. It uses devices in that room: climate entities, and anything labelled `glados_heating` or `glados_cooling`. It's said once per occurrence, even outside the speaking hours (you just did it, so you're awake), never to someone in bed.
+
+### Fixed
+- **The "in suspension for" line came back.** Going to bed was noted when *any* of your devices went on a wireless charger, so a watch on its pad all evening hid the phone going down. Only phones (devices with an alarm sensor) count now.
+- **A feature waiting to speak no longer fills her history.** The open-window warning outside speaking hours tried every 30 seconds and logged each try. The same held-back line is now one entry, and **Last announcement** shows what she last *said*, with why she's quiet now in `quiet_now`.
+
+### Changed
+- **"Stays sometimes" is gone.** Everything already follows who is home, so a visitor list only added upkeep. Only **Not people** (a tablet, a guest login) remains.
+
 ## 0.9.7
 
 ### Changed

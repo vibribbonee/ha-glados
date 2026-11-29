@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import timedelta
+
+from homeassistant.util import dt as dt_util
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant, SupportsResponse
@@ -113,3 +115,21 @@ async def test_greet_on_a_chosen_speaker(home: Home) -> None:
     assert result["birthday"]
     assert {c.data["entity_id"] for c in said} == {"assist_satellite.office_puck"}
     assert said[0].data["media_id"] == "media-source://song.mp3"
+
+
+async def test_a_watch_on_its_pad_is_not_going_to_bed(home: Home, freezer) -> None:
+    from homeassistant.helpers import entity_registry as er
+    hass = home.hass
+    mornings, said = await _mornings(home)
+    reg = er.async_get(hass)
+    watch = reg.async_get("device_tracker.galaxy_watch").device_id
+    phone = reg.async_get("device_tracker.pixel_9a").device_id
+    freezer.move_to(NOW.replace(hour=21))
+    home.entity("sensor.galaxy_watch_charger_type", "wireless", device=watch)  # all evening
+    home.entity("sensor.pixel_9a_charger_type", "ac", device=phone)
+    mornings._note_sleep(dt_util.now())
+    assert mornings.data.memory.get("asleep person.nico") is None
+    freezer.move_to(NOW.replace(hour=23, minute=59) + timedelta(minutes=133))  # 02:12
+    hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
+    mornings._note_sleep(dt_util.now())
+    assert mornings.slept_minutes(_nico(hass), dt_util.now() + timedelta(hours=7)) == 420

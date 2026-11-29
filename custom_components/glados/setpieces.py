@@ -229,6 +229,40 @@ def window_lines(
     return pick(_WINDOW_ANNOUNCER[kind]).format(**fmt), pick(_WINDOW_GLADOS[kind])
 
 
+# A heater or the air conditioning switched on while a window is open in that room.
+# GLaDOS alone: it is a remark on what someone just did, not a facility notice.
+
+_LEAK = {
+    "heat": (
+        "The {device} is on and the {window} is open. You are now heating the outdoors. "
+        "Very generous of you.",
+        "Heating with the {window} open. Science has a word for that. Several, actually. "
+        "None of them flattering.",
+        "The {device} is working very hard to warm {out} of outside air. Close the {window}. "
+        "Or don't. I'm not paying for it.",
+        "Interesting experiment: a heater against an open {window}. I can tell you how it "
+        "ends. The {window} wins.",
+    ),
+    "cool": (
+        "The {device} is on and the {window} is open. You are air conditioning the street. "
+        "The street is grateful.",
+        "Cooling a room with the {window} open. It's like bailing a boat with a hole in it. "
+        "On purpose.",
+        "The {device} and the open {window} are now competing. Only one of them is on your "
+        "electricity bill.",
+    ),
+}
+
+
+def heat_leak_line(kind: str, device: str, window: str, out: float | None = None,
+                   rng: random.Random | None = None) -> str:
+    """GLaDOS on a heater (kind "heat") or cooler ("cool") running against an open window."""
+    degrees = round(out) if out is not None else None
+    there = f"{degrees} degree" if degrees in (1, -1) else f"{degrees} degrees"
+    return (rng or random).choice(_LEAK[kind]).format(
+        device=device, window=window, out=there if degrees is not None else "the")
+
+
 # Alarms ringing in a room. {time} is the alarm time, {label} what it is for.
 
 _WAKE_ANNOUNCER = (

@@ -29,7 +29,7 @@ async def async_setup_entry(
 
 
 class LastAnnouncementSensor(SensorEntity):
-    """What she last said unprompted, or why she stayed quiet."""
+    """What she last said unprompted; why she last stayed quiet is an attribute."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "last_announcement"
@@ -50,14 +50,16 @@ class LastAnnouncementSensor(SensorEntity):
     @callback
     def _changed(self) -> None:
         history = list(self._entry.runtime_data.announcer.history)
-        last = history[0] if history else None
-        if last is None:
-            self._attr_native_value = None
-        elif last["spoken"]:
-            self._attr_native_value = (last["speech"] or "")[:250]
+        said = next((h for h in history if h["spoken"]), None)
+        quiet = history[0] if history and not history[0]["spoken"] else None
+        if said is not None:
+            self._attr_native_value = (said["speech"] or "")[:250]
+        elif quiet is not None:
+            self._attr_native_value = f"Quiet: {quiet['reason']}"[:250]
         else:
-            self._attr_native_value = f"Quiet: {last['reason']}"[:250]
-        self._attr_extra_state_attributes = {**(last or {}), "history": history}
+            self._attr_native_value = None
+        self._attr_extra_state_attributes = {
+            **(said or {}), "quiet_now": quiet["reason"] if quiet else "", "history": history}
         self.async_write_ha_state()
 
 
