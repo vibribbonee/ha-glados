@@ -54,6 +54,7 @@ CONF_SCHEDULE = "speaking_schedule"  # a schedule entity; empty: any time
 CONF_ROUTINE_MINUTES = "routine_minutes"
 CONF_CO2_ALERTS = "co2_alerts"  # announcer, glados or off
 CONF_CO2_REMINDER = "co2_reminder_minutes"  # 0: no reminder
+CONF_CO2_REPEATS = "co2_max_reminders"  # reminders per stuffy spell
 CONF_BEDTIME_SENSOR = "bedtime_sensor"  # optional timestamp sensor: when to be asleep
 CONF_BEDTIME = "bedtime_nudges"  # per person: an hour before, bedtime, last call
 CONF_SLEEP_GOAL = "sleep_goal_hours"
@@ -92,6 +93,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_ROUTINE_MINUTES: 35,
     CONF_CO2_ALERTS: "off",
     CONF_CO2_REMINDER: 30,
+    CONF_CO2_REPEATS: 2,
     CONF_COLD_OUTSIDE: 8,
     CONF_ALARM_BACKUP: 10,
     CONF_REMINDERS: True,

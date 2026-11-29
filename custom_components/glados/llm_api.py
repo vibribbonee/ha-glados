@@ -708,6 +708,34 @@ class QuietFor(GladosTool):
         return llm.ToolResult(data={"quiet_until": _hm(until), "day": days_away(until, now)})
 
 
+class KeepWindowClosed(GladosTool):
+    name = "keep_window_closed"
+    title = "Stop the CO2 reminders"
+    description = (
+        "'I know', 'I'm keeping the window closed', 'stop about the CO2': no more CO2 "
+        "reminders for the room until its air has been fresh again. It only stops "
+        "reminders: air getting worse is still said. Confirm in a few words, with one "
+        "sting about their lungs."
+    )
+    parameters = p.Schema({})
+
+    async def run(self, hass, args, llm_context):
+        from .air import dismiss_air
+        memory = self.data.memory
+        person = _who(hass, llm_context, "")
+        here = _here(hass, llm_context) or (person_area(hass, person) if person else None)
+        stale = [k.split(" ", 1)[1] for k, v in memory.as_dict().items()
+                 if k.startswith("air ") and not k.startswith(("air reminders ", "air dismissed "))
+                 and v.get("value") not in ("fine", None)]
+        rooms = [here] if here else stale
+        if not rooms:
+            return _error("No room has bad air right now.")
+        for area in rooms:
+            dismiss_air(memory, area)
+        return llm.ToolResult(data={"reminders_off_for": [area_name(hass, a) for a in rooms],
+                                    "until": "the air has been fresh again"})
+
+
 class RepeatLast(GladosTool):
     name = "repeat_last"
     title = "What did you say?"
@@ -731,7 +759,8 @@ class RepeatLast(GladosTool):
 
 
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
-         SetAlarm, StopAlarm, Broadcast, LeavingCheck, Briefing, QuietFor, RepeatLast)
+         SetAlarm, StopAlarm, Broadcast, LeavingCheck, Briefing, QuietFor, KeepWindowClosed,
+         RepeatLast)
 
 
 class GladosAPI(llm.API):

@@ -45,6 +45,10 @@ HISTORY = 10
 QUIET_KEY = "quiet until"
 
 
+BUSY_STEP = 0.5  # seconds between checks while a satellite is still speaking
+BUSY_CHECKS = 120  # at most a minute
+
+
 @dataclass
 class AnnounceRequest:
     """What to announce and how."""
@@ -159,12 +163,27 @@ class Announcer:
         return result
 
     async def _play(self, satellite: str, **data: Any) -> None:
+        await self._until_free(satellite)
         await self.hass.services.async_call(
             "assist_satellite",
             "announce",
             {"entity_id": satellite, **data},
             blocking=True,
         )
+
+    async def _until_free(self, satellite: str) -> None:
+        """Wait while the satellite is still speaking.
+
+        Some satellites (an Android display running a voice app) report the
+        announce as done before the audio has finished: a second line sent then
+        is swallowed. Waiting for "responding" to end lets GLaDOS follow the
+        Announcer on every kind of satellite.
+        """
+        for _ in range(BUSY_CHECKS):
+            state = self.hass.states.get(satellite)
+            if state is None or state.state != "responding":
+                return
+            await asyncio.sleep(BUSY_STEP)
 
     async def async_announce(
         self, req: AnnounceRequest, context: Context | None = None

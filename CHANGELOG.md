@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.2
+
+### Fixed
+- **GLaDOS's reply after the Announcer was swallowed on some speakers.** An Android display running a voice app (an Echo Show with a custom ROM) reports an announcement as done before it has finished playing, so her line was sent while the Announcer was still talking, and lost. She now waits until the speaker stops "responding", for up to a minute. That covers every kind of satellite.
+
+### Better to live with
+- **CO2 reminders have a limit.** New in Warnings: **CO2 reminders at most** (2 by default). After that she's quiet until the air has been fresh again. A rise to critical is always said.
+- **"I know, I'm keeping the window closed."** New tool: stops the CO2 reminders for that room until its air has been fresh again.
+
 ## 0.10.1
 
 - **Add-ons can add to the briefing.** New in the add-on interface (`API_VERSION = 2`): `Addon.briefing`, plain facts for the morning and bedtime briefing. GLaDOS trains 0.2.0 uses it for replacement buses. An add-on whose facts fail is left out, and the briefing carries on.

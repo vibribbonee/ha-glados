@@ -43,6 +43,7 @@ from .const import (
     CONF_COLD_BELOW,
     CONF_COMFORT,
     CONF_CO2_REMINDER,
+    CONF_CO2_REPEATS,
     CONF_COLD_OUTSIDE,
     CONF_HOME_TOWN,
     CONF_HOUSE_NOTES,
@@ -146,6 +147,7 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_CO2_ALERTS, True, selector.SelectSelector(selector.SelectSelectorConfig(
             options=["announcer", "glados", "off"], translation_key=CONF_CO2_ALERTS)), str),
         (CONF_CO2_REMINDER, True, _number(0, 240, 5, "min"), int),
+        (CONF_CO2_REPEATS, True, _number(0, 10, 1, "×"), int),
         (CONF_COLD_OUTSIDE, True, _number(-20, 25, 1, "°C"), float),
     ],
     "initiative": [

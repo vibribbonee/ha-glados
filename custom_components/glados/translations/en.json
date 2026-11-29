@@ -69,11 +69,13 @@
             "data": {
               "co2_alerts": "Air and window warnings",
               "co2_reminder_minutes": "CO2 reminder",
+              "co2_max_reminders": "CO2 reminders at most",
               "cold_outside_below": "Cold outside below"
             },
             "data_description": {
               "co2_alerts": "Warn in the room when the air goes stale (1000 ppm) or critical (1500 ppm), and when a window stays open in the cold. Announcer: the facility Announcer warns and GLaDOS replies. GLaDOS: she warns on her own.",
               "co2_reminder_minutes": "Remind again after this many minutes while the air stays bad. 0: no reminder.",
+              "co2_max_reminders": "How many reminders, at most, until the air has been fresh again. Saying \"I know, I'm keeping it closed\" stops them sooner. A rise to critical is always said.",
               "cold_outside_below": "Below this outside temperature, a window open for 20 minutes gets a reminder, once per opening; in an empty room, she tells whoever is home."
             }
           },

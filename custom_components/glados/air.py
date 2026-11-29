@@ -31,6 +31,7 @@ from .announce import AnnounceRequest
 from .const import (
     CONF_CO2_ALERTS,
     CONF_CO2_REMINDER,
+    CONF_CO2_REPEATS,
     CONF_COLD_OUTSIDE,
     CONF_SCHEDULE,
     DEFAULTS,
@@ -124,6 +125,10 @@ class AirWatch:
         return str(self.data.options.get(CONF_CO2_ALERTS) or STYLE_OFF)
 
     @property
+    def max_reminders(self) -> int:
+        return int(self.data.options.get(CONF_CO2_REPEATS, DEFAULTS[CONF_CO2_REPEATS]))
+
+    @property
     def cold_below(self) -> float:
         return float(self.data.options.get(CONF_COLD_OUTSIDE, DEFAULTS[CONF_COLD_OUTSIDE]))
 
@@ -158,14 +163,19 @@ class AirWatch:
         if level == "fine":
             if before != "fine" and ppm < FRESH_BELOW:
                 memory.set(key, "fine")
+                memory.forget(f"air reminders {area}")
+                memory.forget(f"air dismissed {area}")
                 if ctx is not None and occupied:
                     return await self._fresh_again(ctx, style)
             return None
         if not occupied:
             return None
+        count_key, dismissed_key = f"air reminders {area}", f"air dismissed {area}"
         if _RANK[level] > _RANK.get(before, 0):
-            is_reminder = False
-        elif reminder and (age := memory.age(key)) is not None and age >= reminder:
+            is_reminder = False  # worse than before: always said, dismissed or not
+        elif (reminder and (age := memory.age(key)) is not None and age >= reminder
+              and not memory.get(dismissed_key)
+              and int(memory.get(count_key) or 0) < self.max_reminders):
             is_reminder = True
         else:
             return None
@@ -174,7 +184,9 @@ class AirWatch:
         )
         if result.get("spoken"):
             memory.set(key, level)
+            memory.set(count_key, str(int(memory.get(count_key) or 0) + 1) if is_reminder else "0")
         return result
+
 
     async def _fresh_again(self, ctx: RoomContext, style: str) -> dict[str, Any] | None:
         """After a CO2 warning: in the cold, the open window can be closed."""
@@ -297,3 +309,8 @@ class AirWatch:
                 self._mark(state.entity_id)
             return result
         return None
+
+
+def dismiss_air(memory, area: str) -> None:
+    """'I know, I'm keeping the window closed': no reminders until the air is fresh again."""
+    memory.set(f"air dismissed {area}", "yes")

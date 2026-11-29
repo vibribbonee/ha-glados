@@ -152,3 +152,69 @@ async def test_fresh_again_close_the_window(home: Home) -> None:
     result = await watch.async_check_room(home.bedroom, "Bedroom", 700, True, "glados", REMIND, ctx)
     assert result["spoken"] and "breathable again" in result["speech"]
     assert "close the window" in result["speech"]
+
+
+async def test_reminders_stop_after_the_limit(home: Home, freezer) -> None:
+    watch = await _watch(home.hass)
+    async_mock_service(home.hass, "assist_satellite", "announce")
+    check = watch.async_check_room
+    assert (await check(home.bedroom, "Bedroom", 1240, True, "announcer", REMIND))["spoken"]
+    said = 0
+    for _ in range(5):
+        freezer.tick(REMIND + timedelta(seconds=1))
+        if await check(home.bedroom, "Bedroom", 1240, True, "announcer", REMIND):
+            said += 1
+    assert said == 2  # the default: two reminders, then quiet
+    # Worse is always said.
+    assert (await check(home.bedroom, "Bedroom", 1600, True, "announcer", REMIND))["spoken"]
+    # Fresh again, then stale: a new spell, reminders again.
+    await check(home.bedroom, "Bedroom", 700, True, "announcer", REMIND)
+    await check(home.bedroom, "Bedroom", 1240, True, "announcer", REMIND)
+    freezer.tick(REMIND + timedelta(seconds=1))
+    assert await check(home.bedroom, "Bedroom", 1240, True, "announcer", REMIND)
+
+
+async def test_i_know_stops_the_reminders(home: Home, freezer) -> None:
+    from homeassistant.core import Context
+    from homeassistant.helpers import llm
+    hass = home.hass
+    watch = await _watch(hass)
+    async_mock_service(hass, "assist_satellite", "announce")
+    check = watch.async_check_room
+    await check(home.bedroom, "Bedroom", 1240, True, "announcer", REMIND)
+    ctx = llm.LLMContext(platform="t", context=Context(), language="en",
+                         assistant="conversation", device_id=None)
+    api = await llm.async_get_api(hass, DOMAIN, ctx)
+    result = await api.async_call_tool(llm.ToolInput(tool_name="keep_window_closed", tool_args={}))
+    assert result.data["reminders_off_for"] == ["Bedroom"]
+    freezer.tick(REMIND * 3)
+    assert await check(home.bedroom, "Bedroom", 1240, True, "announcer", REMIND) is None
+    assert (await check(home.bedroom, "Bedroom", 1600, True, "announcer", REMIND))["spoken"]
+
+
+async def test_her_reply_waits_for_a_busy_satellite(home: Home) -> None:
+    from unittest.mock import patch
+    from custom_components.glados.announce import AnnounceRequest
+    hass = home.hass
+    watch = await _watch(hass)
+    order: list[str] = []
+    hass.states.async_set("assist_satellite.puck_3", "idle", {"supported_features": 3})
+
+    async def announce(call):
+        order.append("play")
+        hass.states.async_set("assist_satellite.puck_3", "responding", {"supported_features": 3})
+
+    hass.services.async_register("assist_satellite", "announce", announce)
+    sleeps = 0
+
+    async def fake_sleep(_):
+        nonlocal sleeps
+        sleeps += 1
+        if sleeps == 2:  # finishes speaking after a second
+            hass.states.async_set("assist_satellite.puck_3", "idle", {"supported_features": 3})
+
+    with patch("custom_components.glados.announce.asyncio.sleep", fake_sleep):
+        await watch.data.announcer.async_announce(AnnounceRequest(
+            facts="Reminder.", voice="announcer", glados_line="Noted.", ignore_schedule=True,
+            satellite="assist_satellite.puck_3"))
+    assert order == ["play", "play"] and sleeps == 2
