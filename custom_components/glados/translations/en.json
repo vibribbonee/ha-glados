@@ -33,6 +33,7 @@
               "personality": "Add her personality",
               "home_town": "Home town",
               "voice_agent": "Voice agent",
+              "search_agent": "Search agent",
               "house_notes": "House notes",
               "live_house": "Live house summary",
               "not_people": "Not people"
@@ -42,6 +43,7 @@
               "personality": "Sends her GLaDOS persona along with every request. Turn it off only if the chat agent's own prompt already makes it GLaDOS.",
               "home_town": "Where the house is, for her remarks and local searches. Optional.",
               "voice_agent": "A separate agent that rewrites announcements in her voice. Empty: the chat agent does it.",
+              "search_agent": "A conversation agent that can search the web, such as Google Gemini with search on. She asks it for anything current. Empty: no web search.",
               "house_notes": "What only this house knows, in a few short sentences: pets, nicknames for devices, habits. Added to her tool instructions.",
               "live_house": "Gives her a short live summary with every request: who is home and where, each room's climate, open windows, the weather, alarms, leave times and the next calendar items. Turn off if the chat agent's own prompt already has a live list.",
               "not_people": "Person entities that are not someone: a wall tablet, a guest login. Everyone else with a phone or a login is looked after, so a new roommate counts from day one."

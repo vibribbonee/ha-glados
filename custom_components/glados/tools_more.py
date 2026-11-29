@@ -1,0 +1,168 @@
+"""More of her tools: the forecast, a web search through another agent, media.
+
+So a fresh Home Assistant with GLaDOS needs no Assist automations for these:
+
+- forecast: today's or tomorrow's weather from any weather entity (a glados
+  labelled one first), in words, with one clothing tip;
+- search_web: only when "Search agent" is set: the question goes, in a fresh
+  conversation, to that conversation agent (one with web search), and its answer
+  comes back for her to say;
+- media: pause, resume, skip, stop for what plays in the room the request came
+  from (or the speaker's room); "resume" brings back what she paused there.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import json
+from typing import Any
+
+from homeassistant.components.media_player import MediaPlayerEntityFeature
+from homeassistant.helpers import llm
+from homeassistant.util import dt as dt_util
+import probatio as p
+
+from .briefing import _forecast, _weather_line
+from .const import CONF_SEARCH_AGENT
+from .registry import area_of
+
+PAUSED_KEY = "paused {}"
+RESUME_WITHIN = timedelta(hours=2)
+_PLAYING = ("playing", "buffering")
+
+
+def _tip(f: dict[str, Any]) -> str:
+    """One practical thing to wear or carry."""
+    high = float(f.get("temperature") or 10)
+    condition = str(f.get("condition", ""))
+    rain = float(f.get("precipitation") or 0)
+    if condition.startswith("snowy"):
+        return "Boots, and a coat that takes snow seriously."
+    if condition in ("rainy", "pouring", "lightning-rainy") or rain >= 1:
+        return "Take a rain jacket or an umbrella."
+    if high < 5:
+        return "A warm coat, and a hat if you value your ears."
+    if high < 12:
+        return "A jacket."
+    if high >= 25:
+        return "Light clothes, and sunscreen."
+    return "A light layer will do."
+
+
+def _tools():
+    from .llm_api import GladosTool, _error, _here, _who
+    from .people import person_area
+
+    class Forecast(GladosTool):
+        name = "forecast"
+        title = "Weather forecast"
+        description = (
+            "Today's or tomorrow's weather at home, in words, with the high and low and "
+            "one clothing tip. For 'what's the weather', 'do I need a coat', 'will it rain "
+            "tomorrow'. Say it as returned."
+        )
+        annotations = llm.ToolAnnotations(read_only=True, destructive=False, idempotent=True,
+                                          open_world=False)
+        parameters = p.Schema({p.Optional("day", default="today"): p.In(["today", "tomorrow"])})
+
+        async def run(self, hass, args, llm_context):
+            day = dt_util.now().date() + timedelta(days=1 if args["day"] == "tomorrow" else 0)
+            f = await _forecast(hass, day)
+            if f is None:
+                return _error("No forecast: there is no weather entity, or it has none.")
+            line = _weather_line(f, args["day"], f.get("_wind_unit", "km/h"))
+            low = f.get("templow")
+            data = {"weather": line, "tip": _tip(f), "high": round(float(f["temperature"]))}
+            if low is not None:
+                data["low"] = round(float(low))
+            return llm.ToolResult(data=data)
+
+    class SearchWeb(GladosTool):
+        name = "search_web"
+        title = "Search the web"
+        description = (
+            "For anything current or online: news, prices, opening hours, a shop or "
+            "restaurant, results, facts you are unsure of. Give the question in full. Pass "
+            "on the most useful facts of the answer in your own words."
+        )
+        annotations = llm.ToolAnnotations(read_only=True, destructive=False, idempotent=True,
+                                          open_world=True)
+        parameters = p.Schema({p.Required("question"): str})
+
+        async def run(self, hass, args, llm_context):
+            agent = str(self.data.options.get(CONF_SEARCH_AGENT) or "")
+            if not agent:
+                return _error("No search agent is set up.")
+            today = dt_util.now().date().isoformat()
+            response = await hass.services.async_call(
+                "conversation", "process",
+                {"agent_id": agent, "text": f"Today is {today}. Search the web: {args['question']}"},
+                blocking=True, return_response=True, context=llm_context.context)
+            speech = (((response or {}).get("response") or {}).get("speech") or {}).get("plain", {})
+            answer = str(speech.get("speech") or "").strip()
+            if not answer:
+                return _error("The search found nothing.")
+            return llm.ToolResult(data={"answer": answer})
+
+    class Media(GladosTool):
+        name = "media"
+        title = "Media control"
+        description = (
+            "Pause, resume, skip, go back or stop what is playing in the room the request "
+            "came from: 'pause', 'resume', 'next song', 'stop the music'. A device name "
+            "only when they say one. Resume brings back what was paused here. Confirm in a "
+            "few words."
+        )
+        parameters = p.Schema({
+            p.Required("action"): p.In(["pause", "resume", "next", "previous", "stop"]),
+            p.Optional("device", description="Only when they name one, such as the TV."): str,
+        })
+
+        async def run(self, hass, args, llm_context):
+            person = _who(hass, llm_context, "")
+            area = _here(hass, llm_context) or (person_area(hass, person) if person else None)
+            memory = self.data.memory
+            key = PAUSED_KEY.format(area or "house")
+            wanted = str(args.get("device") or "").strip().lower()
+            players = [s for s in hass.states.async_all("media_player")
+                       if (not area or area_of(hass, s.entity_id) == area)
+                       and (not wanted or wanted in s.name.lower() or wanted in s.entity_id)]
+            action = args["action"]
+            if action == "resume":
+                remembered = json.loads(memory.get(key) or "[]")
+                recent = (memory.age(key) or RESUME_WITHIN) < RESUME_WITHIN
+                targets = [e for e in remembered if recent and (s := hass.states.get(e))
+                           and s.state == "paused"] or [s.entity_id for s in players if s.state == "paused"]
+                service = "media_play"
+            else:
+                targets = [s.entity_id for s in players if s.state in _PLAYING
+                           or (action == "stop" and s.state == "paused")]
+                service = {"pause": "media_pause", "next": "media_next_track",
+                           "previous": "media_previous_track", "stop": "media_stop"}[action]
+            feature = {"media_pause": MediaPlayerEntityFeature.PAUSE,
+                       "media_play": MediaPlayerEntityFeature.PLAY,
+                       "media_next_track": MediaPlayerEntityFeature.NEXT_TRACK,
+                       "media_previous_track": MediaPlayerEntityFeature.PREVIOUS_TRACK,
+                       "media_stop": MediaPlayerEntityFeature.STOP}[service]
+            targets = [e for e in targets
+                       if int(hass.states.get(e).attributes.get("supported_features") or 0) & feature]
+            if not targets:
+                return _error("Nothing here is playing." if action != "resume" else "Nothing here is paused.")
+            await hass.services.async_call("media_player", service, {"entity_id": targets},
+                                           blocking=True, context=llm_context.context)
+            if action == "pause":
+                memory.set(key, json.dumps(targets))
+            elif action == "resume":
+                memory.forget(key)
+            return llm.ToolResult(data={"done": action, "on": [hass.states.get(e).name for e in targets]})
+
+    return Forecast, SearchWeb, Media
+
+
+def more_tools(data) -> list[llm.Tool]:
+    """Her extra tools; the web search only when a search agent is set."""
+    forecast, search, media = _tools()
+    tools = [forecast(data), media(data)]
+    if data.options.get(CONF_SEARCH_AGENT):
+        tools.append(search(data))
+    return tools

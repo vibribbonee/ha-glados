@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 
 from .audio import audible_player, find_player
 from .addon import addon_prompts, addon_tools
+from .tools_more import more_tools
 from .announce import blocked_reason
 from .briefing import async_briefing
 from .departures import still_on
@@ -806,5 +807,6 @@ class GladosAPI(llm.API):
             api=self,
             api_prompt=f"{self.prompt()} {extra}".strip(),
             llm_context=llm_context,
-            tools=[tool(self.data) for tool in TOOLS] + addon_tools(self.hass, self.data),
+            tools=[tool(self.data) for tool in TOOLS] + more_tools(self.data)
+            + addon_tools(self.hass, self.data),
         )

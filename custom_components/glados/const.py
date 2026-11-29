@@ -47,6 +47,7 @@ CONF_HOME_TOWN = "home_town"
 CONF_HOUSE_NOTES = "house_notes"  # what only this house knows: pets, nicknames, habits
 CONF_LIVE_HOUSE = "live_house"  # the live house summary in her tool instructions
 CONF_VOICE_AGENT = "voice_agent"  # rewrites announcements; empty: the chat agent
+CONF_SEARCH_AGENT = "search_agent"  # an agent with web search; empty: no search tool
 CONF_ANNOUNCER_VOICE = "announcer_voice"  # "tts.engine:voice"; empty: her own voice
 CONF_BEEP_IN = "beep_in"
 CONF_BEEP_OUT = "beep_out"
@@ -96,6 +97,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_PERSONALITY: True,
     CONF_HOME_TOWN: "",
     CONF_VOICE_AGENT: "",
+    CONF_SEARCH_AGENT: "",
     CONF_HOUSE_NOTES: "",
     CONF_LIVE_HOUSE: True,
     CONF_ANNOUNCER_VOICE: "",

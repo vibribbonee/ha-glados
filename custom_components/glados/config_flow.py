@@ -76,6 +76,7 @@ from .const import (
     CONF_NOT_PEOPLE,
     CONF_CHARGE_BELOW,
     CONF_VOICE_AGENT,
+    CONF_SEARCH_AGENT,
     CONF_WELCOME,
     CONF_WARM_ABOVE,
     DEFAULTS,
@@ -142,6 +143,7 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_PERSONALITY, True, SWITCH, bool),
         (CONF_HOME_TOWN, False, TEXT, str),
         (CONF_VOICE_AGENT, False, AGENT, str),
+        (CONF_SEARCH_AGENT, False, AGENT, str),
         (CONF_HOUSE_NOTES, False, selector.TextSelector(
             selector.TextSelectorConfig(multiline=True)), str),
         (CONF_LIVE_HOUSE, True, SWITCH, bool),

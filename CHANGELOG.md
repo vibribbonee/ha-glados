@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+### New: fewer Assist automations needed
+A fresh Home Assistant with GLaDOS now handles these without any `assist:` automations:
+
+- **Weather by voice.** "What's the weather", "will it rain tomorrow", "do I need a coat": today or tomorrow from any weather entity (a `glados` labelled one first), with the high, low and one clothing tip.
+- **Web search, optional.** New **Search agent** setting (Brain): pick a conversation agent that can search the web, such as Google Gemini with search on. She passes anything current to it (news, opening hours, prices) and says the answer herself. Empty: no search tool.
+- **Media in the room you're in.** "Pause", "resume", "next song", "stop the music": the players in the room the request came from (the satellite's area, else where the person is), or a device you name. Resume brings back exactly what she paused there within 2 hours. Only players that support the action are touched.
+
 ## 0.17.0
 
 ### New
