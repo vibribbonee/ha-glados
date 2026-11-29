@@ -48,3 +48,13 @@ async def test_a_heater_in_another_room_is_not_this_rooms(home: Home, freezer) -
     home.entity("switch.office_heater", "on", area=home.office, labels={"glados_heating"})
     hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
     assert await watch.async_check_heat_leak(describe(hass, home.bedroom)) is None
+
+
+async def test_an_ac_with_no_room_counts_where_there_is_none(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    watch, said = await _watch(home)
+    home.entity("switch.ac_unit", "on", labels={"glados_cooling"}, friendly_name="AC Unit")
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    result = await watch.async_check_heat_leak(describe(hass, home.bedroom))
+    assert result["spoken"] and "AC Unit" in result["speech"]

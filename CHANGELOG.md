@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.9
+
+- **Heating the outdoors** also covers a heater or air conditioner with no room assigned, for rooms that have none of their own (as the comfort offers already do).
+
 ## 0.9.8
 
 ### New

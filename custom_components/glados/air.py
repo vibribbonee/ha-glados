@@ -241,12 +241,13 @@ class AirWatch:
 
         Said once per occurrence (the same devices on with the same windows open),
         when either is the newer: switching the heater on with the window open, or
-        opening the window with the heater on. Only devices in that room count.
+        opening the window with the heater on. The room's own devices, or ones with no
+        room when it has none of its own.
         """
         key = f"leak {ctx.area}"
-        here = [e for e in ctx.heaters + ctx.coolers if area_of(self.hass, e) == ctx.area]
-        heat = [e for e in ctx.heaters if e in here and _running(self.hass, e, _HEAT_ON)]
-        cool = [e for e in ctx.coolers if e in here and _running(self.hass, e, _COOL_ON)]
+        # The room's own, or devices with no room when it has none (as for comfort).
+        heat = [e for e in ctx.heaters if _running(self.hass, e, _HEAT_ON)]
+        cool = [e for e in ctx.coolers if _running(self.hass, e, _COOL_ON)]
         kind, running = ("heat", heat) if heat else ("cool", cool)
         signature = "|".join(sorted(running) + sorted(ctx.open_windows)) if running and ctx.open_windows else ""
         memory = self.data.memory
