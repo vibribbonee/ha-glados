@@ -87,12 +87,12 @@ _GLADOS = {
         "It said that before. You ignored it before. I'm detecting a pattern.",
         "Second warning. I don't do a third. I just take notes.",
         "You're still in there. Breathing it. On purpose. Fascinating.",
-        "If you're this committed to bad air, I have a neurotoxin emitter in storage. "
-        "It would be quicker. And frankly, more dignified.",
-        "Ignoring it again. I could warm up the neurotoxin, but you're doing such a "
-        "thorough job without it.",
-        "You know, the neurotoxin at least smelled of something. This is just you, "
-        "slowly, on repeat.",
+        "If I'd known you wanted to suffocate, I would have gladly warmed up the "
+        "neurotoxin. It's faster. And it smells nicer.",
+        "You could have just told me you wanted to suffocate. I'd have warmed up the "
+        "neurotoxin. I'm not cruel. I'm efficient.",
+        "Suffocating slowly, by choice. If you'd asked, I'd have warmed up the neurotoxin. "
+        "I do take requests.",
     ),
 }
 
@@ -121,8 +121,9 @@ _GLADOS_ALONE = {
         "{ppm} parts per million. I admire your commitment to bad decisions.",
         "Still {ppm} parts per million in the {room}. Open a window. I'll stop reminding "
         "you when you stop breathing. Only one of those is avoidable.",
-        "{ppm} parts per million in the {room}, and the window is still closed. If you "
-        "wanted to suffocate, you only had to say. I would have warmed up the neurotoxin.",
+        "{ppm} parts per million in the {room}, and the window is still closed. If I'd "
+        "known you wanted to suffocate, I would have gladly warmed up the neurotoxin. "
+        "It's faster.",
     ),
 }
 

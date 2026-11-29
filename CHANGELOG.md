@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- **Neurotoxin, in character.** An ignored CO2 reminder gets the offer: "If I'd known you wanted to suffocate, I would have gladly warmed up the neurotoxin. It's faster. And it smells nicer."
+
 ## 0.14.1
 
 - **Birthdays: the chime, not the Announcer.** For the birthday person it's the beep, then the song, then GLaDOS straight after it, with no second beep. The Announcer is only for the rest of the house: the notice when they wake up.
