@@ -114,8 +114,8 @@ async def test_greet_on_a_chosen_speaker(home: Home) -> None:
     result = await mornings.async_greet(_nico(home.hass), satellite="assist_satellite.office_puck")
     assert result["birthday"]
     assert {c.data["entity_id"] for c in said} == {"assist_satellite.office_puck"}
-    assert "voice=announcer" in said[0].data["media_id"]  # the Announcer opens
-    assert said[1].data["media_id"] == "media-source://song.mp3"  # then the song
+    assert said[0].data["media_id"] == "media-source://song.mp3"  # the song first
+    assert "voice=announcer" not in str(said)  # the Announcer is for the others
 
 
 async def test_a_watch_on_its_pad_is_not_going_to_bed(home: Home, freezer) -> None:

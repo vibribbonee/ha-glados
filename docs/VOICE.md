@@ -32,7 +32,7 @@ The facility's public address: a separate character, not GLaDOS.
 |---|---|---|
 | CO2, reminders, leave times, deliveries | the fact and the instruction | one remark after |
 | Waking up | "You have been in suspension for…" | the morning briefing |
-| A birthday | the opening, before the song | the wish, with the age |
+| A birthday | | the chime, the song, then the wish with the age |
 | Someone else's birthday | the notice, to everyone else waking | |
 | Comfort, habits, fire risk | | on her own |
 | Safety alarm | the warning, every speaker | the all-clear |

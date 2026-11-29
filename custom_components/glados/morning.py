@@ -37,6 +37,7 @@ from .announce import AnnounceRequest
 from .briefing import async_facts
 from .const import (
     CONF_BIRTHDAY_NAMES,
+    CONF_BEEP_IN,
     CONF_BIRTHDAY_SONG,
     CONF_HOME_TOWN,
     CONF_MORNING,
@@ -61,7 +62,7 @@ from .people import (
 )
 from .registry import area_entities, area_of, device_entities, device_of, label_entities
 from .rooms import describe
-from .setpieces import birthday_line, birthday_notice, birthday_opening, suspension_line
+from .setpieces import birthday_line, birthday_notice, suspension_line
 from .sleep import log_night, spoken, week
 from .voice import async_say
 
@@ -327,12 +328,13 @@ class Mornings:
         options = self.data.options
         announcer = self.data.announcer
         if pretend_birthday or await self._birthday(person):
-            # The Announcer opens, with the chime; then the song; then GLaDOS.
-            await announcer.async_announce(AnnounceRequest(
-                facts=birthday_opening(name), voice=VOICE_ANNOUNCER, area=area,
-                ignore_schedule=True, satellite=satellite or ""), context)
-            if song := str(options.get(CONF_BIRTHDAY_SONG) or ""):
-                await announcer._play(speaker, media_id=song, preannounce=False)
+            # The chime, then the song, then GLaDOS straight after it (no second chime).
+            # The Announcer is for the rest of the house: their wake-up notice.
+            song = str(options.get(CONF_BIRTHDAY_SONG) or "")
+            if song:
+                beep = str(options.get(CONF_BEEP_IN) or "")
+                chime = {"preannounce": bool(beep), **({"preannounce_media_id": beep} if beep else {})}
+                await announcer._play(speaker, media_id=song, **chime)
             facts = await async_facts(self.hass, options, morning=True, area=area)
             plan = re.search(r"First commitment: ([^.]*)\.", facts)
             born = person_birthday(self.hass, person)
@@ -342,7 +344,8 @@ class Mornings:
                 line += f" Your first commitment today is {plan.group(1)}. Try to be on time."
             result = await announcer.async_announce(
                 AnnounceRequest(facts=line, voice=VOICE_GLADOS, area=area, glados_line=line,
-                                ignore_schedule=True, satellite=satellite or ""), context)
+                                ignore_schedule=True, satellite=satellite or "",
+                                chime=not song), context)
             result["birthday"] = True
         else:
             facts = await async_facts(self.hass, options, morning=True, area=area)

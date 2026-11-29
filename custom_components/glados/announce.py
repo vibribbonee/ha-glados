@@ -66,6 +66,7 @@ class AnnounceRequest:
     wake: bool = False  # an alarm: rings past the sleep and quiet rules
     awake: bool = False  # the person is known to be up: an alarm later is no reason for quiet
     awake_in_bed: bool = False  # in bed but plainly awake (lights, music, phone in hand)
+    chime: bool = True  # the beep first; off when it follows something that already had one
 
 
 def blocked_reason(
@@ -220,7 +221,7 @@ class Announcer:
         own_chime = satellite in label_entities(self.hass, LABEL_OWN_CHIME)
         beep_in = str(self.options[CONF_BEEP_IN] or "")
         beep_out = str(self.options[CONF_BEEP_OUT] or "")
-        chime = {"preannounce": not own_chime and bool(beep_in)}
+        chime = {"preannounce": req.chime and not own_chime and bool(beep_in)}
         if chime["preannounce"]:
             chime["preannounce_media_id"] = beep_in
 
