@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0
+
+The last automations from before the integration, now part of GLaDOS for any home.
+
+### New
+- **Safety alarm.** Smoke, gas, carbon monoxide, a water leak, or any "safety" sensor. No label needed. The Announcer warns on every speaker, past every quiet rule (in bed, Do Not Disturb, quiet mode), in fixed, direct words, and every occupant's phone gets it. Smoke, gas and CO repeat every minute (up to 15 times), a leak every 10 minutes (up to 6). Then GLaDOS gives the all-clear.
+- **Fire risks.** Label anything dangerous when forgotten `glados_fire_risk`: a soldering iron, a space heater, hair straighteners. Each gets its own **Fire risk limit \<device\>** (45 minutes to start; set each one), running separately. Past its limit she warns once in its room. At night, or when she must stay quiet, she switches it off and tells the phones. Labelling or unlabelling a device adds or removes its limit by itself.
+- **You left something on.** Nobody home for 5 minutes, and no presence sensor sees anyone: a push with what is still on (`glados_left_on`, `glados` lights) and which windows are open, with a **Switch it all off** button that works for two hours.
+- **3D printers** finishing or failing are said like the other appliances, with the job's name: any `…print_status` sensor.
+
+All three can be turned off under Warnings.
+
 ## 0.10.2
 
 ### Fixed

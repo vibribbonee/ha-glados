@@ -90,6 +90,11 @@ Nothing is hard-coded. She works it out from your areas, labels and names:
 | `glados_quiet` | Do Not Disturb: while one of these is on, she stays quiet |
 | `glados_heating` / `glados_cooling` | Heaters and coolers she may offer to switch on |
 | `glados_own_chime` | Satellites with their own chime, so no beeps |
+| `glados_left_on` | Should not stay on when nobody is home: listed in the "you left something on" push |
+| `glados_fire_risk` | Dangerous when forgotten (a soldering iron, a space heater): each gets its own **Fire risk limit** |
+| `glados_appliance` | A power sensor: she says when its cycle is done |
+
+Smoke, gas, carbon monoxide and water-leak sensors need no label: any sensor of that kind sets off the safety alarm on every speaker and phone. 3D printers with a `…print_status` sensor are found the same way.
 
 She stays quiet when someone is in bed, before a morning alarm, in a dark bedroom, on Do Not Disturb, or while a video plays in that room.
 
@@ -102,8 +107,9 @@ Add `glados_bedroom` to an area to mark it as a bedroom in any language. Rooms n
 | Leave home \<name\> | When they leave home, set by voice or on a dashboard |
 | Morning routine \<name\> | Minutes from alarm to the door |
 | Bedtime \<name\>, Last call \<name\> | From their own morning alarm and the sleep settings |
+| Sleep goal \<name\>, Usual bedtime \<name\> | Their own, starting at the house settings |
 
-Someone who moves in gets theirs straight away. Existing helpers keep working and win: `input_datetime.leave_home_<person>`, `input_number.morning_routine_<person>`. Their own reminders go to `todo.<person>_s_list` when that list exists, otherwise to the shared To-do list. Person entities without a phone or login (a wall tablet, "Guest") are not occupants.
+Someone who moves in gets theirs straight away. Existing helpers keep working and win: `input_datetime.leave_home_<person>`, `input_number.morning_routine_<person>`. Their own reminders go to `todo.<person>_s_list` when that list exists, otherwise to the shared To-do list. Person entities without a phone or login are not occupants, and **Not people** in the settings leaves out a wall tablet or a guest login that has one.
 
 **Which room someone is in** comes from a Bermuda area sensor on one of their devices. Without one: when only one person is home and only one room shows presence, that's theirs; otherwise she speaks where people are.
 

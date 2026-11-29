@@ -1,0 +1,287 @@
+"""Safety: alarms that break every quiet rule, fire risks, and a house left on.
+
+- Safety alarm: any binary sensor for smoke, gas, carbon monoxide, a water leak
+  or "safety" that turns on. The Announcer warns on every voice satellite in
+  fixed, direct words, ignoring every quiet rule, and every occupant's phone
+  gets it. Smoke, gas and carbon monoxide repeat every minute (up to 15 times),
+  a leak every 10 minutes (up to 6). When all of it has cleared, GLaDOS says so.
+- Fire risk: anything labelled glados_fire_risk (a soldering iron, a space
+  heater) that has been on past its own limit, the "Fire risk limit <device>"
+  number (45 minutes to start with). She warns once in its room. At night, or
+  when she may not speak (someone asleep, Do Not Disturb), she switches it off
+  instead and says so on the phones.
+- Left on: nobody home for 5 minutes, and no presence sensor sees anyone. If
+  anything labelled glados_left_on is on, a glados-labelled light is on, or a
+  window is open, the occupants' phones get a list with a "Switch it all off"
+  button (for two hours). Windows she can only mention.
+
+Everything is found by device class and label, for any number of rooms,
+devices and people.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import json
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from .announce import AnnounceRequest, announcer_media_id
+from .const import (
+    CONF_ANNOUNCER_VOICE,
+    CONF_FIRE_RISK,
+    CONF_LEFT_ON,
+    CONF_SAFETY,
+    LABEL_FIRE_RISK,
+    LABEL_GLADOS,
+    LABEL_LEFT_ON,
+    VOICE_GLADOS,
+)
+from .people import app_phones, people_home, phones, real_people
+from .registry import area_name, area_of, label_entities
+from .setpieces import fire_risk_line, safety_clear_line, safety_line
+
+if TYPE_CHECKING:
+    from . import GladosData
+
+FIRE_CLASSES = {"smoke": "Smoke", "carbon_monoxide": "Carbon monoxide", "gas": "Gas"}
+LEAK_CLASSES = {"moisture": "A water leak", "safety": "A safety alarm"}
+FIRE_REPEAT, FIRE_TIMES = timedelta(minutes=1), 15
+LEAK_REPEAT, LEAK_TIMES = timedelta(minutes=10), 6
+
+FIRE_DOMAINS = ("switch", "light", "climate", "fan", "humidifier", "water_heater", "input_boolean")
+_ON = ("on", "heat", "heat_cool", "auto", "cool", "dry", "fan_only")
+FIRE_LIMIT_DEFAULT = 45  # minutes
+FIRE_LIMIT_UNIQUE = "fire_risk_limit_{}"
+NIGHT_FROM, NIGHT_UNTIL = 23, 7
+
+EMPTY_FOR = timedelta(minutes=5)
+BUTTON_FOR = timedelta(hours=2)
+ACTION_EVENT = "mobile_app_notification_action"
+_PRESENCE = ("occupancy", "presence")
+
+
+def fire_risks(hass: HomeAssistant) -> list[str]:
+    """The glados_fire_risk entities that can be switched off."""
+    return sorted(e for e in label_entities(hass, LABEL_FIRE_RISK) if e.split(".")[0] in FIRE_DOMAINS)
+
+
+def fire_limit(hass: HomeAssistant, entity_id: str) -> int:
+    """Minutes this device may be on: its own "Fire risk limit" number."""
+    number = er.async_get(hass).async_get_entity_id(
+        "number", "glados", FIRE_LIMIT_UNIQUE.format(entity_id))
+    state = hass.states.get(number) if number else None
+    try:
+        return int(float(state.state)) if state else FIRE_LIMIT_DEFAULT
+    except ValueError:
+        return FIRE_LIMIT_DEFAULT
+
+
+class Safety:
+    """Safety alarms, fire risks and a house left on."""
+
+    def __init__(self, hass: HomeAssistant, data: GladosData) -> None:
+        self.hass = hass
+        self.data = data
+
+    @property
+    def options(self) -> dict[str, Any]:
+        return self.data.options
+
+    @callback
+    def start(self) -> CALLBACK_TYPE:
+        """Listen for the "Switch it all off" button."""
+        return self.hass.bus.async_listen(ACTION_EVENT, self._button)
+
+    async def async_tick(self, now: datetime | None = None) -> list[dict[str, Any]]:
+        now = dt_util.now()
+        said: list[dict[str, Any]] = []
+        if self.options.get(CONF_SAFETY, True):
+            said += await self.async_alarms(now)
+        if self.options.get(CONF_FIRE_RISK, True):
+            said += await self.async_fire_risks(now)
+        if self.options.get(CONF_LEFT_ON, True):
+            if result := await self.async_left_on(now):
+                said.append(result)
+        return said
+
+    # Safety alarm ---------------------------------------------------------------
+
+    def _everyone_phones(self) -> list[str]:
+        return sorted({p for person in real_people(self.hass) for p in phones(self.hass, person)})
+
+    async def _push(self, targets: list[str], title: str, message: str) -> None:
+        if targets:
+            await self.hass.services.async_call(
+                "notify", "send_message",
+                {"entity_id": targets, "title": title, "message": message}, blocking=True)
+
+    async def _everywhere(self, line: str, announcer: bool) -> None:
+        satellites = [s.entity_id for s in self.hass.states.async_all("assist_satellite")
+                      if s.state not in ("unavailable", "unknown")]
+        if not satellites:
+            return
+        voice = str(self.options.get(CONF_ANNOUNCER_VOICE) or "")
+        data: dict[str, Any] = {"entity_id": satellites, "preannounce": True}
+        if announcer and voice:
+            data["media_id"] = announcer_media_id(voice, line)
+        else:
+            data["message"] = line
+        await self.hass.services.async_call("assist_satellite", "announce", data, blocking=False)
+
+    async def async_alarms(self, now: datetime) -> list[dict[str, Any]]:
+        memory = self.data.memory
+        active = [s for s in self.hass.states.async_all("binary_sensor")
+                  if s.state == "on" and s.attributes.get("device_class") in {**FIRE_CLASSES, **LEAK_CLASSES}]
+        key = "safety alarm"
+        before = json.loads(memory.get(key) or "{}")
+        if not active:
+            if before:
+                memory.forget(key)
+                line = safety_clear_line(before["kind"], before["where"])
+                await self._everywhere(line, announcer=False)
+                await self._push(self._everyone_phones(), "All clear", line)
+                return [{"spoken": True, "speech": line, "kind": "all clear"}]
+            return []
+        fire = [s for s in active if s.attributes.get("device_class") in FIRE_CLASSES]
+        first = (fire or active)[0]
+        kind = {**FIRE_CLASSES, **LEAK_CLASSES}[first.attributes["device_class"]]
+        where = " and ".join(sorted({area_name(self.hass, area_of(self.hass, s.entity_id))
+                                     if area_of(self.hass, s.entity_id) else s.name for s in active}))
+        repeat, times = (FIRE_REPEAT, FIRE_TIMES) if fire else (LEAK_REPEAT, LEAK_TIMES)
+        last = dt_util.parse_datetime(before["last"]) if before.get("last") else None
+        count = int(before.get("count", 0))
+        new_kind = before.get("kind") != kind
+        if not new_kind and (count >= times or (last and now - last < repeat)):
+            return []
+        line = safety_line(kind, where, bool(fire))
+        if new_kind or count == 0:
+            await self._push(self._everyone_phones(), f"{kind} at {where}", line)
+        await self._everywhere(line, announcer=True)
+        memory.set(key, json.dumps({"kind": kind, "where": where, "last": now.isoformat(),
+                                    "count": 1 if new_kind else count + 1}))
+        self.data.announcer._record(  # noqa: SLF001  (in her history, like anything she says)
+            AnnounceRequest(facts=line, voice="announcer", wake=True),
+            {"spoken": True, "speech": line, "after": "", "area": None, "reason": ""})
+        return [{"spoken": True, "speech": line, "kind": kind}]
+
+    # Fire risk ----------------------------------------------------------------------
+
+    async def async_fire_risks(self, now: datetime) -> list[dict[str, Any]]:
+        said = []
+        for entity_id in fire_risks(self.hass):
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state not in _ON:
+                continue
+            minutes = int((now - state.last_changed).total_seconds() // 60)
+            limit = fire_limit(self.hass, entity_id)
+            key = f"fire risk {entity_id}"
+            if minutes < limit or self.data.memory.get(key) == state.last_changed.isoformat():
+                continue
+            self.data.memory.set(key, state.last_changed.isoformat())  # once per time it is on
+            said.append(await self._fire_risk(state, minutes, now))
+        return said
+
+    async def _fire_risk(self, state: State, minutes: int, now: datetime) -> dict[str, Any]:
+        name = state.name
+        night = now.hour >= NIGHT_FROM or now.hour < NIGHT_UNTIL
+        result: dict[str, Any] = {"spoken": False, "reason": "night"}
+        if not night:
+            line = fire_risk_line(name, minutes)
+            result = await self.data.announcer.async_announce(AnnounceRequest(
+                facts=line, voice=VOICE_GLADOS, glados_line=line,
+                area=area_of(self.hass, state.entity_id), ignore_schedule=True, awake=True))
+        if not result.get("spoken"):
+            await self._switch_off([state.entity_id])
+            people = people_home(self.hass) or real_people(self.hass)
+            await self._push(
+                sorted({p for person in people for p in phones(self.hass, person)}),
+                f"{name} switched off",
+                f"The {name} was on for {minutes} minutes and nobody answered, so I switched it "
+                "off. If you were using it, you can switch it back on. I will be watching.")
+            result = {**result, "switched_off": True}
+        return {**result, "device": state.entity_id}
+
+    async def _switch_off(self, entity_ids: list[str]) -> None:
+        climate = [e for e in entity_ids if e.startswith("climate.")]
+        other = [e for e in entity_ids if not e.startswith("climate.")]
+        if climate:
+            await self.hass.services.async_call(
+                "climate", "set_hvac_mode", {"entity_id": climate, "hvac_mode": "off"}, blocking=True)
+        if other:
+            await self.hass.services.async_call(
+                "homeassistant", "turn_off", {"entity_id": other}, blocking=True)
+
+    # Left on --------------------------------------------------------------------------
+
+    def _house_empty(self) -> bool:
+        if people_home(self.hass):
+            return False
+        # Person tracking has been wrong before: a presence sensor seeing someone wins.
+        return not any(s.state == "on" and s.attributes.get("device_class") in _PRESENCE
+                       for s in self.hass.states.async_all("binary_sensor"))
+
+    async def async_left_on(self, now: datetime) -> dict[str, Any] | None:
+        memory = self.data.memory
+        if not self._house_empty():
+            memory.forget("house empty")
+            return None
+        since = memory.stored_at("house empty")
+        if since is None:
+            memory.set("house empty", "waiting")
+            return None
+        if memory.get("house empty") != "waiting" or now - since < EMPTY_FOR:
+            return None
+        memory.set("house empty", "told")  # once per absence
+        things = sorted(e for e in label_entities(self.hass, LABEL_LEFT_ON)
+                        if (s := self.hass.states.get(e)) is not None and s.state in _ON)
+        lights = sorted(e for e in label_entities(self.hass, LABEL_GLADOS)
+                        if e.startswith("light.") and self.hass.states.is_state(e, "on"))
+        windows = sorted(s.entity_id for s in self.hass.states.async_all("binary_sensor")
+                         if s.state == "on" and s.attributes.get("device_class") == "window")
+        if not (things or lights or windows):
+            return None
+        names = lambda ids: ", ".join(self.hass.states.get(e).name for e in ids)  # noqa: E731
+        parts = []
+        if things or lights:
+            parts.append(f"Still on: {names(things + lights)}.")
+        if windows:
+            parts.append(f"Open: {names(windows)}.")
+        message = ("Nobody is home. " + " ".join(parts)
+                   + " The house has been left to fend for itself. It is not coping.")
+        tag = f"glados-left-on-{int(now.timestamp())}"
+        switchable = things + lights
+        memory.set("left on button", json.dumps({"tag": tag, "entities": switchable,
+                                                  "until": (now + BUTTON_FOR).isoformat()}))
+        data: dict[str, Any] = {"tag": tag}
+        if switchable:
+            data["actions"] = [{"action": f"{tag}-off", "title": "Switch it all off"}]
+        services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
+        for service in services:
+            await self.hass.services.async_call(
+                "notify", service, {"title": "You left something on", "message": message,
+                                    "data": data}, blocking=True)
+        if not services:
+            await self._push(self._everyone_phones(), "You left something on", message)
+        return {"spoken": False, "pushed": True, "speech": message}
+
+    async def _button(self, event: Event) -> None:
+        raw = self.data.memory.get("left on button")
+        if not raw:
+            return
+        info = json.loads(raw)
+        if event.data.get("action") != f"{info['tag']}-off":
+            return
+        if dt_util.now() > dt_util.parse_datetime(info["until"]):
+            return
+        self.data.memory.forget("left on button")
+        await self._switch_off(info["entities"])
+        services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
+        for service in services:
+            await self.hass.services.async_call(
+                "notify", service, {"title": "Switched off",
+                                    "message": "Everything is off. The house is safe from you now.",
+                                    "data": {"tag": info["tag"]}}, blocking=True)

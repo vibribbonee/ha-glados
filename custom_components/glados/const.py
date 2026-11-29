@@ -55,6 +55,9 @@ CONF_ROUTINE_MINUTES = "routine_minutes"
 CONF_CO2_ALERTS = "co2_alerts"  # announcer, glados or off
 CONF_CO2_REMINDER = "co2_reminder_minutes"  # 0: no reminder
 CONF_CO2_REPEATS = "co2_max_reminders"  # reminders per stuffy spell
+CONF_SAFETY = "safety_alarm"  # smoke, gas, carbon monoxide, water leak
+CONF_FIRE_RISK = "fire_risk"  # glados_fire_risk devices left on too long
+CONF_LEFT_ON = "left_on_push"  # nobody home and something is still on
 CONF_BEDTIME_SENSOR = "bedtime_sensor"  # optional timestamp sensor: when to be asleep
 CONF_BEDTIME = "bedtime_nudges"  # per person: an hour before, bedtime, last call
 CONF_SLEEP_GOAL = "sleep_goal_hours"
@@ -94,6 +97,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_CO2_ALERTS: "off",
     CONF_CO2_REMINDER: 30,
     CONF_CO2_REPEATS: 2,
+    CONF_SAFETY: True,
+    CONF_FIRE_RISK: True,
+    CONF_LEFT_ON: True,
     CONF_COLD_OUTSIDE: 8,
     CONF_ALARM_BACKUP: 10,
     CONF_REMINDERS: True,
@@ -128,6 +134,7 @@ LABEL_OWN_CHIME = "glados_own_chime"
 LABEL_BEDROOM = "glados_bedroom"  # on an area: a bedroom, whatever its name
 LABEL_APPLIANCE = "glados_appliance"  # a power sensor: say when its cycle is done
 LABEL_LEFT_ON = "glados_left_on"  # should not stay on when everyone leaves or sleeps
+LABEL_FIRE_RISK = "glados_fire_risk"  # dangerous when left on too long: a soldering iron
 
 # Device classes that mean someone is in a room
 PRESENCE_CLASSES = ("occupancy", "presence", "motion")

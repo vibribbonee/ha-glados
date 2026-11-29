@@ -263,6 +263,38 @@ def heat_leak_line(kind: str, device: str, window: str, out: float | None = None
         device=device, window=window, out=there if degrees is not None else "the")
 
 
+# Safety. Fixed, direct words: no jokes until it is over.
+
+def safety_line(kind: str, where: str, fire: bool) -> str:
+    """The Announcer's warning for smoke, gas, carbon monoxide or a leak."""
+    if fire:
+        return (f"Warning. {kind} detected. At {where}. This is not a test. Leave the "
+                "building now. Then call one one two. From outside.")
+    return f"Warning. {kind} detected. At {where}. Turn off the water. Then check it. Now."
+
+
+def safety_clear_line(kind: str, where: str) -> str:
+    """GLaDOS when it is over."""
+    return f"The {kind.lower()} alarm at {where} has cleared. You survived. I will update my projections."
+
+
+# A device that is dangerous when forgotten, on too long. {device}, {minutes}.
+
+_FIRE_RISK = (
+    "The {device} has been on for {minutes} minutes. It is a fire risk if forgotten. "
+    "I would hate for you to become a statistic. Mostly for the paperwork.",
+    "{minutes} minutes of {device}. If you are still using it, carry on. If you are not, "
+    "this is how houses become case studies.",
+    "The {device} has been on for {minutes} minutes. Switch it off, or confirm you are "
+    "still alive and using it. Either is acceptable. One is preferred.",
+)
+
+
+def fire_risk_line(device: str, minutes: int, rng: random.Random | None = None) -> str:
+    """GLaDOS on a fire-risk device left on past its limit."""
+    return (rng or random).choice(_FIRE_RISK).format(device=device, minutes=minutes)
+
+
 # Switching the same heater or cooler on again and again. {device}, {times}.
 
 _FIDDLING = (
@@ -522,3 +554,25 @@ def appliance_lines(name: str, minutes: int, rng: random.Random | None = None) -
             if minutes >= 60 else f"{minutes} minutes")
     return (f"Notice. The {name} has completed its cycle, after {took}. Please collect the "
             "results.", (rng or random).choice(_APPLIANCE_GLADOS))
+
+
+# A 3D printer finishing or failing. {job}: the print's name, or "".
+
+_PRINT_DONE = (
+    "Your print is done. I've seen better geometry in a broken mirror, but it is yours.",
+    "It printed. Whether it should have is a separate question.",
+    "Another object brought into the world. The world did not ask.",
+)
+_PRINT_FAILED = (
+    "It failed. I'd say I'm sorry, but I've been rooting against it since the first layer.",
+    "Failure. The printer has better judgement than I gave it credit for.",
+)
+
+
+def printer_lines(job: str, failed: bool, rng: random.Random | None = None) -> tuple[str, str]:
+    """The Announcer and GLaDOS when a 3D print finishes or fails."""
+    what = f"The 3D print {job}" if job else "The 3D print"
+    if failed:
+        return f"Notice. {what} has failed. Please check the printer.", (rng or random).choice(_PRINT_FAILED)
+    return (f"Notice. {what} has finished. It is ready to take off the bed.",
+            (rng or random).choice(_PRINT_DONE))

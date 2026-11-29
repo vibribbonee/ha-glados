@@ -34,7 +34,7 @@ from homeassistant.core import (
     SupportsResponse,
 )
 import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers import llm
 
 from .addon import async_start_addons
@@ -47,6 +47,7 @@ from .bedtime import Bedtimes
 from .character import Character
 from .morning import Mornings
 from .reminders import Reminders
+from .safety import Safety, fire_risks
 from .welcome import Welcome
 from .announce import AnnounceRequest, Announcer
 from .briefing import async_briefing, async_facts
@@ -222,6 +223,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("her own initiative", Character(hass, run).async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)
     heart.add("appliances", Appliances(hass, run).async_tick)
+    safety = Safety(hass, run)
+    heart.add("safety", safety.async_tick)
+    entry.async_on_unload(safety.start())
 
     async def _quiet_ends(now) -> None:  # so the Quiet mode switch goes off on time
         run.announcer.quiet_until()
@@ -229,15 +233,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("quiet mode", _quiet_ends)
     entry.async_on_unload(heart.start())
 
+    risks = set(fire_risks(hass))
+
     @callback
     def _people_changed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
-        """Someone moved in or out: reload, so their own entities appear or go."""
+        """Someone moved in or out, or a fire-risk label changed: reload, so the
+        per-person and per-device entities appear or go."""
         if event.data["entity_id"].startswith("person.") and event.data["action"] in ("create", "remove"):
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+        elif set(fire_risks(hass)) != risks:
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(
         hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _people_changed)
     )
+
+    @callback
+    def _device_labels(event: Event) -> None:
+        if set(fire_risks(hass)) != risks:  # a whole device labelled glados_fire_risk
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_labels))
     entry.async_on_unload(async_start_addons(hass, entry.runtime_data))
 
     def data() -> GladosData:

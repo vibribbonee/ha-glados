@@ -1,5 +1,9 @@
 """Appliances finishing: "the washing machine is done".
 
+3D printers need nothing: a sensor whose id ends in print_status (Bambu Lab,
+and others that name it so) going to finish or failed is said the same way,
+with the job's name when a task_name sensor sits next to it.
+
 Label a power sensor (or the smart plug's device) glados_appliance. When it has
 drawn power for a while (a run) and then stays below the idle level for a few
 minutes, the cycle is done: the Announcer says so where people are, with how
@@ -22,7 +26,7 @@ from .announce import AnnounceRequest
 from .const import CONF_APPLIANCES, LABEL_APPLIANCE, VOICE_ANNOUNCER
 from .people import people_home, phones, real_people
 from .registry import label_entities
-from .setpieces import appliance_lines
+from .setpieces import appliance_lines, printer_lines
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -61,7 +65,7 @@ class Appliances:
         if not self.data.options.get(CONF_APPLIANCES, True):
             return []
         now = dt_util.now()
-        said = []
+        said = await self._printers()
         for entity_id in self._sensors():
             state = self.hass.states.get(entity_id)
             try:
@@ -85,8 +89,26 @@ class Appliances:
             self.data.memory.set(key, json.dumps(run))
         return said
 
-    async def _done(self, entity_id: str, minutes: int) -> dict[str, Any]:
-        announcer, glados = appliance_lines(_name(self.hass, entity_id), minutes)
+    async def _printers(self) -> list[dict[str, Any]]:
+        said = []
+        for state in self.hass.states.async_all("sensor"):
+            if not state.entity_id.endswith("print_status"):
+                continue
+            key = f"printer {state.entity_id}"
+            before = self.data.memory.get(key)
+            now_state = state.state.lower()
+            if before == now_state:
+                continue
+            self.data.memory.set(key, now_state)
+            if before is None or now_state not in ("finish", "finished", "failed"):
+                continue  # first sight, or still going
+            task = self.hass.states.get(state.entity_id.replace("print_status", "task_name"))
+            job = task.state if task and task.state not in ("unknown", "unavailable", "") else ""
+            announcer, glados = printer_lines(job, failed=now_state == "failed")
+            said.append(await self._say(announcer, glados, state.entity_id))
+        return said
+
+    async def _say(self, announcer: str, glados: str, entity_id: str) -> dict[str, Any]:
         result = await self.data.announcer.async_announce(AnnounceRequest(
             facts=announcer, voice=VOICE_ANNOUNCER, glados_line=glados))
         if not result.get("spoken"):
@@ -97,3 +119,7 @@ class Appliances:
                     "notify", "send_message",
                     {"entity_id": targets, "title": "Done", "message": announcer}, blocking=True)
         return {**result, "appliance": entity_id}
+
+    async def _done(self, entity_id: str, minutes: int) -> dict[str, Any]:
+        announcer, glados = appliance_lines(_name(self.hass, entity_id), minutes)
+        return await self._say(announcer, glados, entity_id)

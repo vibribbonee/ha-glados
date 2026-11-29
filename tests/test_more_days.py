@@ -77,4 +77,7 @@ async def test_nothing_said_in_an_empty_house(home: Home, freezer, caplog) -> No
     await run_between(hass, freezer, run, DAY, DAY.replace(hour=23))
     assert "the other features carry on" not in caplog.text
     assert run.said == [], [s.text for s in run.said]
-    assert [p["message"] for p in run.phone] == ["Buy milk"]
+    pushed = [p["message"] for p in run.phone]
+    assert "Buy milk" in pushed
+    assert any(m.startswith("Nobody is home. Still on: bedroom main.") for m in pushed)  # once
+    assert len(pushed) == 2

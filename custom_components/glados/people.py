@@ -183,6 +183,25 @@ def android_phones(hass: HomeAssistant, person: Person) -> list[str]:
     return [service for service, _ in android_phone_alarms(hass, person)]
 
 
+def app_phones(hass: HomeAssistant, person: Person) -> list[str]:
+    """notify actions (mobile_app_<device>) of a person's phones, Android or iPhone.
+
+    These take actionable notifications: a button that sends an event back.
+    """
+    reg = dr.async_get(hass)
+    found: list[str] = []
+    for device_id in tracker_devices(hass, person):
+        device = reg.async_get(device_id)
+        if device is None or not any(d == "mobile_app" for d, _ in device.identifiers):
+            continue
+        if _NOT_A_PHONE.search(device.name or ""):
+            continue
+        service = f"mobile_app_{slugify(device.name or '')}"
+        if hass.services.has_service("notify", service) and service not in found:
+            found.append(service)
+    return found
+
+
 def android_phone_alarms(hass: HomeAssistant, person: Person) -> list[tuple[str, str]]:
     """(notify action, next-alarm sensor or "") for a person's Android phones."""
     reg = dr.async_get(hass)
