@@ -454,7 +454,7 @@ class SetVolume(GladosTool):
         here = _here(hass, llm_context) or (person_area(hass, person) if person else None)
         wanted = args.get("device", "")
         asked = find_player(hass, wanted, here)
-        if wanted and asked and hass.states.is_state(asked, "idle") and (
+        if wanted and asked and hass.states.get(asked).state in ("idle", "off", "standby") and (
                 playing := find_player(hass, "", here)):
             # A named speaker that plays nothing while music plays in this room: the
             # model filled in a name; what they hear is the one playing.

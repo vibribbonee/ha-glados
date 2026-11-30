@@ -268,7 +268,8 @@ def _tools():
             area = _here(hass, llm_context) or (person_area(hass, person) if person else None)
             memory = self.data.memory
             key = PAUSED_KEY.format(area or "house")
-            wanted = str(args.get("device") or "").strip().lower()
+            from .audio import plain_name
+            wanted = plain_name(str(args.get("device") or "")).lower()
             players = [s for s in hass.states.async_all("media_player")
                        if (not area or player_area(hass, s.entity_id) == area)
                        and (not wanted or wanted in s.name.lower() or wanted in s.entity_id)]

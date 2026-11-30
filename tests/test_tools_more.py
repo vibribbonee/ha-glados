@@ -285,3 +285,10 @@ async def test_hear_it_again_unmutes(home: Home) -> None:
     muted = async_mock_service(hass, "media_player", "volume_mute")
     await _call(api, "media", action="resume")
     assert muted[-1].data == {"entity_id": "media_player.xiaomi", "is_volume_muted": False}
+
+
+def test_generic_words_name_no_device() -> None:
+    from custom_components.glados.audio import plain_name
+    for word in ("the music", "speaker", "it", "the sound", "Music"):
+        assert plain_name(word) == "", word
+    assert plain_name("the TV") == "the TV" and plain_name("Xiaomi") == "Xiaomi"

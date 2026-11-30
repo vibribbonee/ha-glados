@@ -7,6 +7,8 @@ for the TV goes to the speaker in the same room that is playing instead.
 
 from __future__ import annotations
 
+import re
+
 from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.const import ATTR_SUPPORTED_FEATURES
 from homeassistant.core import HomeAssistant, State
@@ -29,9 +31,19 @@ def sends_sound_elsewhere(state: State) -> bool:
     return any(word in output for word in _EXTERNAL)
 
 
+GENERIC = re.compile(r"^(the |my |this |that )?(music|song|track|speaker|speakers|sound|audio|"
+                     r"it|volume|player|media|tunes|stuff|muziek|geluid|speaker hier)$", re.I)
+
+
+def plain_name(name: str) -> str:
+    """'' for words that name no device ('the music', 'speaker', 'it')."""
+    name = (name or "").strip()
+    return "" if GENERIC.match(name) else name
+
+
 def find_player(hass: HomeAssistant, name: str, area: str | None = None) -> str | None:
     """A media player by name, alias or entity id; empty name: the one playing."""
-    wanted = name.strip().lower()
+    wanted = plain_name(name).lower()
     reg = er.async_get(hass)
     players = hass.states.async_all("media_player")
     if wanted:

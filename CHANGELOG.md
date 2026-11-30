@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.8
+
+### Fixed
+- **"Turn down the music", "the speaker", "it"** name no device: volume and media control go to whatever is playing in your room. A named speaker that is idle, off or on standby while something else in the room plays also gets the one that's playing. A TV that is on still sends its volume to the soundbar it plays through.
+
 ## 0.22.7
 
 ### Fixed, found testing live
