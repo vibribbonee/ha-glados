@@ -68,11 +68,43 @@ async def test_fire_risk_has_its_own_limit_and_switches_off_at_night(home: Home,
     [iron] = await safety.async_fire_risks(dt_util.now())  # the heater may run longer
     assert iron["device"] == "switch.soldering_iron" and iron["spoken"]
     assert await safety.async_fire_risks(dt_util.now()) == []  # once
+    freezer.tick(timedelta(minutes=10))  # warned, still on: off after the grace
+    [iron] = await safety.async_fire_risks(dt_util.now())
+    assert iron["switched_off"] and calls["off"][-1].data["entity_id"] == ["switch.soldering_iron"]
+    assert "I warned you 10 minutes ago" in calls["push"][-1].data["message"]
+    assert await safety.async_fire_risks(dt_util.now()) == []
     freezer.move_to(NOW.replace(hour=23, minute=30))  # the heater, still on, at night
     [heater] = await safety.async_fire_risks(dt_util.now())
     assert heater["switched_off"]
-    assert calls["off"][0].data["entity_id"] == ["switch.space_heater"]
+    assert calls["off"][-1].data["entity_id"] == ["switch.space_heater"]
     assert "switched it off" in calls["push"][-1].data["message"]
+
+
+async def test_fire_risk_modes(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=14))
+    from homeassistant.helpers import label_registry as lr
+    lr.async_get(hass).async_create("glados_fire_risk")
+    home.entity("switch.iron", "off", area=home.office, labels={"glados_fire_risk"},
+                friendly_name="Iron")
+    safety, _, calls = await _safety(home)
+    select = er.async_get(hass).async_get_entity_id("select", "glados", "fire_risk_mode_switch.iron")
+    await hass.services.async_call("select", "select_option",
+                                   {"entity_id": select, "option": "Warn only"}, blocking=True)
+    hass.states.async_set("switch.iron", "on", {"friendly_name": "Iron"})
+    freezer.tick(timedelta(minutes=46))
+    [warned] = await safety.async_fire_risks(dt_util.now())
+    assert warned["spoken"]
+    freezer.tick(timedelta(minutes=30))
+    assert await safety.async_fire_risks(dt_util.now()) == [] and not calls["off"]
+    await hass.services.async_call("select", "select_option", {
+        "entity_id": select, "option": "Switch off straight away"}, blocking=True)
+    hass.states.async_set("switch.iron", "off", {"friendly_name": "Iron"})
+    hass.states.async_set("switch.iron", "on", {"friendly_name": "Iron"})
+    freezer.tick(timedelta(minutes=46))
+    [off] = await safety.async_fire_risks(dt_util.now())
+    assert off["switched_off"] and not off["spoken"]
+    assert "That is its limit" in calls["push"][-1].data["message"]
 
 
 async def test_left_on_with_a_switch_off_button(home: Home, freezer) -> None:

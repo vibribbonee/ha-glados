@@ -9,11 +9,11 @@ What GLaDOS should do next, in order. Every item works for any number of rooms, 
 - [ ] **Learned rhythm.** Usual leave and return times per weekday, kept in her own memory (the recorder forgets after 10 days), offered as leave reminders without setting anything.
 - [ ] **Night-air report.** CO2 during the night in the morning greeting; a push when she cannot speak.
 - [ ] **On a call.** A phone or VoIP call-state sensor: pause the music in that room, keep quiet, resume after.
-- [ ] **Her volume through the day.** Satellite volume per time of day, quiet at night.
-- [ ] **Fire risk: switch off.** Per device, next to its limit: warn first, or switch straight off.
-- [ ] **Heating the outdoors: switch off.** Option to switch the heater or AC off when a window opens, not only remark.
-- [ ] **Welcome light.** A light labelled `glados_welcome` goes on dim and warm when someone comes home in the dark.
-- [ ] **Away shutdown.** After the "left on" push, optionally switch `glados_left_on` things off herself after a while.
+- [x] **Her volume through the day** (0.19.0). Satellite speakers at a night volume, the day volume back in the morning.
+- [x] **Fire risk: switch off** (0.19.0). Per device: warn then switch off, warn only, or switch straight off.
+- [x] **Heating the outdoors: switch off** (0.19.0). Option to switch the heater or AC off when a window opens, not only remark.
+- [x] **Welcome light** (0.19.0). A light labelled `glados_welcome` goes on dim and warm when someone comes home in the dark.
+- [x] **Away shutdown** (0.19.0). After the "left on" push, optionally switch `glados_left_on` things off herself after a while.
 - [ ] **Calling someone.** "Tell Nico dinner's ready": she asks whether they're coming and tells the caller the answer.
 
 ## Modules

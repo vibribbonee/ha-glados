@@ -32,7 +32,10 @@ from homeassistant.util import dt as dt_util
 from .announce import AnnounceRequest, announcer_media_id
 from .const import (
     CONF_ANNOUNCER_VOICE,
+    CONF_AWAY_OFF,
+    CONF_FIRE_GRACE,
     CONF_FIRE_RISK,
+    DEFAULTS,
     CONF_LEFT_ON,
     CONF_SAFETY,
     LABEL_FIRE_RISK,
@@ -56,6 +59,9 @@ FIRE_DOMAINS = ("switch", "light", "climate", "fan", "humidifier", "water_heater
 _ON = ("on", "heat", "heat_cool", "auto", "cool", "dry", "fan_only")
 FIRE_LIMIT_DEFAULT = 45  # minutes
 FIRE_LIMIT_UNIQUE = "fire_risk_limit_{}"
+FIRE_MODE_UNIQUE = "fire_risk_mode_{}"
+FIRE_WARN_THEN_OFF, FIRE_WARN, FIRE_OFF = "Warn, then switch off", "Warn only", "Switch off straight away"
+FIRE_MODES = [FIRE_WARN_THEN_OFF, FIRE_WARN, FIRE_OFF]
 NIGHT_FROM, NIGHT_UNTIL = 23, 7
 
 EMPTY_FOR = timedelta(minutes=5)
@@ -78,6 +84,14 @@ def fire_limit(hass: HomeAssistant, entity_id: str) -> int:
         return int(float(state.state)) if state else FIRE_LIMIT_DEFAULT
     except ValueError:
         return FIRE_LIMIT_DEFAULT
+
+
+def fire_mode(hass: HomeAssistant, entity_id: str) -> str:
+    """What she does at the limit: this device's "Fire risk <name>" select."""
+    select = er.async_get(hass).async_get_entity_id(
+        "select", "glados", FIRE_MODE_UNIQUE.format(entity_id))
+    state = hass.states.get(select) if select else None
+    return state.state if state and state.state in FIRE_MODES else FIRE_WARN_THEN_OFF
 
 
 class Safety:
@@ -172,18 +186,47 @@ class Safety:
 
     async def async_fire_risks(self, now: datetime) -> list[dict[str, Any]]:
         said = []
+        grace = timedelta(minutes=int(self.options.get(CONF_FIRE_GRACE, DEFAULTS[CONF_FIRE_GRACE])))
+        memory = self.data.memory
         for entity_id in fire_risks(self.hass):
             state = self.hass.states.get(entity_id)
             if state is None or state.state not in _ON:
                 continue
             minutes = int((now - state.last_changed).total_seconds() // 60)
             limit = fire_limit(self.hass, entity_id)
-            key = f"fire risk {entity_id}"
-            if minutes < limit or self.data.memory.get(key) == state.last_changed.isoformat():
+            on_since = state.last_changed.isoformat()
+            done, warned = f"fire risk {entity_id}", f"fire warned {entity_id}"
+            if minutes < limit or memory.get(done) == on_since:
                 continue
-            self.data.memory.set(key, state.last_changed.isoformat())  # once per time it is on
-            said.append(await self._fire_risk(state, minutes, now))
+            mode = fire_mode(self.hass, entity_id)
+            if mode == FIRE_OFF:
+                memory.set(done, on_since)
+                said.append(await self._fire_off(state, minutes, warned_ago=None))
+            elif memory.get(warned) != on_since:
+                memory.set(warned, on_since)
+                result = await self._fire_risk(state, minutes, now)
+                if result.get("switched_off") or mode == FIRE_WARN:
+                    memory.set(done, on_since)  # once per time it is on
+                said.append(result)
+            elif (at := memory.stored_at(warned)) and now - at >= grace:
+                memory.set(done, on_since)
+                said.append(await self._fire_off(
+                    state, minutes, warned_ago=int((now - at).total_seconds() // 60)))
         return said
+
+    async def _fire_off(self, state: State, minutes: int, warned_ago: int | None) -> dict[str, Any]:
+        """Switch it off and tell the phones, after a warning or straight away."""
+        name = state.name
+        await self._switch_off([state.entity_id])
+        people = people_home(self.hass) or real_people(self.hass)
+        why = (f"I warned you {warned_ago} minutes ago" if warned_ago is not None
+               else "That is its limit")
+        await self._push(
+            sorted({p for person in people for p in phones(self.hass, person)}),
+            f"{name} switched off",
+            f"The {name} was on for {minutes} minutes. {why}, so I switched it off. If you "
+            "were using it, you can switch it back on. I will be watching.")
+        return {"spoken": False, "switched_off": True, "device": state.entity_id}
 
     async def _fire_risk(self, state: State, minutes: int, now: datetime) -> dict[str, Any]:
         name = state.name
@@ -237,6 +280,8 @@ class Safety:
         if since is None:
             memory.set("house empty", "waiting")
             return None
+        if memory.get("house empty") == "told":
+            return await self._away_shutdown(now)
         if memory.get("house empty") != "waiting" or now - since < EMPTY_FOR:
             return None
         memory.set("house empty", "told")  # once per absence
@@ -271,6 +316,32 @@ class Safety:
         if not services:
             await self._push(self._everyone_phones(), "You left something on", message)
         return {"spoken": False, "pushed": True, "speech": message}
+
+    async def _away_shutdown(self, now: datetime) -> dict[str, Any] | None:
+        """Still nobody home a while after the push, and nobody pressed the button."""
+        minutes = int(self.options.get(CONF_AWAY_OFF) or 0)
+        raw = self.data.memory.get("left on button")
+        at = self.data.memory.stored_at("left on button")
+        if not minutes or not raw or at is None or now - at < timedelta(minutes=minutes):
+            return None
+        info = json.loads(raw)
+        self.data.memory.forget("left on button")
+        still = [e for e in info["entities"]
+                 if (s := self.hass.states.get(e)) is not None and s.state in _ON]
+        if not still:
+            return None
+        await self._switch_off(still)
+        names = ", ".join(self.hass.states.get(e).name for e in still)
+        message = (f"Still nobody home after {minutes} minutes, so I switched off: {names}. "
+                   "You're welcome. I'll add it to your file.")
+        services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
+        for service in services:
+            await self.hass.services.async_call(
+                "notify", service, {"title": "Switched off", "message": message,
+                                    "data": {"tag": info["tag"]}}, blocking=True)
+        if not services:
+            await self._push(self._everyone_phones(), "Switched off", message)
+        return {"spoken": False, "switched_off": still, "speech": message}
 
     async def _button(self, event: Event) -> None:
         raw = self.data.memory.get("left on button")

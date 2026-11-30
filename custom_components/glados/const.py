@@ -63,6 +63,13 @@ CONF_DUCK = "duck_volume"  # percent the music goes down to while a satellite ta
 CONF_SAFETY = "safety_alarm"  # smoke, gas, carbon monoxide, water leak
 CONF_FIRE_RISK = "fire_risk"  # glados_fire_risk devices left on too long
 CONF_LEFT_ON = "left_on_push"  # nobody home and something is still on
+CONF_FIRE_GRACE = "fire_risk_grace"  # minutes after the warning before she switches it off
+CONF_AWAY_OFF = "away_shutdown"  # minutes after the left-on push before she switches off; 0: never
+CONF_HEAT_LEAK_OFF = "heat_leak_off"  # minutes a window is open before heating goes off; 0: never
+CONF_WELCOME_LIGHT = "welcome_light"  # percent for glados_welcome lights in the dark; 0: off
+CONF_NIGHT_VOLUME = "night_volume"  # percent for the satellites' speakers at night; 0: off
+CONF_NIGHT_FROM = "night_volume_from"
+CONF_NIGHT_UNTIL = "night_volume_until"
 CONF_BEDTIME_SENSOR = "bedtime_sensor"  # optional timestamp sensor: when to be asleep
 CONF_BEDTIME = "bedtime_nudges"  # per person: an hour before, bedtime, last call
 CONF_SLEEP_GOAL = "sleep_goal_hours"
@@ -115,6 +122,13 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_NEAR_METRES: 0,
     CONF_FIRE_RISK: True,
     CONF_LEFT_ON: True,
+    CONF_FIRE_GRACE: 10,
+    CONF_AWAY_OFF: 0,
+    CONF_HEAT_LEAK_OFF: 0,
+    CONF_WELCOME_LIGHT: 30,
+    CONF_NIGHT_VOLUME: 0,
+    CONF_NIGHT_FROM: "23:00:00",
+    CONF_NIGHT_UNTIL: "07:00:00",
     CONF_COLD_OUTSIDE: 8,
     CONF_ALARM_BACKUP: 10,
     CONF_EVENT_LEAD: 15,
@@ -157,6 +171,7 @@ LABEL_OWN_CHIME = "glados_own_chime"
 LABEL_BEDROOM = "glados_bedroom"  # on an area: a bedroom, whatever its name
 LABEL_APPLIANCE = "glados_appliance"  # a power sensor: say when its cycle is done
 LABEL_LEFT_ON = "glados_left_on"  # should not stay on when everyone leaves or sleeps
+LABEL_WELCOME = "glados_welcome"  # a light that goes on dim when someone comes home in the dark
 LABEL_FIRE_RISK = "glados_fire_risk"  # dangerous when left on too long: a soldering iron
 
 # Device classes that mean someone is in a room

@@ -275,6 +275,26 @@ def heat_leak_line(kind: str, device: str, window: str, out: float | None = None
         device=device, window=window, out=there if degrees is not None else "the")
 
 
+# The heating or cooling switched off because a window stayed open. {device},
+# {window}, {minutes}.
+
+_HEAT_OFF = (
+    "The {window} has been open for {minutes} minutes, so I switched the {device} off. "
+    "It comes back when the {window} is shut. I keep my promises. Mostly.",
+    "I switched the {device} off. The {window} was winning, and it was using your money "
+    "to do it. Close it and I will put things back.",
+    "{minutes} minutes of the {device} against an open {window}. Enough. It is off until "
+    "the {window} is closed.",
+)
+
+
+def heat_off_line(device: str, window: str, minutes: int,
+                  rng: random.Random | None = None) -> str:
+    """GLaDOS, having switched the heating or cooling off against an open window."""
+    return (rng or random).choice(_HEAT_OFF).format(device=device, window=window,
+                                                    minutes=minutes)
+
+
 # Safety. Fixed, direct words: no jokes until it is over.
 
 def safety_line(kind: str, where: str, fire: bool) -> str:

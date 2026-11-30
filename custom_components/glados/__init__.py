@@ -50,7 +50,9 @@ from .ducking import Ducking
 from .events import Events
 from .reminders import Reminders
 from .safety import Safety, fire_risks
+from .volume import NightVolume
 from .welcome import Welcome
+from .welcome_light import WelcomeLight
 from .announce import AnnounceRequest, Announcer
 from .briefing import async_briefing, async_facts
 from .const import (
@@ -115,6 +117,7 @@ PLATFORMS = [
     Platform.CONVERSATION,
     Platform.DATETIME,
     Platform.NUMBER,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.TIME,
 ]
@@ -229,6 +232,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("air and windows", air.async_tick)
     heart.add("her own initiative", Character(hass, run).async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)
+    heart.add("welcome light", WelcomeLight(hass, run).async_tick)
+    heart.add("night volume", NightVolume(hass, run).async_tick)
     heart.add("calendar events", Events(hass, run).async_tick)
     heart.add("appliances", Appliances(hass, run).async_tick)
     run.ducking = Ducking(hass, run)

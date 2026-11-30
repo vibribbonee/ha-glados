@@ -49,6 +49,13 @@ from .const import (
     CONF_CO2_REMINDER,
     CONF_CO2_REPEATS,
     CONF_DUCK,
+    CONF_AWAY_OFF,
+    CONF_FIRE_GRACE,
+    CONF_HEAT_LEAK_OFF,
+    CONF_NIGHT_FROM,
+    CONF_NIGHT_UNTIL,
+    CONF_NIGHT_VOLUME,
+    CONF_WELCOME_LIGHT,
     CONF_NEAR_METRES,
     CONF_NEAR_ONLY,
     CONF_SETTLE,
@@ -160,6 +167,9 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_NEAR_ONLY, True, SWITCH, bool),
         (CONF_SETTLE, True, _number(0, 600, 15, "s"), int),
         (CONF_NEAR_METRES, True, _number(0, 20, 0.5, "m"), float),
+        (CONF_NIGHT_VOLUME, True, _number(0, 100, 1, "%"), int),
+        (CONF_NIGHT_FROM, True, selector.TimeSelector(), str),
+        (CONF_NIGHT_UNTIL, True, selector.TimeSelector(), str),
     ],
     "warnings": [
         (CONF_CO2_ALERTS, True, selector.SelectSelector(selector.SelectSelectorConfig(
@@ -169,7 +179,10 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_COLD_OUTSIDE, True, _number(-20, 25, 1, "°C"), float),
         (CONF_SAFETY, True, SWITCH, bool),
         (CONF_FIRE_RISK, True, SWITCH, bool),
+        (CONF_FIRE_GRACE, True, _number(1, 120, 1, "min"), int),
+        (CONF_HEAT_LEAK_OFF, True, _number(0, 120, 5, "min"), int),
         (CONF_LEFT_ON, True, SWITCH, bool),
+        (CONF_AWAY_OFF, True, _number(0, 240, 5, "min"), int),
     ],
     "initiative": [
         (CONF_COMFORT, True, SWITCH, bool),
@@ -182,6 +195,7 @@ SECTIONS: dict[str, list[Field]] = {
     "days": [
         (CONF_REMINDERS, True, SWITCH, bool),
         (CONF_WELCOME, True, SWITCH, bool),
+        (CONF_WELCOME_LIGHT, True, _number(0, 100, 5, "%"), int),
         (CONF_APPLIANCES, True, SWITCH, bool),
         (CONF_LEAVE_HEADS_UP, True, _number(0, 120, 5, "min"), int),
         (CONF_ROUTINE_MINUTES, True, _number(5, 180, 5, "min"), int),

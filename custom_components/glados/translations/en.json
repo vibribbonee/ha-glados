@@ -60,7 +60,10 @@
               "duck_volume": "Lower music to",
               "speak_when_near": "Only speak where someone surely is",
               "room_settle_seconds": "Room settles after",
-              "near_metres": "Near a scanner within"
+              "near_metres": "Near a scanner within",
+              "night_volume": "Satellites at night",
+              "night_volume_from": "Night from",
+              "night_volume_until": "Night until"
             },
             "data_description": {
               "announcer_voice": "The facility Announcer's text-to-speech voice: pick one from the list. Empty: her own voice reads the notices.",
@@ -70,7 +73,10 @@
               "duck_volume": "While a voice satellite listens or speaks, speakers playing in its room go down to this volume, then back to their own. 0: off.",
               "speak_when_near": "Unprompted lines (reminders, notices, nudges) only in a room where a presence sensor sees someone, or where a room tracker such as Bermuda has held long enough. Otherwise reminders and leave times go to the phone. Alarms and the safety alarm always sound. Homes with neither presence sensors nor room trackers are not affected.",
               "room_settle_seconds": "How long a room tracker must keep someone in a room before it counts, so a guess flipping between floors on the stairs does not.",
-              "near_metres": "Optional: their device must also be this close to the room's scanner. 0: distance not used (Bermuda's distance is often noisy)."
+              "near_metres": "Optional: their device must also be this close to the room's scanner. 0: distance not used (Bermuda's distance is often noisy).",
+              "night_volume": "During the night, the speaker of every voice satellite goes down to this volume if it is louder, and back to its own day volume in the morning unless someone changed it. 0: never touched.",
+              "night_volume_from": "When the night volume starts.",
+              "night_volume_until": "When the day volume comes back."
             }
           },
           "warnings": {
@@ -83,7 +89,10 @@
               "cold_outside_below": "Cold outside below",
               "safety_alarm": "Safety alarm",
               "fire_risk": "Fire risks",
-              "left_on_push": "Left on when nobody's home"
+              "fire_risk_grace": "Fire risk: switch off after the warning",
+              "heat_leak_off": "Heating off with a window open after",
+              "left_on_push": "Left on when nobody's home",
+              "away_shutdown": "Switch off when nobody comes back after"
             },
             "data_description": {
               "co2_alerts": "Warn in the room when the air goes stale (1000 ppm) or critical (1500 ppm), and when a window stays open in the cold. Announcer: the facility Announcer warns and GLaDOS replies. GLaDOS: she warns on her own.",
@@ -91,8 +100,11 @@
               "co2_max_reminders": "How many reminders, at most, until the air has been fresh again. Saying \"I know, I'm keeping it closed\" stops them sooner. A rise to critical is always said.",
               "cold_outside_below": "Below this outside temperature, a window open for 20 minutes gets a reminder, once per opening; in an empty room, she tells whoever is home.",
               "safety_alarm": "Smoke, gas, carbon monoxide or a water leak (any sensor of that kind): the Announcer warns on every speaker, past every quiet rule, and every occupant's phone gets it. Repeats until it clears; then the all-clear.",
-              "fire_risk": "Anything labelled glados_fire_risk (a soldering iron, a space heater) on past its own Fire risk limit: she warns in its room, or at night and when she must stay quiet, switches it off and tells the phones.",
-              "left_on_push": "Nobody home for 5 minutes: a push with what is still on (glados_left_on, glados lights) and which windows are open, with a Switch it all off button."
+              "fire_risk": "Anything labelled glados_fire_risk (a soldering iron, a space heater) on past its own Fire risk limit. Its Fire risk select says what then: warn in its room and switch off a while later (default), only warn, or switch off straight away. At night, or when she must stay quiet, she switches it off and tells the phones.",
+              "fire_risk_grace": "With a device's Fire risk select on Warn, then switch off: minutes after her warning before she switches it off and tells the phones.",
+              "heat_leak_off": "A window open this many minutes while the room's heating or cooling runs: she switches it off, and puts it back when the windows are shut unless someone changed it. 0: she only remarks.",
+              "left_on_push": "Nobody home for 5 minutes: a push with what is still on (glados_left_on, glados lights) and which windows are open, with a Switch it all off button.",
+              "away_shutdown": "Still nobody home this many minutes after that push, and nobody pressed the button: she switches it all off herself and tells the phones. 0: never."
             }
           },
           "initiative": {
@@ -127,6 +139,7 @@
               "event_travel_minutes": "Travel to events",
               "tomorrow_at_bedtime": "Tomorrow at bedtime",
               "welcome_home": "Welcome home",
+              "welcome_light": "Welcome light",
               "appliance_notices": "Appliance notices"
             },
             "data_description": {
@@ -138,6 +151,7 @@
               "event_travel_minutes": "Added for an event with a location, said as time to leave.",
               "tomorrow_at_bedtime": "The \"bedtime in an hour\" nudge names tomorrow's appointments from their own and the shared calendars. Off: only events that ask, with \"remind night before\" in their title or description.",
               "welcome_home": "Coming home after at least an hour away: how long they were gone, the reminders that came due while they were out, and what is still on or open.",
+              "welcome_light": "Coming home after dark: lights labelled glados_welcome that are off go on at this brightness, warm, in the room they arrive in or else all of them. 0: off.",
               "appliance_notices": "Label a power sensor glados_appliance (a washing machine's smart plug, say). When it has run for ten minutes and then goes idle, she says the cycle is done, with how long it took."
             }
           },

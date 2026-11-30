@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.0
+
+### New: she looks after the house herself, not only remarks
+- **Fire risk: what happens at the limit, per device.** Each `glados_fire_risk` device gets a **Fire risk \<name\>** select: *Warn, then switch off* (default), *Warn only*, or *Switch off straight away*. **Fire risk: switch off after the warning** (Warnings, default 10 min) is the grace. The phones are told when she switches something off. Before, a warned soldering iron could stay on forever.
+- **Heating off with a window open.** **Heating off with a window open after** (Warnings, 0 = only remark, as before): a window open that long while the room's heating or cooling runs, and she switches it off. When every window in the room is shut she puts it back the way it was (hvac mode or on), unless someone changed it meanwhile. Works with the air warnings off too.
+- **Away shutdown.** **Switch off when nobody comes back after** (Warnings, 0 = never): still nobody home that long after the "You left something on" push, and nobody pressed the button. She then switches the `glados_left_on` things and `glados` lights off herself and tells the phones.
+- **Welcome light.** Lights labelled `glados_welcome` that are off go on dim and warm when someone comes home after sunset (away 10 minutes or more). That's the lights in the room they arrive in, or else all of them. **Welcome light** (Days, default 30 %, 0 = off). Independent of Welcome home.
+- **Satellites quieter at night.** **Satellites at night** (Voices, 0 = off) with **Night from** / **Night until** (23:00–07:00): the speaker of every voice satellite goes down to that volume if louder. In the morning it goes back to its own day volume, unless someone changed it in the night.
+
 ## 0.18.0
 
 ### New: fewer Assist automations needed

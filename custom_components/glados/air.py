@@ -19,6 +19,7 @@ the next minute.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import json
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import STATE_ON
@@ -33,6 +34,7 @@ from .const import (
     CONF_CO2_REMINDER,
     CONF_CO2_REPEATS,
     CONF_COLD_OUTSIDE,
+    CONF_HEAT_LEAK_OFF,
     CONF_SCHEDULE,
     DEFAULTS,
     VOICE_ANNOUNCER,
@@ -43,6 +45,7 @@ from .registry import area_name, area_of
 from .rooms import RoomContext, describe
 from .setpieces import (
     heat_leak_line,
+    heat_off_line,
     CO2_STALE,
     STYLE_GLADOS,
     STYLE_OFF,
@@ -73,6 +76,20 @@ def _running(hass: HomeAssistant, entity_id: str, states: tuple[str, ...]) -> bo
         action = str(state.attributes.get("hvac_action") or "")
         return state.state in states and action not in ("idle", "off")
     return state.state in states
+
+
+PAUSED_HEAT = "heat paused {}"
+
+
+async def _switch(hass: HomeAssistant, entity_ids: list[str], mode: str | None) -> None:
+    """Off (mode None), or back to a climate mode or simply on."""
+    for entity_id in entity_ids:
+        if entity_id.startswith("climate."):
+            await hass.services.async_call("climate", "set_hvac_mode", {
+                "entity_id": entity_id, "hvac_mode": mode or "off"}, blocking=True)
+        else:
+            await hass.services.async_call("homeassistant", "turn_on" if mode else "turn_off",
+                                           {"entity_id": entity_id}, blocking=True)
 
 
 def _short(name: str) -> str:
@@ -133,9 +150,14 @@ class AirWatch:
         return float(self.data.options.get(CONF_COLD_OUTSIDE, DEFAULTS[CONF_COLD_OUTSIDE]))
 
     async def async_tick(self, now: datetime | None = None) -> None:
-        if self.style == STYLE_OFF:
-            return
         options = self.data.options
+        heat_off = int(options.get(CONF_HEAT_LEAK_OFF) or 0)
+        if self.style == STYLE_OFF:
+            # The switch-off works on its own, with every warning off.
+            for area in ar.async_get(self.hass).async_list_areas():
+                if heat_off or self.data.memory.get(PAUSED_HEAT.format(area.id)):
+                    await self.async_heat_off(describe(self.hass, area.id), heat_off)
+            return
         reminder = timedelta(minutes=int(options.get(CONF_CO2_REMINDER) or 0))
         schedule = str(options.get(CONF_SCHEDULE) or "") or None
         rooms: dict[str, RoomContext] = {}
@@ -147,6 +169,8 @@ class AirWatch:
                                             self.style, reminder, ctx)
             await self.async_check_windows_here(ctx)
             await self.async_check_heat_leak(ctx)
+            if heat_off or self.data.memory.get(PAUSED_HEAT.format(area.id)):
+                await self.async_heat_off(ctx, heat_off)
         await self.async_check_loose_windows(rooms)
 
     # CO2 ------------------------------------------------------------------
@@ -277,6 +301,52 @@ class AirWatch:
         return await self.data.announcer.async_announce(AnnounceRequest(
             facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line,
             ignore_schedule=True))
+
+    async def async_heat_off(self, ctx: RoomContext, after_minutes: int) -> dict[str, Any] | None:
+        """A window open this long with the heating or cooling on: switch it off.
+
+        What it was is kept, and put back when every window in the room is shut,
+        unless someone has changed it since. 0 minutes: never switched off.
+        """
+        memory = self.data.memory
+        key = PAUSED_HEAT.format(ctx.area)
+        paused: dict[str, str] = json.loads(memory.get(key) or "{}")
+        open_ = [self.hass.states.get(w) for w in ctx.windows
+                 if self.hass.states.is_state(w, STATE_ON)]
+        if not open_:
+            if paused:
+                memory.forget(key)
+                await self._restore(paused)
+            return None
+        if not after_minutes:
+            return None
+        since = min(s.last_changed for s in open_ if s is not None)
+        if dt_util.now() - since < timedelta(minutes=after_minutes):
+            return None
+        running = [e for e in ctx.heaters if _running(self.hass, e, _HEAT_ON)]
+        running += [e for e in ctx.coolers if e not in running and _running(self.hass, e, _COOL_ON)]
+        running = [e for e in running if e not in paused]
+        if not running:
+            return None
+        for e in running:
+            paused[e] = self.hass.states.get(e).state
+        memory.set(key, json.dumps(paused))
+        await _switch(self.hass, running, None)
+        names = " and ".join(_short(self.hass.states.get(e).name) for e in running)
+        line = heat_off_line(names, _short(open_[0].name), after_minutes)
+        if not ctx.occupied:
+            return {"spoken": False, "switched_off": running}
+        result = await self.data.announcer.async_announce(AnnounceRequest(
+            facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line,
+            ignore_schedule=True))
+        return {**result, "switched_off": running}
+
+    async def _restore(self, paused: dict[str, str]) -> None:
+        """Back to what it was, for what nobody touched while the window was open."""
+        back = {e: was for e, was in paused.items()
+                if (s := self.hass.states.get(e)) is not None and s.state == "off"}
+        for entity_id, was in back.items():
+            await _switch(self.hass, [entity_id], was)
 
     async def async_check_loose_windows(
         self, rooms: dict[str, RoomContext]

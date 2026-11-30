@@ -1,0 +1,144 @@
+"""Heating off against an open window, away shutdown, welcome light, night volume."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.glados.air import AirWatch
+from custom_components.glados.rooms import describe
+from custom_components.glados.safety import Safety
+from custom_components.glados.volume import NightVolume
+from custom_components.glados.welcome_light import WelcomeLight
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+from .conftest import NOW, Home
+from .sim import setup
+
+
+async def test_heating_off_with_the_window_open_and_back(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, _ = await setup(hass, {"heat_leak_off": 10})
+    async_mock_service(hass, "assist_satellite", "announce")
+    modes = async_mock_service(hass, "climate", "set_hvac_mode")
+    home.entity("climate.bedroom", "heat", area=home.bedroom, hvac_modes=["off", "heat"],
+                hvac_action="heating", friendly_name="Radiator")
+    watch = AirWatch(hass, entry.runtime_data)
+    hass.states.async_set("binary_sensor.bedroom_window", "on",
+                          {"device_class": "window", "friendly_name": "Bedroom window"})
+    assert await watch.async_heat_off(describe(hass, home.bedroom), 10) is None  # not yet
+    freezer.tick(timedelta(minutes=11))
+    result = await watch.async_heat_off(describe(hass, home.bedroom), 10)
+    assert result["switched_off"] == ["climate.bedroom"]
+    assert modes[-1].data == {"entity_id": "climate.bedroom", "hvac_mode": "off"}
+    hass.states.async_set("climate.bedroom", "off", {"hvac_modes": ["off", "heat"]})
+    assert await watch.async_heat_off(describe(hass, home.bedroom), 10) is None  # once
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await watch.async_heat_off(describe(hass, home.bedroom), 10)
+    assert modes[-1].data == {"entity_id": "climate.bedroom", "hvac_mode": "heat"}
+    # Off with the warnings off too: the tick still does it.
+    assert entry.runtime_data.options.get("co2_alerts") in (None, "off")
+
+
+async def test_switched_back_on_by_hand_is_left_alone(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, _ = await setup(hass, {"heat_leak_off": 5})
+    async_mock_service(hass, "assist_satellite", "announce")
+    on = async_mock_service(hass, "homeassistant", "turn_on")
+    async_mock_service(hass, "homeassistant", "turn_off")
+    home.entity("switch.heater", "on", area=home.bedroom, labels={"glados_heating"},
+                friendly_name="Heater")
+    watch = AirWatch(hass, entry.runtime_data)
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    freezer.tick(timedelta(minutes=6))
+    await watch.async_tick()
+    hass.states.async_set("switch.heater", "on", {"friendly_name": "Heater"})  # by hand
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await watch.async_tick()
+    assert not on
+
+
+async def test_away_shutdown(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, _ = await setup(hass, {"away_shutdown": 30})
+    off = async_mock_service(hass, "homeassistant", "turn_off")
+    pushed = async_mock_service(hass, "notify", "send_message")
+    safety = Safety(hass, entry.runtime_data)
+    attrs = hass.states.get("person.nico").attributes
+    hass.states.async_set("person.nico", "not_home", attrs)
+    for s in hass.states.async_all("binary_sensor"):
+        if s.attributes.get("device_class") in ("occupancy", "presence"):
+            hass.states.async_set(s.entity_id, "off", s.attributes)
+    await safety.async_left_on(dt_util.now())
+    freezer.tick(timedelta(minutes=6))
+    assert await safety.async_left_on(dt_util.now())  # the push
+    freezer.tick(timedelta(minutes=20))
+    assert await safety.async_left_on(dt_util.now()) is None and not off
+    freezer.tick(timedelta(minutes=11))
+    result = await safety.async_left_on(dt_util.now())
+    assert result["switched_off"] == ["light.bedroom_main"]
+    assert off[-1].data["entity_id"] == ["light.bedroom_main"]
+    assert "Still nobody home after 30 minutes" in pushed[-1].data["message"]
+    assert await safety.async_left_on(dt_util.now()) is None  # once
+
+
+async def test_welcome_light_in_the_dark(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, _ = await setup(hass, {})
+    from homeassistant.helpers import label_registry as lr
+    lr.async_get(hass).async_create("glados_welcome")
+    home.entity("light.hall", "off", area=home.office, labels={"glados_welcome"},
+                supported_color_modes=["color_temp"])
+    lit = async_mock_service(hass, "light", "turn_on")
+    light = WelcomeLight(hass, entry.runtime_data)
+    attrs = hass.states.get("person.nico").attributes
+    await light.async_tick()
+    hass.states.async_set("person.nico", "not_home", attrs)
+    await light.async_tick()
+    freezer.tick(timedelta(minutes=30))
+    hass.states.async_set("sun.sun", "above_horizon")
+    hass.states.async_set("person.nico", "home", attrs)
+    assert await light.async_tick() == []  # daylight
+    hass.states.async_set("person.nico", "not_home", attrs)
+    await light.async_tick()
+    freezer.tick(timedelta(minutes=30))
+    hass.states.async_set("sun.sun", "below_horizon")
+    hass.states.async_set("person.nico", "home", attrs)
+    [done] = await light.async_tick()
+    assert done["welcome_light"] == ["light.hall"]
+    assert lit[-1].data == {"entity_id": "light.hall", "brightness_pct": 30,
+                            "color_temp_kelvin": 2700}
+
+
+async def test_night_volume(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=22, minute=50))
+    entry, _ = await setup(hass, {"night_volume": 20})
+    config = MockConfigEntry(domain="esphome")
+    config.add_to_hass(hass)
+    puck = dr.async_get(hass).async_get_or_create(config_entry_id=config.entry_id,
+                                                  identifiers={("esphome", "puck")})
+    reg = er.async_get(hass)
+    reg.async_update_entity("assist_satellite.puck_3", device_id=puck.id)
+    home.entity("media_player.puck_3", "idle", device=puck.id, volume_level=0.6,
+                supported_features=4)
+    home.entity("media_player.tv", "idle", volume_level=0.6, supported_features=4)
+    volume = async_mock_service(hass, "media_player", "volume_set")
+    night = NightVolume(hass, entry.runtime_data)
+    assert await night.async_tick() is None  # still day
+    freezer.move_to(NOW.replace(hour=23, minute=1))
+    assert (await night.async_tick())["night_volume"] == ["media_player.puck_3"]
+    assert volume[-1].data == {"entity_id": "media_player.puck_3", "volume_level": 0.2}
+    hass.states.async_set("media_player.puck_3", "idle", {"volume_level": 0.2, "supported_features": 4})
+    assert await night.async_tick() is None
+    freezer.move_to((NOW + timedelta(days=1)).replace(hour=7, minute=1))
+    await night.async_tick()
+    assert volume[-1].data == {"entity_id": "media_player.puck_3", "volume_level": 0.6}
+    assert len(volume) == 2
