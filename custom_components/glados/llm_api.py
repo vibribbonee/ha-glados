@@ -816,6 +816,6 @@ class GladosAPI(llm.API):
             api=self,
             api_prompt=f"{self.prompt()} {extra}".strip(),
             llm_context=llm_context,
-            tools=[tool(self.data) for tool in TOOLS] + more_tools(self.data)
+            tools=[tool(self.data) for tool in TOOLS] + more_tools(self.data, self.hass)
             + addon_tools(self.hass, self.data),
         )

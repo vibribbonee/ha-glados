@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.23.0
+
+### New: music by voice, through Music Assistant
+A `play_music` tool, offered when Music Assistant is set up. No scripts needed, so it works on any home with Music Assistant. It plays on the Music Assistant speaker in the room you're in (or one you name); a Music Assistant player without a room counts as in the room of its speaker's own player.
+
+- **"Play some music":** one of your favourites, then similar music (Music Assistant's radio mode).
+- **"Recommend something" / "something chill":** she picks an artist or song that fits and keeps going with similar music.
+- **"Play my favourites":** your favourite tracks, shuffled.
+- **"Put the last station back on":** your most recently played radio station (or playlist).
+- **"Play some jazz":** a playlist for it, your own first, else a radio station.
+- **"Play Get Lucky by Daft Punk":** that song, then more like it. Artists, albums and playlists by name too.
+
 ## 0.22.8
 
 ### Fixed

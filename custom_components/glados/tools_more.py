@@ -366,10 +366,15 @@ def _tools():
     return Forecast, SearchWeb, Media, Find
 
 
-def more_tools(data) -> list[llm.Tool]:
-    """Her extra tools; the web search only when a search agent is set."""
+def more_tools(data, hass=None) -> list[llm.Tool]:
+    """Her extra tools; the web search only when a search agent is set, music only
+    with Music Assistant."""
     forecast, search, media, find = _tools()
     tools = [forecast(data), media(data), find(data)]
+    if hass is not None:
+        from .music import _tool as music_tool, ma_entry
+        if ma_entry(hass):
+            tools.append(music_tool()(data))
     if data.options.get(CONF_SEARCH_AGENT):
         tools.append(search(data))
     return tools
