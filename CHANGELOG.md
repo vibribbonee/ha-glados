@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.6
+
+### Fixed, found testing live
+- **Volume changes what's playing in your room.** Without a satellite to go by, she uses the room you're in; a Music Assistant player without a room counts as in its speaker's room. She no longer fills in a speaker you didn't name (she turned down an idle "Bedroom speaker" while the music played on the Xiaomi).
+
 ## 0.22.5
 
 ### Fixed, found testing live

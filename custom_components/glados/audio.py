@@ -41,8 +41,10 @@ def find_player(hass: HomeAssistant, name: str, area: str | None = None) -> str 
             if wanted in (s.entity_id, s.object_id, s.name.lower()) or wanted in aliases:
                 return s.entity_id
         return None
+    from .tools_more import player_area  # a Music Assistant player takes its speaker's room
+
     playing = [s for s in players if s.state == "playing" and _can_set_volume(s)]
-    in_area = [s for s in playing if area and area_of(hass, s.entity_id) == area]
+    in_area = [s for s in playing if area and player_area(hass, s.entity_id) == area]
     return (in_area or playing)[0].entity_id if (in_area or playing) else None
 
 

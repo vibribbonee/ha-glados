@@ -430,8 +430,9 @@ class SetVolume(GladosTool):
     name = "set_volume"
     title = "Set volume"
     description = (
-        "Every volume change: louder, quieter, a little up, or a level. device: the "
-        "name said, such as the TV; empty for whatever is playing. A TV whose sound "
+        "Every volume change: louder, quieter, a little up, or a level. device: only "
+        "when they literally name one, such as the TV; otherwise leave it empty and "
+        "whatever is playing in their room is changed. Never guess a device. A TV whose sound "
         "comes out of a soundbar is handled here: the soundbar is changed. Report "
         "the device and level it returns, never a guess."
     )
@@ -449,7 +450,8 @@ class SetVolume(GladosTool):
     )
 
     async def run(self, hass, args, llm_context):
-        here = _here(hass, llm_context)
+        person = _who(hass, llm_context, "")
+        here = _here(hass, llm_context) or (person_area(hass, person) if person else None)
         wanted = args.get("device", "")
         asked = find_player(hass, wanted, here)
         if asked is None:

@@ -238,3 +238,16 @@ async def test_mute_one_song_everywhere_without_asking(home: Home) -> None:
     muted = async_mock_service(hass, "media_player", "volume_mute")
     result = await _call(api, "media", action="mute")
     assert "which" not in result.data and len(muted) == 2
+
+
+async def test_volume_finds_music_assistant_in_your_room(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.xiaomi_cast", "idle", area=home.bedroom, supported_features=4,
+                friendly_name="Xiaomi Speaker", volume_level=0.3)
+    home.entity("media_player.xiaomi_ma", "playing", supported_features=4,
+                friendly_name="Xiaomi Speaker", volume_level=0.3)
+    home.entity("media_player.office", "playing", area=home.office, supported_features=4, volume_level=0.5)
+    api = await _api(home)
+    vol = async_mock_service(hass, "media_player", "volume_set")
+    await _call(api, "set_volume", change="down")
+    assert vol[-1].data == {"entity_id": "media_player.xiaomi_ma", "volume_level": 0.2}
