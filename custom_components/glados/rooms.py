@@ -26,6 +26,7 @@ from .const import (
     LABEL_GLADOS,
     LABEL_HEATING,
     LABEL_QUIET,
+    LABEL_SPEAKER,
     MORNING_ENDS_HOUR,
     PRESENCE_CLASSES,
 )
@@ -323,11 +324,12 @@ def describe(
     ctx.heaters, ctx.coolers = heaters, coolers
 
     # Voice satellites that are free
-    idle_here = [
-        e
-        for e in ents
-        if e.startswith("assist_satellite.") and hass.states.is_state(e, "idle")
-    ]
+    preferred = label_entities(hass, LABEL_SPEAKER)
+    idle_here = sorted(
+        (e for e in ents
+         if e.startswith("assist_satellite.") and hass.states.is_state(e, "idle")),
+        key=lambda e: e not in preferred,  # a "GLaDOS speaker" first
+    )
     ctx.satellite = idle_here[0] if idle_here else ""
     ask = [
         e

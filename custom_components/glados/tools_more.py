@@ -179,13 +179,50 @@ def _tools():
                 memory.forget(key)
             return llm.ToolResult(data={"done": action, "on": [hass.states.get(e).name for e in targets]})
 
-    return Forecast, SearchWeb, Media
+    class Find(GladosTool):
+        name = "find"
+        title = "Find and ring"
+        description = (
+            "Where a phone, keys, a bag, the dog's tag or another findable thing is, and ring "
+            "it. 'Where's my phone': say the room, then ask whether to ring it. ring true only "
+            "when they ask you to ring it or say yes. thing as they said it ('my phone', "
+            "'keys'); whose only for someone else's ('Byte's phone')."
+        )
+        parameters = p.Schema({
+            p.Optional("thing", default="phone"): str,
+            p.Optional("whose"): str,
+            p.Optional("ring", default=False): bool,
+        })
+
+        async def run(self, hass, args, llm_context):
+            from .find import async_ring, pick, where
+
+            person = _who(hass, llm_context, str(args.get("whose") or ""))
+            matches = pick(hass, args["thing"], person)
+            if not matches:
+                return _error(f"Nothing called {args['thing']} can be found or rung here.")
+            if len(matches) > 1 and not args["ring"]:
+                return llm.ToolResult(data={"which": [m.name for m in matches],
+                                            "next": "Ask which one."})
+            thing = matches[0]
+            data: dict[str, Any] = {"thing": thing.name, **where(hass, thing, person)}
+            can_ring = bool(thing.ring or thing.app)
+            if args["ring"]:
+                how = await async_ring(hass, thing, llm_context.context)
+                data["rang"] = bool(how)
+                if not how:
+                    data["note"] = "It has no way to ring: no Play sound button, no phone app."
+            elif can_ring:
+                data["next"] = "Tell them where, then ask whether to ring it."
+            return llm.ToolResult(data=data)
+
+    return Forecast, SearchWeb, Media, Find
 
 
 def more_tools(data) -> list[llm.Tool]:
     """Her extra tools; the web search only when a search agent is set."""
-    forecast, search, media = _tools()
-    tools = [forecast(data), media(data)]
+    forecast, search, media, find = _tools()
+    tools = [forecast(data), media(data), find(data)]
     if data.options.get(CONF_SEARCH_AGENT):
         tools.append(search(data))
     return tools

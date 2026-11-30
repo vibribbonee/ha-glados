@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+### New
+- **Her labels are made for you.** At setup GLaDOS adds all her labels to Home Assistant (GLaDOS, GLaDOS speaker, GLaDOS ring, quiet, own chime, heating, cooling, left on, fire risk, appliance, welcome, bedroom), each with an icon and a line on what it does. Only missing ones are made; one you renamed, recoloured or deleted is left alone.
+- **GLaDOS speaker.** A room with more than one voice satellite: label the one she should speak on.
+- **Where's my phone, and ringing it.** "Where's my phone?" gives the room (Bermuda or any room sensor for it), or home or away and when it was last seen, then she asks whether to ring it. Works for anything findable: keys, a backpack, the dog's tag, someone else's phone ("where's Byte's phone"). It rings with, in this order: a button or script labelled **GLaDOS ring**, its **Play sound** button (Google Find My Device, iCloud, tag integrations), or for a phone the Home Assistant app, loud even on silent.
+
 ## 0.20.0
 
 ### New: her brain out of the box

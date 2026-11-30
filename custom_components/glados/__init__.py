@@ -107,6 +107,7 @@ from .people import (
     routine_minutes,
 )
 from .rooms import describe
+from .labels import ensure_labels
 from .setpieces import STYLE_ANNOUNCER, STYLE_GLADOS
 from .speech import clean_for_speech
 from .voice import async_say
@@ -213,6 +214,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     if stale := [k for k in OBSOLETE_OPTIONS if k in entry.options]:
         hass.config_entries.async_update_entry(  # before the update listener exists: no reload
             entry, options={k: v for k, v in entry.options.items() if k not in stale})
+    ensure_labels(hass)
     memory = GladosMemory(hass)
     await memory.async_load()
     options = _options(entry)

@@ -164,6 +164,8 @@ OBSOLETE_OPTIONS = ("visitors",)
 
 # Labels people put on their own devices
 LABEL_GLADOS = "glados"
+LABEL_SPEAKER = "glados_speaker"  # the satellite she speaks on in its room
+LABEL_RING = "glados_ring"  # a button or script that rings a phone or tag
 LABEL_QUIET = "glados_quiet"
 LABEL_HEATING = "glados_heating"
 LABEL_COOLING = "glados_cooling"

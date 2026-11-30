@@ -82,7 +82,7 @@ For the phone part, the Home Assistant app needs **Display over other apps**: on
 
 ## How she finds things
 
-Nothing is hard-coded. She works it out from your areas, labels and names:
+Nothing is hard-coded. She works it out from your areas, labels and names. Her labels are made for you when she's set up, each with a description, so they're there to pick under **Settings → Areas, labels & zones → Labels**:
 
 | Label | Meaning |
 |---|---|
@@ -90,6 +90,9 @@ Nothing is hard-coded. She works it out from your areas, labels and names:
 | `glados_quiet` | Do Not Disturb: while one of these is on, she stays quiet |
 | `glados_heating` / `glados_cooling` | Heaters and coolers she may offer to switch on |
 | `glados_own_chime` | Satellites with their own chime, so no beeps |
+| `glados_speaker` | The satellite she speaks on in its room, when a room has more than one |
+| `glados_ring` | A button or script that rings a phone, keys or a tag. Without one she uses its **Play sound** button (Google Find My Device, iCloud, tags), or the phone app, loud even on silent |
+| `glados_welcome` | A light that goes on dim and warm when someone comes home in the dark |
 | `glados_left_on` | Should not stay on when nobody is home: listed in the "you left something on" push |
 | `glados_fire_risk` | Dangerous when forgotten (a soldering iron, a space heater): each gets its own **Fire risk limit** |
 | `glados_appliance` | A power sensor: she says when its cycle is done |

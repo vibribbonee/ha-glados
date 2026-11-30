@@ -102,3 +102,68 @@ async def test_one_player_per_speaker(home: Home) -> None:
     group = home.entity("media_player.everywhere", "playing", group_members=[cast, other])
     assert len(one_each(hass, [cast, ma, other, group])) == 2
     assert one_each(hass, [group]) == [group]  # a group alone is the one to use
+
+
+async def _with_app_phone(home: Home) -> None:
+    from homeassistant.helpers import entity_registry as er
+    phone = er.async_get(home.hass).async_get("device_tracker.pixel_9a").device_id
+    devices = dr.async_get(home.hass)
+    devices.async_update_device(
+        phone, new_identifiers=devices.async_get(phone).identifiers | {("mobile_app", "pixel")})
+
+
+async def test_wheres_my_phone_then_ring_it(home: Home) -> None:
+    hass = home.hass
+    await _with_app_phone(home)
+    ring = async_mock_service(hass, "notify", "mobile_app_pixel_9a")
+    api = await _api(home)
+    result = await _call(api, "find", thing="my phone")
+    assert result.data["thing"] == "pixel 9a" and result.data["room"] == "Bedroom"
+    assert "ask whether to ring" in result.data["next"] and not ring
+    result = await _call(api, "find", thing="my phone", ring=True)
+    assert result.data["rang"] and ring[-1].data["data"]["media_stream"] == "alarm_stream_max"
+
+
+async def test_find_my_device_button_first(home: Home) -> None:
+    hass = home.hass
+    await _with_app_phone(home)
+    from homeassistant.helpers import entity_registry as er
+    phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
+    home.entity("button.pixel_9a_play_sound", "unknown", device=phone, friendly_name="Pixel 9a Play sound")
+    home.entity("button.pixel_9a_stop_sound", "unknown", device=phone, friendly_name="Pixel 9a Stop sound")
+    home.entity("button.keys_play_sound", "unknown", friendly_name="keys 🔑 Play sound")
+    api = await _api(home)
+    pressed = async_mock_service(hass, "button", "press")  # after her own button platform
+    await _call(api, "find", thing="phone", ring=True)  # no app here: Find My
+    assert pressed[-1].data["entity_id"] == "button.pixel_9a_play_sound"
+    result = await _call(api, "find", thing="my keys", ring=True)
+    assert result.data["thing"] == "keys" and pressed[-1].data["entity_id"] == "button.keys_play_sound"
+    # A "GLaDOS ring" script beats the button.
+    from homeassistant.helpers import label_registry as lr
+    lr.async_get(hass).async_create("glados_ring")
+    home.entity("script.ring_keys_loud", "off", labels={"glados_ring"}, friendly_name="keys")
+    started = async_mock_service(hass, "script", "turn_on")
+    await _call(api, "find", thing="keys", ring=True)
+    assert started[-1].data["entity_id"] == "script.ring_keys_loud"
+    assert (await _call(api, "find", thing="umbrella")).error
+
+
+async def test_her_labels_are_made(home: Home) -> None:
+    from homeassistant.helpers import label_registry as lr
+    from custom_components.glados.labels import LABELS
+    await _api(home)
+    reg = lr.async_get(home.hass)
+    for label_id in LABELS:
+        assert reg.async_get_label(label_id) or reg.async_get_label_by_name(label_id), label_id
+    assert reg.async_get_label("glados_speaker").description
+
+
+async def test_the_preferred_speaker(home: Home) -> None:
+    from custom_components.glados.rooms import describe
+    home.entity("assist_satellite.bedroom_echo", "idle", area=home.bedroom)
+    assert describe(home.hass, home.bedroom, None).satellite == "assist_satellite.bedroom_echo"
+    from homeassistant.helpers import label_registry as lr
+    lr.async_get(home.hass).async_create("GLaDOS speaker")
+    home.entity("assist_satellite.puck_3", "idle", area=home.bedroom, labels={"glados_speaker"},
+                supported_features=3)
+    assert describe(home.hass, home.bedroom, None).satellite == "assist_satellite.puck_3"
