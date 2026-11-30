@@ -61,7 +61,7 @@ async def test_search_only_with_an_agent(home: Home) -> None:
                          assistant="conversation", device_id=None)
     api = await llm.async_get_api(home.hass, DOMAIN, ctx)
     result = await _call(api, "search_web", question="When does the library open?")
-    assert result.data == {"answer": "It opens at nine."}
+    assert result.data == {"answer": "It opens at nine.", "found": True}
     assert asked[-1].data["agent_id"] == "conversation.gemini"
     assert "When does the library open?" in asked[-1].data["text"]
 
@@ -190,3 +190,12 @@ async def test_mute_asks_which_when_two_play(home: Home) -> None:
     assert sorted(result.data["which"]) == ["A", "B"] and not muted
     await _call(api, "media", action="mute", device="b")
     assert muted[-1].data == {"entity_id": "media_player.b", "is_volume_muted": True}
+
+
+def test_search_answers_and_retries() -> None:
+    from custom_components.glados.tools_more import _found_nothing, simplify, split_answer
+    assert split_answer("2026-11-28 | Formula1.com | Antonelli won.") == {
+        "answer": "Antonelli won.", "source": "Formula1.com", "date": "2026-11-28"}
+    assert split_answer("It opens at nine.") == {"answer": "It opens at nine."}
+    assert _found_nothing("No verified current answer.") and not _found_nothing("It opens at nine.")
+    assert simplify("What time does the library in Enkhuizen open on Monday?") == "library in Enkhuizen open on Monday"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.2
+
+### Better web search
+- **One retry with a simpler question** when the search agent finds nothing ("What time does the library open on Monday?" becomes "library open on Monday"), as the old Search the web script did.
+- **Date and source named.** A search agent that answers as "date | source | answer" gets its parts passed on separately, so she can say where it came from. `found: false` when there really is nothing, so she says so instead of guessing.
+
 ## 0.22.1
 
 ### New

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import json
+import re
 from typing import Any
 
 from homeassistant.components.media_player import MediaPlayerEntityFeature
@@ -113,6 +114,40 @@ def _platform(hass, entity_id: str) -> str:
     return entry.platform if entry else ""
 
 
+_NOTHING = re.compile(r"no verified|couldn.t find|could not find|unable to find|no (results|information)"
+                      r"|nothing (was )?found|not find any", re.I)
+_DATED = re.compile(r"^\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]+?)\s*\|\s*(.+)$", re.S)
+_FILLER = re.compile(r"\b(what|when|where|who|which|how|does|do|is|are|the|a|an|time|please|can you|"
+                     r"tell me|look up|find|search( the web)?( for)?|online)\b", re.I)
+
+
+def _found_nothing(answer: str) -> bool:
+    return not answer or bool(_NOTHING.search(answer[:200]))
+
+
+def simplify(question: str) -> str:
+    """'What time does the library in Enkhuizen open on Monday?' -> 'library in Enkhuizen open on Monday'."""
+    words = " ".join(_FILLER.sub(" ", question.replace("?", " ")).split())
+    return words or question
+
+
+def split_answer(answer: str) -> dict[str, str]:
+    """A search agent that answers 'date | source | answer' gets its parts named."""
+    if match := _DATED.match(answer):
+        return {"answer": match.group(3).strip(), "source": match.group(2), "date": match.group(1)}
+    return {"answer": answer}
+
+
+async def _ask_search(hass, agent: str, question: str, context) -> str:
+    today = dt_util.now().date().isoformat()
+    response = await hass.services.async_call(
+        "conversation", "process",
+        {"agent_id": agent, "text": f"Today is {today}. Search the web: {question}"},
+        blocking=True, return_response=True, context=context)
+    speech = (((response or {}).get("response") or {}).get("speech") or {}).get("plain", {})
+    return str(speech.get("speech") or "").strip()
+
+
 def _tools():
     from .llm_api import GladosTool, _error, _here, _who
     from .people import person_area
@@ -147,7 +182,8 @@ def _tools():
         description = (
             "For anything current or online: news, prices, opening hours, a shop or "
             "restaurant, results, facts you are unsure of. Give the question in full. Pass "
-            "on the most useful facts of the answer in your own words."
+            "on the most useful facts of the answer in your own words, with the source when "
+            "it gives one. found false: say the search found nothing."
         )
         annotations = llm.ToolAnnotations(read_only=True, destructive=False, idempotent=True,
                                           open_world=True)
@@ -157,16 +193,13 @@ def _tools():
             agent = str(self.data.options.get(CONF_SEARCH_AGENT) or "")
             if not agent:
                 return _error("No search agent is set up.")
-            today = dt_util.now().date().isoformat()
-            response = await hass.services.async_call(
-                "conversation", "process",
-                {"agent_id": agent, "text": f"Today is {today}. Search the web: {args['question']}"},
-                blocking=True, return_response=True, context=llm_context.context)
-            speech = (((response or {}).get("response") or {}).get("speech") or {}).get("plain", {})
-            answer = str(speech.get("speech") or "").strip()
-            if not answer:
-                return _error("The search found nothing.")
-            return llm.ToolResult(data={"answer": answer})
+            question = args["question"]
+            answer = await _ask_search(hass, agent, question, llm_context.context)
+            if _found_nothing(answer) and (simpler := simplify(question)) != question:
+                answer = await _ask_search(hass, agent, simpler, llm_context.context) or answer
+            if not answer or _found_nothing(answer):
+                return llm.ToolResult(data={"answer": "", "found": False})
+            return llm.ToolResult(data={**split_answer(answer), "found": True})
 
     class Media(GladosTool):
         name = "media"
