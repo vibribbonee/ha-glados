@@ -454,6 +454,11 @@ class SetVolume(GladosTool):
         here = _here(hass, llm_context) or (person_area(hass, person) if person else None)
         wanted = args.get("device", "")
         asked = find_player(hass, wanted, here)
+        if wanted and asked and hass.states.is_state(asked, "idle") and (
+                playing := find_player(hass, "", here)):
+            # A named speaker that plays nothing while music plays in this room: the
+            # model filled in a name; what they hear is the one playing.
+            asked = playing
         if asked is None:
             return _error(f"No speaker or TV called {wanted}." if wanted else "Nothing is playing.")
         target = audible_player(hass, asked)

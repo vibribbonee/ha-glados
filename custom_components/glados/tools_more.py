@@ -13,6 +13,7 @@ So a fresh Home Assistant with GLaDOS needs no Assist automations for these:
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import json
 import re
@@ -73,6 +74,16 @@ def one_each(hass, entity_ids: list[str]) -> list[str]:
         chosen[key] = entity_id
         names[name] = entity_id
     return sorted(chosen.values())
+
+
+async def _same_song(hass, entity_id: str, title: str, checks: int = 6) -> bool:
+    """Whether the player still shows that song after a moment (it restarted it)."""
+    for _ in range(checks):
+        await asyncio.sleep(0.5)
+        state = hass.states.get(entity_id)
+        if state is None or state.attributes.get("media_title") != title:
+            return False
+    return True
 
 
 def one_per_song(hass, entity_ids: list[str]) -> list[str]:
@@ -241,9 +252,9 @@ def _tools():
         description = (
             "Pause, resume, skip, go back, stop, mute or unmute what is playing in the room "
             "the request came from: 'pause', 'resume', 'next song', 'stop the music', "
-            "'mute'. Always use this for these, never HassMediaPause, HassMediaUnpause, "
-            "HassMediaNext, HassMediaPrevious or HassMediaPlayerMute: it finds the right "
-            "speaker. A device name only when they say one. Resume brings back what was "
+            "'mute', 'unmute'. Always use this for these, never HassMediaPause, "
+            "HassMediaUnpause, HassMediaNext, HassMediaPrevious, HassMediaPlayerMute or "
+            "HassMediaPlayerUnmute: it finds the right speaker. A device name only when they say one. Resume brings back what was "
             "paused here. When it returns which, ask which one. Confirm in a few words."
         )
         parameters = p.Schema({
@@ -262,6 +273,10 @@ def _tools():
                        if (not area or player_area(hass, s.entity_id) == area)
                        and (not wanted or wanted in s.name.lower() or wanted in s.entity_id)]
             action = args["action"]
+            muted = [s.entity_id for s in players if s.state in _PLAYING
+                     and s.attributes.get("is_volume_muted")]
+            if action == "resume" and muted and not any(s.state == "paused" for s in players):
+                action = "unmute"  # "let me hear it again": nothing paused, something muted
             if action == "resume":
                 remembered = json.loads(memory.get(key) or "[]")
                 recent = (memory.age(key) or RESUME_WITHIN) < RESUME_WITHIN
@@ -295,8 +310,15 @@ def _tools():
                 data: dict[str, Any] = {"entity_id": entity_id}
                 if action in ("mute", "unmute"):
                     data["is_volume_muted"] = action == "mute"
+                before = hass.states.get(entity_id).attributes.get("media_title")
                 await hass.services.async_call("media_player", service, data,
                                                blocking=True, context=llm_context.context)
+                if action == "previous" and before:
+                    # Most players restart the song on the first "previous"; asked
+                    # for the previous track, they mean the one before it.
+                    if await _same_song(hass, entity_id, before):
+                        await hass.services.async_call("media_player", service, data,
+                                                       blocking=True, context=llm_context.context)
             if action == "pause":
                 memory.set(key, json.dumps(targets))
             elif action == "resume":

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.7
+
+### Fixed, found testing live
+- **"Previous track" goes back a song.** Most players restart the current song on the first "previous"; when the same song is still on after a moment, she presses it once more.
+- **"Let me hear it again" unmutes.** Asked to resume while nothing is paused but the music is muted, she unmutes it instead of saying it's already playing.
+- **Volume on what you hear.** When her model names an idle speaker while music plays elsewhere in the room, the playing one is changed. Unmute is also on the list of built-in commands she must not use instead of her own.
+
 ## 0.22.6
 
 ### Fixed, found testing live

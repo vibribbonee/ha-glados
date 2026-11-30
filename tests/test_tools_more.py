@@ -251,3 +251,37 @@ async def test_volume_finds_music_assistant_in_your_room(home: Home) -> None:
     vol = async_mock_service(hass, "media_player", "volume_set")
     await _call(api, "set_volume", change="down")
     assert vol[-1].data == {"entity_id": "media_player.xiaomi_ma", "volume_level": 0.2}
+
+
+async def test_volume_on_what_plays_not_a_made_up_idle_speaker(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.bedroom_speaker", "idle", area=home.bedroom, supported_features=4,
+                friendly_name="Bedroom speaker", volume_level=0.15)
+    home.entity("media_player.xiaomi", "playing", area=home.bedroom, supported_features=4,
+                friendly_name="Xiaomi Speaker", volume_level=0.3)
+    api = await _api(home)
+    vol = async_mock_service(hass, "media_player", "volume_set")
+    await _call(api, "set_volume", device="bedroom speaker", change="down")
+    assert vol[-1].data["entity_id"] == "media_player.xiaomi"
+
+
+async def test_previous_goes_back_a_song(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.xiaomi", "playing", area=home.bedroom, supported_features=16,
+                friendly_name="Xiaomi Speaker", media_title="Pokémon Center")
+    api = await _api(home)
+    back = async_mock_service(hass, "media_player", "media_previous_track")
+    from unittest.mock import patch
+    with patch("custom_components.glados.tools_more.asyncio.sleep"):
+        await _call(api, "media", action="previous")
+    assert len(back) == 2  # the first only restarted the song
+
+
+async def test_hear_it_again_unmutes(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.xiaomi", "playing", area=home.bedroom, supported_features=8,
+                friendly_name="Xiaomi Speaker", is_volume_muted=True)
+    api = await _api(home)
+    muted = async_mock_service(hass, "media_player", "volume_mute")
+    await _call(api, "media", action="resume")
+    assert muted[-1].data == {"entity_id": "media_player.xiaomi", "is_volume_muted": False}
