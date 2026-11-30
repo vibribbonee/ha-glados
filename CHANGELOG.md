@@ -3,7 +3,7 @@
 ## 0.22.1
 
 ### New
-- **An icon.** Her optic, original artwork, shown on the integration and in HACS (Home Assistant 2026.3 and later read it from the integration itself).
+- **An icon.** Her optic, original artwork, shown on the integration and in HACS (read from the integration itself by recent Home Assistant versions, such as 2026.11).
 
 ### Fixed
 - **She read the find tool's hint aloud** ("Tell them where, then ask whether to ring it"). The tools now return plain data (`can_ring`, `which`); what to do with it is in their descriptions.
