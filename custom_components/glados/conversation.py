@@ -75,7 +75,7 @@ class GladosAgent(conversation.ConversationEntity):
     def _instructions(self, user_input: ConversationInput) -> str | None:
         opts = self.options
         parts = [
-            persona(self.hass, str(opts[CONF_HOME_TOWN] or "")) if opts[CONF_PERSONALITY] else "",
+            persona(self.hass, str(opts[CONF_HOME_TOWN] or ""), opts) if opts[CONF_PERSONALITY] else "",
             user_input.extra_system_prompt or "",
         ]
         return "\n\n".join(p for p in parts if p) or None

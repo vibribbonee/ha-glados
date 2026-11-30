@@ -77,8 +77,8 @@ def voice_agent(hass: HomeAssistant, options: dict[str, Any]) -> tuple[str, str 
     opts = {**DEFAULTS, **options}
     dedicated = str(opts[CONF_VOICE_AGENT] or "")
     if dedicated:
-        return dedicated, voice(hass) if opts[CONF_PERSONALITY] else None
-    return str(opts[CONF_CHAT_AGENT] or ""), voice(hass)
+        return dedicated, voice(hass, opts) if opts[CONF_PERSONALITY] else None
+    return str(opts[CONF_CHAT_AGENT] or ""), voice(hass, opts)
 
 
 async def async_say(

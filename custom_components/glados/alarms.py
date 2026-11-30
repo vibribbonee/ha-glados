@@ -28,7 +28,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest
-from .const import CONF_ANNOUNCER_VOICE, VOICE_ANNOUNCER, VOICE_GLADOS
+from .const import CONF_ANNOUNCER, CONF_ANNOUNCER_VOICE, VOICE_ANNOUNCER, VOICE_GLADOS
 from .rooms import describe
 from .setpieces import alarm_lines, wake_lines
 
@@ -169,7 +169,8 @@ class AlarmClock:
             announcer, glados = wake_lines(alarm.rings, time)
         else:
             announcer, glados = alarm_lines(time, alarm.label or "your alarm")
-        has_announcer = bool(self.data.options.get(CONF_ANNOUNCER_VOICE))
+        has_announcer = bool(self.data.options.get(CONF_ANNOUNCER_VOICE)) and self.data.options.get(
+            CONF_ANNOUNCER, True)
         return await self.data.announcer.async_announce(
             AnnounceRequest(
                 facts=announcer if has_announcer else f"{announcer} {glados}",

@@ -80,12 +80,12 @@ async def test_media_in_the_room_it_was_asked(home: Home) -> None:
     paused = async_mock_service(hass, "media_player", "media_pause")
     played = async_mock_service(hass, "media_player", "media_play")
     result = await _call(api, "media", action="pause")
-    assert paused[-1].data["entity_id"] == ["media_player.bedroom"]
+    assert paused[-1].data["entity_id"] == "media_player.bedroom"
     assert result.data["on"] == ["Bedroom speaker"]
     hass.states.async_set("media_player.bedroom", "paused",
                           {"supported_features": 1 | 16384, "friendly_name": "Bedroom speaker"})
     await _call(api, "media", action="resume")
-    assert played[-1].data["entity_id"] == ["media_player.bedroom"]
+    assert played[-1].data["entity_id"] == "media_player.bedroom"
     assert (await _call(api, "media", action="next")).error  # no next-track support
 
 
@@ -167,3 +167,26 @@ async def test_the_preferred_speaker(home: Home) -> None:
     home.entity("assist_satellite.puck_3", "idle", area=home.bedroom, labels={"glados_speaker"},
                 supported_features=3)
     assert describe(home.hass, home.bedroom, None).satellite == "assist_satellite.puck_3"
+
+
+async def test_tv_on_hdmi_through_the_box(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.lg_tv", "on", area=home.bedroom, device_class="tv",
+                app_id="com.webos.app.hdmi1", supported_features=1, friendly_name="TV")
+    home.entity("remote.streamer", "on", area=home.bedroom)
+    api = await _api(home)
+    sent = async_mock_service(hass, "remote", "send_command")
+    await _call(api, "media", action="pause")
+    assert sent[-1].data == {"entity_id": "remote.streamer", "command": "MEDIA_PAUSE"}
+
+
+async def test_mute_asks_which_when_two_play(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.a", "playing", area=home.bedroom, supported_features=8, friendly_name="A")
+    home.entity("media_player.b", "playing", area=home.bedroom, supported_features=8, friendly_name="B")
+    api = await _api(home)
+    muted = async_mock_service(hass, "media_player", "volume_mute")
+    result = await _call(api, "media", action="mute")
+    assert sorted(result.data["which"]) == ["A", "B"] and not muted
+    await _call(api, "media", action="mute", device="b")
+    assert muted[-1].data == {"entity_id": "media_player.b", "is_volume_muted": True}

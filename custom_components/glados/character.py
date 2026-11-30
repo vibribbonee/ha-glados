@@ -37,6 +37,7 @@ from homeassistant.util import dt as dt_util
 from .announce import AnnounceRequest
 from .bedtime import bedtime_for
 from .briefing import phone_battery
+from .prompts import character
 from .const import (
     CONF_COLD_BELOW,
     CONF_COMFORT,
@@ -133,7 +134,8 @@ class Character:
             for ctx in rooms:
                 if result := await self.async_in_bed(ctx, now):
                     said.append(result)
-        if self.options.get(CONF_IDLE, True) and random.randrange(IDLE_ODDS) == 0:
+        if (self.options.get(CONF_IDLE, True) and character(self.options)[0] != "plain"
+                and random.randrange(IDLE_ODDS) == 0):
             if result := await self.async_idle(rooms, now):
                 said.append(result)
         return said
@@ -182,6 +184,8 @@ class Character:
             return None
         device = _names(self.hass, devices)
         question, yes_line, no_line = comfort_lines(kind, t, ctx.area_name, device)
+        speak = self.data.announcer.async_in_character
+        question, yes_line, no_line = await speak(question), await speak(yes_line), await speak(no_line)
         own_chime = ctx.ask_satellite in label_entities(self.hass, LABEL_OWN_CHIME)
         beep = str(self.options.get("beep_in") or "")
         data: dict[str, Any] = {

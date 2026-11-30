@@ -63,7 +63,9 @@
               "search_agent": "Search agent",
               "house_notes": "House notes",
               "live_house": "Live house summary",
-              "not_people": "Not people"
+              "not_people": "Not people",
+              "character": "Character",
+              "custom_character": "Custom character"
             },
             "data_description": {
               "chat_agent": "The conversation agent she thinks with, such as an Ollama, OpenAI, Google or Anthropic agent with Assist control on. Not GLaDOS itself.",
@@ -73,7 +75,9 @@
               "search_agent": "A conversation agent that can search the web, such as Google Gemini with search on. She asks it for anything current. Empty: no web search.",
               "house_notes": "What only this house knows, in a few short sentences: pets, nicknames for devices, habits. Added to her tool instructions.",
               "live_house": "Gives her a short live summary with every request: who is home and where, each room's climate, open windows, the weather, alarms, leave times and the next calendar items. Turn off if the chat agent's own prompt already has a live list.",
-              "not_people": "Person entities that are not someone: a wall tablet, a guest login. Everyone else with a phone or a login is looked after, so a new roommate counts from day one."
+              "not_people": "Person entities that are not someone: a wall tablet, a guest login. Everyone else with a phone or a login is looked after, so a new roommate counts from day one.",
+              "character": "Who runs the house. GLaDOS: herself. Plain: a friendly, no-nonsense assistant; her fixed lines become the plain facts and her jokes are left out. Custom: the personality you describe below. Safety warnings stay plain and clear in every character.",
+              "custom_character": "For Custom: describe the personality in a few sentences, such as: a polite English butler who is quietly proud of the house. Her fixed lines are rewritten in it."
             }
           },
           "voices": {
@@ -90,7 +94,8 @@
               "near_metres": "Near a scanner within",
               "night_volume": "Satellites at night",
               "night_volume_from": "Night from",
-              "night_volume_until": "Night until"
+              "night_volume_until": "Night until",
+              "announcer": "The Announcer"
             },
             "data_description": {
               "announcer_voice": "The facility Announcer's text-to-speech voice: pick one from the list. Empty: her own voice reads the notices.",
@@ -103,7 +108,8 @@
               "near_metres": "Optional: their device must also be this close to the room's scanner. 0: distance not used (Bermuda's distance is often noisy).",
               "night_volume": "During the night, the speaker of every voice satellite goes down to this volume if it is louder, and back to its own day volume in the morning unless someone changed it. 0: never touched.",
               "night_volume_from": "When the night volume starts.",
-              "night_volume_until": "When the day volume comes back."
+              "night_volume_until": "When the day volume comes back.",
+              "announcer": "The facility Announcer reads facts (the morning report, reminders, CO2, alarms) in its own voice and format. Off: the main character says them itself, without the Attention and Thank you."
             }
           },
           "warnings": {
@@ -423,6 +429,13 @@
         "matters": "When it matters",
         "always": "Always",
         "never": "Never"
+      }
+    },
+    "character": {
+      "options": {
+        "glados": "GLaDOS",
+        "plain": "Plain",
+        "custom": "Custom"
       }
     }
   }

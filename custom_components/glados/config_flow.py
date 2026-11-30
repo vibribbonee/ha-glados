@@ -37,7 +37,10 @@ from .const import (
     CONF_EVENT_TRAVEL,
     CONF_TOMORROW_AT_BEDTIME,
     CONF_APPLIANCES,
+    CONF_ANNOUNCER,
     CONF_ANNOUNCER_VOICE,
+    CONF_CHARACTER,
+    CONF_CUSTOM_CHARACTER,
     CONF_BEDTIME,
     CONF_BEDTIME_STEPS,
     CONF_BEDTIME_SENSOR,
@@ -151,6 +154,10 @@ SECTIONS: dict[str, list[Field]] = {
     "brain": [
         (CONF_CHAT_AGENT, True, AGENT, str),
         (CONF_PERSONALITY, True, SWITCH, bool),
+        (CONF_CHARACTER, True, selector.SelectSelector(selector.SelectSelectorConfig(
+            options=["glados", "plain", "custom"], translation_key=CONF_CHARACTER)), str),
+        (CONF_CUSTOM_CHARACTER, False, selector.TextSelector(
+            selector.TextSelectorConfig(multiline=True)), str),
         (CONF_HOME_TOWN, False, TEXT, str),
         (CONF_VOICE_AGENT, False, AGENT, str),
         (CONF_SEARCH_AGENT, False, AGENT, str),
@@ -161,6 +168,7 @@ SECTIONS: dict[str, list[Field]] = {
             domain="person", multiple=True)), list),
     ],
     "voices": [
+        (CONF_ANNOUNCER, True, SWITCH, bool),
         (CONF_ANNOUNCER_VOICE, False, TEXT, str),  # a voice dropdown when voices are known
         (CONF_BEEP_IN, False, SOUND, _media_id),
         (CONF_BEEP_OUT, False, SOUND, _media_id),

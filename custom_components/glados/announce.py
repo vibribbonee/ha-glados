@@ -19,6 +19,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+import re
 from typing import Any
 from urllib.parse import quote
 
@@ -35,10 +36,14 @@ from .const import (
     LABEL_OWN_CHIME,
     VOICE_ANNOUNCER,
     VOICE_GLADOS,
+    CHARACTER_GLADOS,
+    CHARACTER_PLAIN,
+    CONF_ANNOUNCER,
 )
 from .registry import area_of, area_name, label_entities
 from .rooms import RoomContext, describe
 from .setpieces import CO2_CRITICAL, STYLE_ANNOUNCER
+from .prompts import character
 from .speech import clean_for_speech
 from .voice import async_say, drop_repeat
 
@@ -49,6 +54,19 @@ QUIET_KEY = "quiet until"
 
 BUSY_STEP = 0.5  # seconds between checks while a satellite is still speaking
 BUSY_CHECKS = 120  # at most a minute
+
+
+IN_PLAIN = ("This line was written for a sarcastic AI. Say only what is useful in it: the "
+            "facts and what to do, plainly and kindly, with no joke. Short.")
+IN_CUSTOM = ("This line was written for another character. Say the same facts and "
+             "instruction in your own character instead. Short.")
+_ANNOUNCER_OPEN = re.compile(r"^\s*(attention|notice|warning)[.:!,]\s*", re.I)
+_ANNOUNCER_CLOSE = re.compile(r"\s*thank you( for your (cooperation|patience))?[.!]?\s*$", re.I)
+
+
+def unannounce(line: str) -> str:
+    """The Announcer's format off: 'Attention. X. Thank you.' becomes 'X.'"""
+    return _ANNOUNCER_CLOSE.sub("", _ANNOUNCER_OPEN.sub("", line)).strip() or line
 
 
 def chime_plan(parts: list[tuple[str, dict[str, Any]]], opened: tuple[str, ...] = ()
@@ -231,9 +249,14 @@ class Announcer:
         # (speaker, what to play): chimes are added per speaker by _scene.
         parts: list[tuple[str, dict[str, Any]]] = []
         after = clean_for_speech(req.glados_line) if req.glados_line else ""
+        kind, _ = character(self.options)
         if req.voice == VOICE_ANNOUNCER:
             line = clean_for_speech(req.facts)
-            if req.glados_after and not after:
+            if kind == CHARACTER_PLAIN:
+                after = ""  # her remark on the Announcer is a joke; plain has none
+            elif after:
+                after = await self.async_in_character(after, context)
+            elif req.glados_after:
                 # Written before anything plays, so she follows without a pause.
                 # The Announcer's line is the fact; her instruction is short and
                 # holds nothing worth reading aloud. No remark beats an echo.
@@ -250,14 +273,21 @@ class Announcer:
                 )
                 after = drop_repeat(after, line)
             announcer = str(self.options[CONF_ANNOUNCER_VOICE] or "")
-            # No Announcer voice set up: the satellite's own voice reads it.
-            parts.append((VOICE_ANNOUNCER, {"media_id": announcer_media_id(announcer, line)}
-                          if announcer else {"message": line}))
+            if not self.options.get(CONF_ANNOUNCER, True):
+                # No Announcer: the main character says the fact, in its own voice,
+                # without the facility's format, then its remark: one turn, one chime pair.
+                line = await self.async_in_character(unannounce(line), context)
+                parts.append((VOICE_GLADOS, {"message": line}))
+            else:
+                # No Announcer voice set up: the satellite's own voice reads it.
+                parts.append((VOICE_ANNOUNCER, {"media_id": announcer_media_id(announcer, line)}
+                              if announcer else {"message": line}))
             if after:
                 parts.append((VOICE_GLADOS, {"message": after}))
         elif after:
-            # A fixed GLaDOS line on her own (a set piece): spoken as written.
-            line, after = after, ""
+            # A fixed GLaDOS line on her own (a set piece): spoken as written, or
+            # in the chosen character.
+            line, after = await self.async_in_character(after, context), ""
             parts.append((VOICE_GLADOS, {"message": line}))
         else:
             who = (
@@ -275,6 +305,15 @@ class Announcer:
             parts.append((VOICE_GLADOS, {"message": line}))
         await self._scene(satellite, parts, opened=() if req.chime else (parts[0][0],))
         return {"spoken": True, "reason": "", "speech": line, "after": after, "area": ctx.area}
+
+    async def async_in_character(self, line: str, context: Context | None = None) -> str:
+        """A fixed GLaDOS line, said by the chosen character: as written for GLaDOS."""
+        kind, _ = character(self.options)
+        if kind == CHARACTER_GLADOS or not line:
+            return line
+        task = (IN_PLAIN if kind == CHARACTER_PLAIN else IN_CUSTOM)
+        return await async_say(self.hass, self.options, line, task=task, context=context,
+                               fallback=line)
 
     async def _scene(self, satellite: str, parts: list[tuple[str, dict[str, Any]]],
                      opened: tuple[str, ...] = ()) -> None:

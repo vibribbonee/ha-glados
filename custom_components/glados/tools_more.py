@@ -67,6 +67,47 @@ def one_each(hass, entity_ids: list[str]) -> list[str]:
     return sorted(chosen.values())
 
 
+SERVICES = {"pause": "media_pause", "resume": "media_play", "next": "media_next_track",
+            "previous": "media_previous_track", "stop": "media_stop",
+            "mute": "volume_mute", "unmute": "volume_mute"}
+FEATURES = {"media_pause": MediaPlayerEntityFeature.PAUSE,
+            "media_play": MediaPlayerEntityFeature.PLAY,
+            "media_next_track": MediaPlayerEntityFeature.NEXT_TRACK,
+            "media_previous_track": MediaPlayerEntityFeature.PREVIOUS_TRACK,
+            "media_stop": MediaPlayerEntityFeature.STOP,
+            "volume_mute": MediaPlayerEntityFeature.VOLUME_MUTE}
+REMOTE = {"pause": "MEDIA_PAUSE", "resume": "MEDIA_PLAY", "next": "MEDIA_NEXT",
+          "previous": "MEDIA_PREVIOUS", "stop": "MEDIA_STOP"}
+_HOME_SCREENS = ("home", "launcher", "dashboard", "apps")
+
+
+def _watching(state) -> bool:
+    """A TV that is on with something on screen: TVs often say "on", not "playing"."""
+    if state.attributes.get("device_class") != "tv" or state.state != "on":
+        return False
+    app = str(state.attributes.get("app_id") or state.attributes.get("source") or "").lower()
+    return bool(app) and not any(h in app for h in _HOME_SCREENS)
+
+
+def hdmi_remote(hass, entity_id: str) -> str | None:
+    """For a TV showing an HDMI input: the remote of the box on it, in the same room."""
+    state = hass.states.get(entity_id)
+    if state is None or state.attributes.get("device_class") != "tv":
+        return None
+    app = str(state.attributes.get("app_id") or state.attributes.get("source") or "").lower()
+    if "hdmi" not in app:
+        return None
+    area = area_of(hass, entity_id)
+    tv_device = device_of(hass, entity_id)
+    for remote in hass.states.async_all("remote"):
+        if remote.state != "on" or area_of(hass, remote.entity_id) != area:
+            continue
+        if tv_device and device_of(hass, remote.entity_id) == tv_device:
+            continue  # the TV's own remote can't pause the box
+        return remote.entity_id
+    return None
+
+
 def _platform(hass, entity_id: str) -> str:
     entry = er.async_get(hass).async_get(entity_id)
     return entry.platform if entry else ""
@@ -131,13 +172,14 @@ def _tools():
         name = "media"
         title = "Media control"
         description = (
-            "Pause, resume, skip, go back or stop what is playing in the room the request "
-            "came from: 'pause', 'resume', 'next song', 'stop the music'. A device name "
-            "only when they say one. Resume brings back what was paused here. Confirm in a "
-            "few words."
+            "Pause, resume, skip, go back, stop, mute or unmute what is playing in the room "
+            "the request came from: 'pause', 'resume', 'next song', 'stop the music', "
+            "'mute'. A device name only when they say one. Resume brings back what was "
+            "paused here. When it asks which one, ask them. Confirm in a few words."
         )
         parameters = p.Schema({
-            p.Required("action"): p.In(["pause", "resume", "next", "previous", "stop"]),
+            p.Required("action"): p.In(["pause", "resume", "next", "previous", "stop",
+                                        "mute", "unmute"]),
             p.Optional("device", description="Only when they name one, such as the TV."): str,
         })
 
@@ -155,24 +197,33 @@ def _tools():
                 remembered = json.loads(memory.get(key) or "[]")
                 recent = (memory.age(key) or RESUME_WITHIN) < RESUME_WITHIN
                 targets = [e for e in remembered if recent and (s := hass.states.get(e))
-                           and s.state == "paused"] or [s.entity_id for s in players if s.state == "paused"]
-                service = "media_play"
+                           and (s.state == "paused" or _watching(s))] or [
+                    s.entity_id for s in players if s.state == "paused"]
             else:
-                targets = [s.entity_id for s in players if s.state in _PLAYING
-                           or (action == "stop" and s.state == "paused")]
-                service = {"pause": "media_pause", "next": "media_next_track",
-                           "previous": "media_previous_track", "stop": "media_stop"}[action]
-            feature = {"media_pause": MediaPlayerEntityFeature.PAUSE,
-                       "media_play": MediaPlayerEntityFeature.PLAY,
-                       "media_next_track": MediaPlayerEntityFeature.NEXT_TRACK,
-                       "media_previous_track": MediaPlayerEntityFeature.PREVIOUS_TRACK,
-                       "media_stop": MediaPlayerEntityFeature.STOP}[service]
-            targets = one_each(hass, [e for e in targets if int(
-                hass.states.get(e).attributes.get("supported_features") or 0) & feature])
+                targets = [s.entity_id for s in players if s.state in _PLAYING or _watching(s)
+                           or (action == "stop" and s.state == "paused")
+                           or (action == "unmute" and s.attributes.get("is_volume_muted"))]
+            service = SERVICES[action]
+            # A TV on an HDMI input is driven through the streaming box's remote.
+            by_remote = {e: r for e in targets if (r := hdmi_remote(hass, e)) and action in REMOTE}
+            targets = one_each(hass, [e for e in targets if e in by_remote or int(
+                hass.states.get(e).attributes.get("supported_features") or 0) & FEATURES[service]])
             if not targets:
-                return _error("Nothing here is playing." if action != "resume" else "Nothing here is paused.")
-            await hass.services.async_call("media_player", service, {"entity_id": targets},
-                                           blocking=True, context=llm_context.context)
+                return _error("Nothing here is paused." if action == "resume" else "Nothing here is playing.")
+            if len(targets) > 1 and action in ("next", "previous", "mute", "unmute") and not wanted:
+                return llm.ToolResult(data={"which": [hass.states.get(e).name for e in targets],
+                                            "next": "Ask which one."})
+            for entity_id in targets:
+                if remote := by_remote.get(entity_id):
+                    await hass.services.async_call(
+                        "remote", "send_command", {"entity_id": remote, "command": REMOTE[action]},
+                        blocking=True, context=llm_context.context)
+                    continue
+                data: dict[str, Any] = {"entity_id": entity_id}
+                if action in ("mute", "unmute"):
+                    data["is_volume_muted"] = action == "mute"
+                await hass.services.async_call("media_player", service, data,
+                                               blocking=True, context=llm_context.context)
             if action == "pause":
                 memory.set(key, json.dumps(targets))
             elif action == "resume":

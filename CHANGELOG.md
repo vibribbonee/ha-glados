@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.22.0
+
+### New: GLaDOS optional
+- **Character** (Brain): *GLaDOS* (as before), *Plain* or *Custom*.
+  - **Plain:** a friendly, no-nonsense assistant. Her fixed lines (CO2, fire risk, birthdays, comfort offers, the all-clear) are said as the plain facts; her jokes, the remark after the Announcer, the idle remark and the morning remark are left out.
+  - **Custom:** describe a personality in **Custom character** ("a polite English butler"), and her chat replies, announcements and fixed lines are all said in it.
+  - Safety warnings stay plain and clear in every character. With **Add her personality** off, your chat agent's own prompt still decides, as before.
+- **The Announcer** (Voices) can be switched off. The main character then says the facts itself, without "Attention" and "Thank you", in one turn with one chime pair. Alarms and safety warnings follow it too.
+
+### Media control, the rest of the old automation
+- **Mute and unmute** in the room you're in.
+- **A TV on an HDMI input** (a streaming box on it) is paused, resumed and skipped through that box's remote in the same room.
+- **Two things playing** and you say "next" or "mute": she asks which one. TVs that say "on" while showing something count as playing.
+
 ## 0.21.0
 
 ### New

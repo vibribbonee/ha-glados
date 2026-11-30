@@ -35,6 +35,7 @@ from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest
 from .briefing import async_facts
+from .prompts import character
 from .const import (
     CONF_BIRTHDAY_NAMES,
     CONF_BEEP_IN,
@@ -385,6 +386,8 @@ class Mornings:
             mode = str(options.get(CONF_MORNING_GLADOS) or "matters")
             worth = worth_a_remark(facts, slept)
             spoken = ""
+            if character(options)[0] == "plain":
+                mode = "never"  # her morning remark is a joke; plain has none
             if mode == "always" or (mode == "matters" and worth):
                 spoken = await async_say(
                     self.hass, options, facts, task=REMARK.format(name=name, worth=worth or "the day"),

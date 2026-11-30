@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest, announcer_media_id
 from .const import (
+    CONF_ANNOUNCER,
     CONF_ANNOUNCER_VOICE,
     CONF_AWAY_OFF,
     CONF_FIRE_GRACE,
@@ -140,7 +141,7 @@ class Safety:
             return
         voice = str(self.options.get(CONF_ANNOUNCER_VOICE) or "")
         data: dict[str, Any] = {"entity_id": satellites, "preannounce": True}
-        if announcer and voice:
+        if announcer and voice and self.options.get(CONF_ANNOUNCER, True):
             data["media_id"] = announcer_media_id(voice, line)
         else:
             data["message"] = line
@@ -155,7 +156,8 @@ class Safety:
         if not active:
             if before:
                 memory.forget(key)
-                line = safety_clear_line(before["kind"], before["where"])
+                line = await self.data.announcer.async_in_character(
+                    safety_clear_line(before["kind"], before["where"]))
                 await self._everywhere(line, announcer=False)
                 await self._push(self._everyone_phones(), "All clear", line)
                 return [{"spoken": True, "speech": line, "kind": "all clear"}]

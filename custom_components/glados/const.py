@@ -43,6 +43,10 @@ VOICE_ANNOUNCER = "announcer"
 # Options. Every one may be empty, so any home can start with only a chat agent.
 CONF_CHAT_AGENT = "chat_agent"  # answers when you talk to her
 CONF_PERSONALITY = "personality"  # send her persona as an extra system prompt
+CONF_CHARACTER = "character"  # glados, plain or custom
+CONF_CUSTOM_CHARACTER = "custom_character"  # the custom personality, in your words
+CONF_ANNOUNCER = "announcer"  # the facility Announcer reads facts; off: the main character does
+CHARACTER_GLADOS, CHARACTER_PLAIN, CHARACTER_CUSTOM = "glados", "plain", "custom"
 CONF_HOME_TOWN = "home_town"
 CONF_HOUSE_NOTES = "house_notes"  # what only this house knows: pets, nicknames, habits
 CONF_LIVE_HOUSE = "live_house"  # the live house summary in her tool instructions
@@ -102,6 +106,9 @@ CONF_COLD_OUTSIDE = "cold_outside_below"  # degrees: an open window counts as wa
 DEFAULTS: dict[str, str | int | bool] = {
     CONF_CHAT_AGENT: "",
     CONF_PERSONALITY: True,
+    CONF_CHARACTER: "glados",
+    CONF_CUSTOM_CHARACTER: "",
+    CONF_ANNOUNCER: True,
     CONF_HOME_TOWN: "",
     CONF_VOICE_AGENT: "",
     CONF_SEARCH_AGENT: "",
