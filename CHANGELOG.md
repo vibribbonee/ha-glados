@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.3
+
+### Welcome light, the way it should be
+- **Waits for the room.** A welcome light in a room with a presence, occupancy or motion sensor goes on when that sensor sees you (within 10 minutes of coming home), so the bedroom strip comes on as you walk in, not while you're still at the front door. A room without a sensor gets it straight away, as before.
+- **Left alone when another light in its room is already on.**
+- **Warm on colour lights too.** A light without colour temperature (an RGB strip) gets a warm orange instead of whatever colour it last had.
+
 ## 0.22.2
 
 ### Better web search
