@@ -199,3 +199,19 @@ def test_search_answers_and_retries() -> None:
     assert split_answer("It opens at nine.") == {"answer": "It opens at nine."}
     assert _found_nothing("No verified current answer.") and not _found_nothing("It opens at nine.")
     assert simplify("What time does the library in Enkhuizen open on Monday?") == "library in Enkhuizen open on Monday"
+
+
+async def test_music_assistant_player_without_a_room(home: Home) -> None:
+    # The Xiaomi: a Cast player in the Bedroom, and Music Assistant's own player
+    # with the same name and no room. One speaker: the pause goes to Music Assistant.
+    from custom_components.glados.tools_more import one_each, player_area
+    hass = home.hass
+    home.entity("media_player.xiaomi_cast", "playing", area=home.bedroom, supported_features=1,
+                friendly_name="Xiaomi Speaker")
+    home.entity("media_player.xiaomi_ma", "playing", supported_features=1, friendly_name="Xiaomi Speaker")
+    assert player_area(hass, "media_player.xiaomi_ma") == home.bedroom
+    assert len(one_each(hass, ["media_player.xiaomi_cast", "media_player.xiaomi_ma"])) == 1
+    api = await _api(home)
+    paused = async_mock_service(hass, "media_player", "media_pause")
+    result = await _call(api, "media", action="pause")
+    assert len(paused) == 1 and result.data["on"] == ["Xiaomi Speaker"]

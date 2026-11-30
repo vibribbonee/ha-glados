@@ -58,14 +58,37 @@ def one_each(hass, entity_ids: list[str]) -> list[str]:
     Music Assistant one is used.
     """
     chosen: dict[str, str] = {}
+    names: dict[str, str] = {}  # same name, another integration: the same speaker
     for entity_id in sorted(entity_ids, key=lambda e: _platform(hass, e) != "music_assistant"):
-        attrs = hass.states.get(entity_id).attributes
+        state = hass.states.get(entity_id)
+        attrs = state.attributes
         members = attrs.get("group_members") or attrs.get("entity_id") or []
         if isinstance(members, (list, tuple)) and [m for m in members if m != entity_id]:
             if any(m in entity_ids for m in members):
                 continue
-        chosen.setdefault(device_of(hass, entity_id) or entity_id, entity_id)
+        key = device_of(hass, entity_id) or entity_id
+        name = state.name.strip().lower()
+        if key in chosen or name in names:
+            continue
+        chosen[key] = entity_id
+        names[name] = entity_id
     return sorted(chosen.values())
+
+
+def player_area(hass, entity_id: str) -> str | None:
+    """Its room; a player without one (Music Assistant's) takes the room of the
+    player with the same name (the speaker's own Cast or DLNA entity)."""
+    if area := area_of(hass, entity_id):
+        return area
+    state = hass.states.get(entity_id)
+    if state is None:
+        return None
+    name = state.name.strip().lower()
+    for other in hass.states.async_all("media_player"):
+        if other.entity_id != entity_id and other.name.strip().lower() == name:
+            if area := area_of(hass, other.entity_id):
+                return area
+    return None
 
 
 SERVICES = {"pause": "media_pause", "resume": "media_play", "next": "media_next_track",
@@ -207,7 +230,9 @@ def _tools():
         description = (
             "Pause, resume, skip, go back, stop, mute or unmute what is playing in the room "
             "the request came from: 'pause', 'resume', 'next song', 'stop the music', "
-            "'mute'. A device name only when they say one. Resume brings back what was "
+            "'mute'. Always use this for these, never HassMediaPause, HassMediaUnpause, "
+            "HassMediaNext, HassMediaPrevious or HassMediaPlayerMute: it finds the right "
+            "speaker. A device name only when they say one. Resume brings back what was "
             "paused here. When it returns which, ask which one. Confirm in a few words."
         )
         parameters = p.Schema({
@@ -223,7 +248,7 @@ def _tools():
             key = PAUSED_KEY.format(area or "house")
             wanted = str(args.get("device") or "").strip().lower()
             players = [s for s in hass.states.async_all("media_player")
-                       if (not area or area_of(hass, s.entity_id) == area)
+                       if (not area or player_area(hass, s.entity_id) == area)
                        and (not wanted or wanted in s.name.lower() or wanted in s.entity_id)]
             action = args["action"]
             if action == "resume":

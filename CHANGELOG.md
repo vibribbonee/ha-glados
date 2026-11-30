@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.4
+
+### Fixed, found testing live
+- **Media control uses her own tool.** Her model sometimes reached for Home Assistant's built-in pause and unpause instead, picked the wrong speaker (an idle soundbar) and claimed it worked. The media tool now says to use it, never the built-in media intents, and her instructions say the same.
+- **Music Assistant players without a room.** Music Assistant's player for a speaker often has no room, while the speaker's own Cast player does. A player with no room now takes the room of the player with the same name, and the two count as one speaker: the command goes once, to Music Assistant.
+- **She may ask when a tool calls for it** ("which one?", "shall I ring it?"). Her instructions used to forbid ending on a question.
+
 ## 0.22.3
 
 ### Welcome light, the way it should be

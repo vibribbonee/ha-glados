@@ -792,7 +792,9 @@ class GladosAPI(llm.API):
             "already worked out: say them as given and never calculate one yourself. "
             "Report only what a tool returned; if it failed, say so. When told to be "
             "quiet, stop or shut up, answer in at most three words. Never end a reply "
-            "with a question or an offer of more help. "
+            "with an offer of more help; ask a question only when a tool's result calls "
+            "for one (which one, whether to ring it). Pause, resume, skip and mute go "
+            "through the media tool. "
             f"{file}"
             + (f"\nHouse notes: {notes_text}" if (notes_text := str(
                 self.data.options.get(CONF_HOUSE_NOTES) or "").strip()) else "")
