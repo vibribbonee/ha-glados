@@ -175,7 +175,7 @@ def _tools():
             "Pause, resume, skip, go back, stop, mute or unmute what is playing in the room "
             "the request came from: 'pause', 'resume', 'next song', 'stop the music', "
             "'mute'. A device name only when they say one. Resume brings back what was "
-            "paused here. When it asks which one, ask them. Confirm in a few words."
+            "paused here. When it returns which, ask which one. Confirm in a few words."
         )
         parameters = p.Schema({
             p.Required("action"): p.In(["pause", "resume", "next", "previous", "stop",
@@ -211,8 +211,7 @@ def _tools():
             if not targets:
                 return _error("Nothing here is paused." if action == "resume" else "Nothing here is playing.")
             if len(targets) > 1 and action in ("next", "previous", "mute", "unmute") and not wanted:
-                return llm.ToolResult(data={"which": [hass.states.get(e).name for e in targets],
-                                            "next": "Ask which one."})
+                return llm.ToolResult(data={"which": [hass.states.get(e).name for e in targets]})
             for entity_id in targets:
                 if remote := by_remote.get(entity_id):
                     await hass.services.async_call(
@@ -235,9 +234,10 @@ def _tools():
         title = "Find and ring"
         description = (
             "Where a phone, keys, a bag, the dog's tag or another findable thing is, and ring "
-            "it. 'Where's my phone': say the room, then ask whether to ring it. ring true only "
-            "when they ask you to ring it or say yes. thing as they said it ('my phone', "
-            "'keys'); whose only for someone else's ('Byte's phone')."
+            "it. 'Where's my phone': say where it is, and when can_ring is true, ask whether "
+            "to ring it. ring true only when they ask you to ring it or say yes. When it "
+            "returns which, ask which one. thing as they said it ('my phone', 'keys'); whose "
+            "only for someone else's ('Byte's phone')."
         )
         parameters = p.Schema({
             p.Optional("thing", default="phone"): str,
@@ -253,8 +253,7 @@ def _tools():
             if not matches:
                 return _error(f"Nothing called {args['thing']} can be found or rung here.")
             if len(matches) > 1 and not args["ring"]:
-                return llm.ToolResult(data={"which": [m.name for m in matches],
-                                            "next": "Ask which one."})
+                return llm.ToolResult(data={"which": [m.name for m in matches]})
             thing = matches[0]
             data: dict[str, Any] = {"thing": thing.name, **where(hass, thing, person)}
             can_ring = bool(thing.ring or thing.app)
@@ -263,8 +262,8 @@ def _tools():
                 data["rang"] = bool(how)
                 if not how:
                     data["note"] = "It has no way to ring: no Play sound button, no phone app."
-            elif can_ring:
-                data["next"] = "Tell them where, then ask whether to ring it."
+            else:
+                data["can_ring"] = can_ring
             return llm.ToolResult(data=data)
 
     return Forecast, SearchWeb, Media, Find

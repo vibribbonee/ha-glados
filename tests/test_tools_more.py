@@ -119,7 +119,7 @@ async def test_wheres_my_phone_then_ring_it(home: Home) -> None:
     api = await _api(home)
     result = await _call(api, "find", thing="my phone")
     assert result.data["thing"] == "pixel 9a" and result.data["room"] == "Bedroom"
-    assert "ask whether to ring" in result.data["next"] and not ring
+    assert result.data["can_ring"] and not ring
     result = await _call(api, "find", thing="my phone", ring=True)
     assert result.data["rang"] and ring[-1].data["data"]["media_stream"] == "alarm_stream_max"
 
