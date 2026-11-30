@@ -34,6 +34,7 @@ from .const import (
     DEFAULTS,
     LABEL_OWN_CHIME,
     VOICE_ANNOUNCER,
+    VOICE_GLADOS,
 )
 from .registry import area_of, area_name, label_entities
 from .rooms import RoomContext, describe
@@ -48,6 +49,15 @@ QUIET_KEY = "quiet until"
 
 BUSY_STEP = 0.5  # seconds between checks while a satellite is still speaking
 BUSY_CHECKS = 120  # at most a minute
+
+
+def chime_plan(parts: list[tuple[str, dict[str, Any]]], opened: tuple[str, ...] = ()
+               ) -> list[tuple[bool, dict[str, Any], bool]]:
+    """(chime in first, what to play, chime out after) for each part."""
+    speakers = [who for who, _ in parts]
+    first = {who: speakers.index(who) for who in speakers if who not in opened}
+    last = {who: len(speakers) - 1 - speakers[::-1].index(who) for who in speakers}
+    return [(first.get(who) == i, play, last[who] == i) for i, (who, play) in enumerate(parts)]
 
 
 @dataclass
@@ -218,13 +228,8 @@ class Announcer:
             return {"spoken": False, "reason": reason, "speech": "", "after": "", "area": ctx.area}
 
         satellite = req.satellite or ctx.satellite or (ctx.any_satellite if req.anywhere else "")
-        own_chime = satellite in label_entities(self.hass, LABEL_OWN_CHIME)
-        beep_in = str(self.options[CONF_BEEP_IN] or "")
-        beep_out = str(self.options[CONF_BEEP_OUT] or "")
-        chime = {"preannounce": req.chime and not own_chime and bool(beep_in)}
-        if chime["preannounce"]:
-            chime["preannounce_media_id"] = beep_in
-
+        # (speaker, what to play): chimes are added per speaker by _scene.
+        parts: list[tuple[str, dict[str, Any]]] = []
         after = clean_for_speech(req.glados_line) if req.glados_line else ""
         if req.voice == VOICE_ANNOUNCER:
             line = clean_for_speech(req.facts)
@@ -245,19 +250,15 @@ class Announcer:
                 )
                 after = drop_repeat(after, line)
             announcer = str(self.options[CONF_ANNOUNCER_VOICE] or "")
-            if announcer:
-                await self._play(
-                    satellite, media_id=announcer_media_id(announcer, line), **chime
-                )
-            else:
-                # No Announcer voice set up: the satellite's own voice reads it.
-                await self._play(satellite, message=line, **chime)
+            # No Announcer voice set up: the satellite's own voice reads it.
+            parts.append((VOICE_ANNOUNCER, {"media_id": announcer_media_id(announcer, line)}
+                          if announcer else {"message": line}))
             if after:
-                await self._play(satellite, message=after, preannounce=False)
+                parts.append((VOICE_GLADOS, {"message": after}))
         elif after:
             # A fixed GLaDOS line on her own (a set piece): spoken as written.
             line, after = after, ""
-            await self._play(satellite, message=line, **chime)
+            parts.append((VOICE_GLADOS, {"message": line}))
         else:
             who = (
                 f"The person in the room is {ctx.people[0]}. "
@@ -271,11 +272,30 @@ class Announcer:
                 task=f"Unprompted announcement. {who}{req.task}".strip(),
                 context=context,
             )
-            await self._play(satellite, message=line, **chime)
-
-        if not own_chime and beep_out:
-            await self._play(satellite, media_id=beep_out, preannounce=False)
+            parts.append((VOICE_GLADOS, {"message": line}))
+        await self._scene(satellite, parts, opened=() if req.chime else (parts[0][0],))
         return {"spoken": True, "reason": "", "speech": line, "after": after, "area": ctx.area}
+
+    async def _scene(self, satellite: str, parts: list[tuple[str, dict[str, Any]]],
+                     opened: tuple[str, ...] = ()) -> None:
+        """Play the parts with a chime around each speaker's turn, as the facility does.
+
+        A speaker's first part opens with the chime-in, their last part closes with
+        the chime-out. So the Announcer, then GLaDOS: in, Announcer, out, in,
+        GLaDOS, out. The Announcer cutting into GLaDOS nests: in, GLaDOS, in,
+        Announcer, out, GLaDOS, out. A speaker in opened already had their
+        chime-in (a birthday song before her line).
+        """
+        own_chime = satellite in label_entities(self.hass, LABEL_OWN_CHIME)
+        beep_in = "" if own_chime else str(self.options[CONF_BEEP_IN] or "")
+        beep_out = "" if own_chime else str(self.options[CONF_BEEP_OUT] or "")
+        for open_, play, close in chime_plan(parts, opened):
+            chime: dict[str, Any] = {"preannounce": bool(open_ and beep_in)}
+            if chime["preannounce"]:
+                chime["preannounce_media_id"] = beep_in
+            await self._play(satellite, **play, **chime)
+            if close and beep_out:
+                await self._play(satellite, media_id=beep_out, preannounce=False)
 
     async def async_test(
         self,

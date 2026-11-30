@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0
+
+### New: her brain out of the box
+- **Set up a local brain for me.** The first GLaDOS setup screen now offers to do the whole brain for you: it finds an Ollama server (one Home Assistant already knows, this machine, or homeassistant.local; or you type the address), downloads Qwen3 8B once (about 5 GB, with a progress bar), makes her own `glados` model from it with the settings she was tuned with (a cap on reply length and a penalty on repeating herself, so she can't loop), adds the Ollama integration and a "GLaDOS brain" agent with Assist and her tools switched on, and picks it. A server that already has a `glados…` model keeps it. **Use an agent I already have** is still there for OpenAI, Gemini, Anthropic or your own Ollama agent.
+
+### Changed
+- **A chime around each speaker's turn**, as the facility does it: the Announcer, then GLaDOS, is now *in, Announcer, out, in, GLaDOS, out* instead of one pair around both. A birthday stays *in, song, GLaDOS, out*.
+
+### Fixed
+- **Media control skips one song, not two.** A speaker that shows up as two players (Cast and Music Assistant on the same device) or a group with its members got "next" twice. Now one player per speaker, Music Assistant first.
+
 ## 0.19.0
 
 ### New: she looks after the house herself, not only remarks

@@ -144,7 +144,13 @@ async def test_the_test_announcement(home: Home) -> None:
     assert result["spoken"]
     assert "1500%20parts%20per%20million" in calls[0].data["media_id"]
     assert "Please%20open%20a%20window" in calls[0].data["media_id"]
-    assert calls[1].data["message"] == result["after"] and result["after"]
+    # Each its own turn: in, Announcer, out, in, GLaDOS, out.
+    beeps = FULL.get("beep_out")
+    order = [c.data.get("message") or c.data.get("media_id") for c in calls]
+    if beeps:
+        assert order[1] == beeps and order[3] == beeps
+        assert calls[2].data["preannounce"] and calls[2].data["message"] == result["after"]
+    assert result["after"] in order and result["after"]
     assert {c.data["entity_id"] for c in calls} == {"assist_satellite.puck_3"}
     # Without a pretend reading, the bedroom's real 1240 is stale air.
     announcer, calls = _announcer(home)

@@ -87,3 +87,18 @@ async def test_media_in_the_room_it_was_asked(home: Home) -> None:
     await _call(api, "media", action="resume")
     assert played[-1].data["entity_id"] == ["media_player.bedroom"]
     assert (await _call(api, "media", action="next")).error  # no next-track support
+
+
+async def test_one_player_per_speaker(home: Home) -> None:
+    from custom_components.glados.tools_more import one_each
+    hass = home.hass
+    entry = MockConfigEntry(domain="test")
+    entry.add_to_hass(hass)
+    speaker = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("test", "nest")}).id
+    cast = home.entity("media_player.nest_cast", "playing", device=speaker)
+    ma = home.entity("media_player.nest_ma", "playing", device=speaker)
+    other = home.entity("media_player.kitchen", "playing")
+    group = home.entity("media_player.everywhere", "playing", group_members=[cast, other])
+    assert len(one_each(hass, [cast, ma, other, group])) == 2
+    assert one_each(hass, [group]) == [group]  # a group alone is the one to use

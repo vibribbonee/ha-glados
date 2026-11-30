@@ -3,7 +3,15 @@
     "step": {
       "user": {
         "title": "GLaDOS",
-        "description": "Add GLaDOS to this home. She will be unbearable about it.\n\nPick the chat agent she thinks with. Voices, sounds and the speaking schedule are under Configure afterwards. Then choose GLaDOS as the conversation agent of your voice assistant.",
+        "description": "Add GLaDOS to this home. She will be unbearable about it.\n\nFirst, her brain.",
+        "menu_options": {
+          "local": "Set up a local brain for me (Ollama, private, free)",
+          "existing": "Use an agent I already have (Ollama, OpenAI, Gemini, Anthropic…)"
+        }
+      },
+      "existing": {
+        "title": "GLaDOS",
+        "description": "Pick the chat agent she thinks with. Under its settings, set Control Home Assistant to Assist and tick GLaDOS, so she gets her own tools. Voices, sounds and the speaking schedule are under Configure afterwards. Then choose GLaDOS as the conversation agent of your voice assistant.",
         "data": {
           "chat_agent": "Chat agent",
           "personality": "Add her personality",
@@ -14,10 +22,29 @@
           "personality": "Sends her GLaDOS persona along with every request. Turn it off only if the chat agent's own prompt already makes it GLaDOS.",
           "home_town": "Where the house is, for her remarks and local searches. Optional."
         }
+      },
+      "local": {
+        "title": "A local brain",
+        "description": "She runs on [Ollama](https://ollama.com/download), on this machine or any computer in the house with a graphics card (8 GB is enough). Install it there first; a server on another computer needs OLLAMA_HOST=0.0.0.0 so the house can reach it.\n\nAn Ollama server was {found} by itself. Next, she downloads {base} once (about {size} GB), makes her own model from it, and connects everything. Nothing leaves the house.",
+        "data": {
+          "url": "Ollama address",
+          "home_town": "Home town"
+        },
+        "data_description": {
+          "url": "Such as http://192.168.1.20:11434. Filled in when one was found.",
+          "home_town": "Where the house is, for her remarks and local searches. Optional."
+        }
       }
     },
     "abort": {
-      "single_instance_allowed": "GLaDOS is already installed. One is plenty."
+      "single_instance_allowed": "GLaDOS is already installed. One is plenty.",
+      "brain_failed": "Setting up her brain failed: {error}. Try again, or pick an agent you already have."
+    },
+    "progress": {
+      "build": "Downloading {base} (about {size} GB) and making her model. This takes a few minutes the first time; you can close this and come back."
+    },
+    "error": {
+      "cannot_connect": "No Ollama answers at that address. Is it running, and reachable from Home Assistant?"
     }
   },
   "options": {

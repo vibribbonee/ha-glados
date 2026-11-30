@@ -90,6 +90,9 @@ async def test_options_flow(home: Home) -> None:
 async def test_user_flow(hass: HomeAssistant) -> None:
     assert await async_setup_component(hass, "homeassistant", {})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    # No agent yet: the local brain comes first.
+    assert result["type"] == "menu" and result["menu_options"] == ["local", "existing"]
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "existing"})
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"chat_agent": "conversation.chat", "personality": True}
     )

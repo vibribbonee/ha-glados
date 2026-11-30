@@ -13,7 +13,9 @@ settings to change a voice:
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -28,6 +30,7 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
+from .brain import BASE, BASE_SIZE_GB, async_find_server, async_models, async_set_up_brain, normal_url
 from .const import (
     CONF_ALARM_BACKUP,
     CONF_EVENT_LEAD,
@@ -285,20 +288,97 @@ def clean_options(
     return data
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 class GladosConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up GLaDOS. There is one per Home Assistant."""
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        self._url = ""
+        self._home_town = ""
+        self._agent = ""
+        self._task: asyncio.Task | None = None
+        self._error = ""
+
+    def _done(self, agent: str, user_input: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(
+            title="GLaDOS", data={}, options=clean_options({**user_input, CONF_CHAT_AGENT: agent}))
+
     async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Her brain: a local one made for you, or an agent you already have."""
+        mine = [s.entity_id for s in self.hass.states.async_all("conversation")
+                if not s.entity_id.startswith(("conversation.home_assistant", f"conversation.{DOMAIN}"))]
+        options = ["local", "existing"] if not mine else ["existing", "local"]
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_existing(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Pick the chat agent she thinks with."""
         if user_input is not None:
-            return self.async_create_entry(
-                title="GLaDOS", data={}, options=clean_options(user_input)
-            )
-        return self.async_show_form(step_id="user", data_schema=_setup_schema(dict(DEFAULTS)))
+            return self._done(user_input[CONF_CHAT_AGENT], user_input)
+        return self.async_show_form(step_id="existing", data_schema=_setup_schema(dict(DEFAULTS)))
+
+    async def async_step_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Where Ollama runs: found by itself when it can be."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            url = normal_url(user_input.get("url", ""))
+            self._home_town = str(user_input.get(CONF_HOME_TOWN) or "")
+            if url and await async_models(self.hass, url) is not None:
+                self._url = url
+                return await self.async_step_build()
+            errors["url"] = "cannot_connect"
+        found = (user_input or {}).get("url") or await async_find_server(self.hass) or ""
+        return self.async_show_form(
+            step_id="local",
+            data_schema=vol.Schema({
+                vol.Required("url", default=found or "http://"): TEXT,
+                vol.Optional(CONF_HOME_TOWN): TEXT,
+            }),
+            errors=errors,
+            description_placeholders={"size": f"{BASE_SIZE_GB:g}", "base": BASE,
+                                      "found": "found" if found else "not found"},
+        )
+
+    async def async_step_build(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Download and make her model, add the agent, with a progress bar."""
+        if self._task is None:
+            async def build() -> None:
+                try:
+                    self._agent = await async_set_up_brain(
+                        self.hass, self._url, self.async_update_progress)
+                except Exception as err:  # noqa: BLE001  (shown to the user)
+                    _LOGGER.exception("Setting up her brain failed")
+                    self._error = str(err)
+            self._task = self.hass.async_create_task(build())
+        if not self._task.done():
+            return self.async_show_progress(
+                step_id="build", progress_action="build", progress_task=self._task,
+                description_placeholders={"base": BASE, "size": f"{BASE_SIZE_GB:g}"})
+        return self.async_show_progress_done(next_step_id="failed" if self._error else "finish")
+
+    async def async_step_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Something went wrong: say what, and try again or pick another agent."""
+        error, self._error, self._task = self._error, "", None
+        return self.async_abort(reason="brain_failed", description_placeholders={"error": error})
+
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Done: her brain is the new agent."""
+        return self._done(self._agent, {CONF_HOME_TOWN: self._home_town} if self._home_town else {})
 
     @staticmethod
     @callback

@@ -18,13 +18,13 @@ import json
 from typing import Any
 
 from homeassistant.components.media_player import MediaPlayerEntityFeature
-from homeassistant.helpers import llm
+from homeassistant.helpers import entity_registry as er, llm
 from homeassistant.util import dt as dt_util
 import probatio as p
 
 from .briefing import _forecast, _weather_line
 from .const import CONF_SEARCH_AGENT
-from .registry import area_of
+from .registry import area_of, device_of
 
 PAUSED_KEY = "paused {}"
 RESUME_WITHIN = timedelta(hours=2)
@@ -47,6 +47,29 @@ def _tip(f: dict[str, Any]) -> str:
     if high >= 25:
         return "Light clothes, and sunscreen."
     return "A light layer will do."
+
+
+def one_each(hass, entity_ids: list[str]) -> list[str]:
+    """One player per speaker, so "next" skips one song, not two.
+
+    A group is left out (its members are in the list themselves), and of several
+    players on one device (Cast and Music Assistant on the same speaker) the
+    Music Assistant one is used.
+    """
+    chosen: dict[str, str] = {}
+    for entity_id in sorted(entity_ids, key=lambda e: _platform(hass, e) != "music_assistant"):
+        attrs = hass.states.get(entity_id).attributes
+        members = attrs.get("group_members") or attrs.get("entity_id") or []
+        if isinstance(members, (list, tuple)) and [m for m in members if m != entity_id]:
+            if any(m in entity_ids for m in members):
+                continue
+        chosen.setdefault(device_of(hass, entity_id) or entity_id, entity_id)
+    return sorted(chosen.values())
+
+
+def _platform(hass, entity_id: str) -> str:
+    entry = er.async_get(hass).async_get(entity_id)
+    return entry.platform if entry else ""
 
 
 def _tools():
@@ -144,8 +167,8 @@ def _tools():
                        "media_next_track": MediaPlayerEntityFeature.NEXT_TRACK,
                        "media_previous_track": MediaPlayerEntityFeature.PREVIOUS_TRACK,
                        "media_stop": MediaPlayerEntityFeature.STOP}[service]
-            targets = [e for e in targets
-                       if int(hass.states.get(e).attributes.get("supported_features") or 0) & feature]
+            targets = one_each(hass, [e for e in targets if int(
+                hass.states.get(e).attributes.get("supported_features") or 0) & feature])
             if not targets:
                 return _error("Nothing here is playing." if action != "resume" else "Nothing here is paused.")
             await hass.services.async_call("media_player", service, {"entity_id": targets},
