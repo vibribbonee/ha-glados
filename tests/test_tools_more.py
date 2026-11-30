@@ -215,3 +215,26 @@ async def test_music_assistant_player_without_a_room(home: Home) -> None:
     paused = async_mock_service(hass, "media_player", "media_pause")
     result = await _call(api, "media", action="pause")
     assert len(paused) == 1 and result.data["on"] == ["Xiaomi Speaker"]
+
+
+async def test_next_once_per_queue(home: Home) -> None:
+    hass = home.hass
+    for e, name in (("media_player.st", "SoundTouch 300"), ("media_player.st_ma", "SoundTouch 300 Music Assistant"),
+                    ("media_player.xiaomi", "Xiaomi Speaker")):
+        home.entity(e, "playing", area=home.bedroom, supported_features=32, friendly_name=name,
+                    media_title="Pokémon Center", media_artist="Junichi Masuda")
+    api = await _api(home)
+    skipped = async_mock_service(hass, "media_player", "media_next_track")
+    await _call(api, "media", action="next")
+    assert len(skipped) == 1  # one queue, one skip
+
+
+async def test_mute_one_song_everywhere_without_asking(home: Home) -> None:
+    hass = home.hass
+    for e in ("media_player.a", "media_player.b"):
+        home.entity(e, "playing", area=home.bedroom, supported_features=8, friendly_name=e[-1].upper(),
+                    media_title="Same song")
+    api = await _api(home)
+    muted = async_mock_service(hass, "media_player", "volume_mute")
+    result = await _call(api, "media", action="mute")
+    assert "which" not in result.data and len(muted) == 2

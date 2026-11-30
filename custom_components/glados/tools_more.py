@@ -75,6 +75,17 @@ def one_each(hass, entity_ids: list[str]) -> list[str]:
     return sorted(chosen.values())
 
 
+def one_per_song(hass, entity_ids: list[str]) -> list[str]:
+    """Players showing the same song are one queue: keep one, Music Assistant first."""
+    chosen: dict[tuple, str] = {}
+    for entity_id in sorted(entity_ids, key=lambda e: _platform(hass, e) != "music_assistant"):
+        attrs = hass.states.get(entity_id).attributes
+        title = attrs.get("media_title")
+        song = (title, attrs.get("media_artist")) if title else (entity_id,)
+        chosen.setdefault(song, entity_id)
+    return sorted(chosen.values())
+
+
 def player_area(hass, entity_id: str) -> str | None:
     """Its room; a player without one (Music Assistant's) takes the room of the
     player with the same name (the speaker's own Cast or DLNA entity)."""
@@ -268,7 +279,12 @@ def _tools():
                 hass.states.get(e).attributes.get("supported_features") or 0) & FEATURES[service]])
             if not targets:
                 return _error("Nothing here is paused." if action == "resume" else "Nothing here is playing.")
-            if len(targets) > 1 and action in ("next", "previous", "mute", "unmute") and not wanted:
+            if action in ("next", "previous"):
+                # One queue played on several speakers (a group, or Cast and Music
+                # Assistant on one speaker): skipping on each would skip several songs.
+                targets = one_per_song(hass, targets)
+            if len(one_per_song(hass, targets)) > 1 and action in (
+                    "next", "previous", "mute", "unmute") and not wanted:
                 return llm.ToolResult(data={"which": [hass.states.get(e).name for e in targets]})
             for entity_id in targets:
                 if remote := by_remote.get(entity_id):

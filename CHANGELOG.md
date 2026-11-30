@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.5
+
+### Fixed, found testing live
+- **"Next" skips one song.** When one Music Assistant queue plays on several speakers (a group, or the same speaker seen through Cast and Music Assistant, even under different names), next and previous now go once, to the Music Assistant player, instead of once per speaker.
+- **Mute doesn't ask "which one?"** when every speaker in the room plays the same song; it only asks when different things are playing.
+
 ## 0.22.4
 
 ### Fixed, found testing live
