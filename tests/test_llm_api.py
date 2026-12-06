@@ -44,11 +44,12 @@ def test_moments() -> None:
 
 async def test_reminder(home: Home) -> None:
     api = await _api(home.hass)
+    home.hass.states.async_set("todo.to_do", "0")
     calls = async_mock_service(home.hass, "todo", "add_item")
     result = await _call(api, "set_reminder", what="call the dentist", time="15:00", day="tomorrow")
     assert result.data == {
         "reminder": "call the dentist", "for": "nico", "time": "15:00",
-        "date": "Saturday 28 November", "day": "tomorrow", "list": "todo.to_do",
+        "date": "Saturday 28 November", "day": "tomorrow", "list": "to do",
     }
     assert calls[0].data["due_datetime"] == "2026-11-28 15:00:00"
     assert calls[0].data["description"] == "Reminder set by voice"

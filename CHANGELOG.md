@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.1
+
+### Fixed
+- A test expected a reminder to go to a to-do list that did not exist; it now sets one up. No change in behaviour from 0.25.0.
+
 ## 0.25.0
 
 ### Works when things are missing
