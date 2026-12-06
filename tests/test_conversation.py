@@ -100,3 +100,29 @@ async def test_never_calls_itself(hass: HomeAssistant) -> None:
     )
     assert result.response.response_type == intent.IntentResponseType.ERROR
     assert not fake.seen
+
+
+class DeadChat(FakeChat):
+    """A chat agent whose server is off."""
+
+    async def async_process(self, user_input):
+        raise ConnectionError("Ollama is asleep")
+
+
+async def test_brain_offline_falls_back_to_home_assistant(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    assert await async_setup_component(hass, "intent", {})
+    dead = DeadChat()
+    chat_entry = MockConfigEntry(domain="fake_chat")
+    chat_entry.add_to_hass(hass)
+    conversation.async_set_agent(hass, chat_entry, dead)
+    entry = MockConfigEntry(domain=DOMAIN, title="GLaDOS", options={"chat_agent": chat_entry.entry_id})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    hass.states.async_set("light.kitchen", "off", {"friendly_name": "Kitchen"})
+    result = await conversation.async_converse(
+        hass, "what is the meaning of life", None, Context(), agent_id="conversation.glados")
+    speech = result.response.speech["plain"]["speech"]
+    assert "brain is offline" in speech  # nothing simple to fall back on: said plainly

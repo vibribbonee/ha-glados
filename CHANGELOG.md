@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0
+
+### Works when things are missing
+- **Her brain offline.** When the chat agent is unavailable, fails, or takes over 45 seconds (a laptop asleep, a server off), the GLaDOS agent hands the sentence to Home Assistant's own assistant, so lights, timers and the time still work; anything else gets a plain "my brain is offline" instead of silence. (A pipeline that uses the chat agent directly: turn on "Prefer handling commands locally" in the pipeline for the same.)
+- **Reminders without a to-do list.** A fresh Home Assistant has no to-do list; "remind me in 20 minutes" used to fail there. She now keeps the reminder herself and says it on time all the same.
+- **An empty house** (no people, rooms, speakers, weather, calendars or a working chat agent) is now part of the tests: every feature's tick and every tool runs without an error.
+
 ## 0.24.1
 
 ### Fixed

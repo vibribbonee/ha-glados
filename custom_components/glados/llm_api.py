@@ -182,19 +182,24 @@ class SetReminder(GladosTool):
         if person is None and wanted:
             return _error(f"No person called {wanted}.")
         todo_list = own_list(hass, person)
-        await hass.services.async_call(
-            "todo",
-            "add_item",
-            {
-                "entity_id": todo_list,
-                "item": args["what"].strip(),
-                "due_datetime": at.strftime("%Y-%m-%d %H:%M:%S"),
-                "description": REMINDER_NOTE,
-            },
-            blocking=True,
-            context=llm_context.context,
-        )
         state = hass.states.get(todo_list)
+        if state is not None and hass.services.has_service("todo", "add_item"):
+            await hass.services.async_call(
+                "todo",
+                "add_item",
+                {
+                    "entity_id": todo_list,
+                    "item": args["what"].strip(),
+                    "due_datetime": at.strftime("%Y-%m-%d %H:%M:%S"),
+                    "description": REMINDER_NOTE,
+                },
+                blocking=True,
+                context=llm_context.context,
+            )
+        else:
+            # No to-do list in this home: she keeps it herself, said all the same.
+            from .reminders import keep_reminder
+            keep_reminder(self.data.memory, args["what"].strip(), at, person)
         return llm.ToolResult(
             data={
                 "reminder": args["what"].strip(),
@@ -202,7 +207,7 @@ class SetReminder(GladosTool):
                 "time": _hm(at),
                 "date": spoken_date(at),
                 "day": days_away(at, now),
-                "list": state.name if state else todo_list,
+                "list": state.name if state else "her own memory",
             }
         )
 

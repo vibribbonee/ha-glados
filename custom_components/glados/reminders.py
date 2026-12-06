@@ -35,6 +35,15 @@ if TYPE_CHECKING:
 
 CHECK_EVERY = timedelta(seconds=30)
 LATE_LIMIT = timedelta(hours=1)  # a reminder missed during a restart, still said
+KEPT_KEY = "kept reminders"
+
+
+def keep_reminder(memory, what: str, at: datetime, person: Person | None) -> None:
+    """A reminder she keeps herself, for a home without a to-do list."""
+    kept = json.loads(memory.get(KEPT_KEY) or "[]")
+    kept.append({"what": what, "due": at.isoformat(),
+                 "person": person.entity_id if person else None})
+    memory.set(KEPT_KEY, json.dumps(kept))
 HOLD_LIMIT = timedelta(hours=14)  # what came due in the night, said after waking
 REMINDER_NOTE = "Reminder set by voice"
 HELD_KEY = "held reminders"
@@ -87,16 +96,16 @@ class Reminders:
     # Due now -------------------------------------------------------------
 
     async def _due_now(self) -> list[dict[str, Any]]:
+        said = await self._kept_due()
         lists = _lists(self.hass)
-        if not lists:
-            return []
+        if not lists or not self.hass.services.has_service("todo", "get_items"):
+            return said
         response = await self.hass.services.async_call(
             "todo", "get_items", {"entity_id": list(lists), "status": "needs_action"},
             blocking=True, return_response=True,
         )
         now = dt_util.now()
         memory = self.data.memory
-        said = []
         for todo_list, found in (response or {}).items():
             for item in found.get("items", []):
                 at = _due(item)
@@ -105,6 +114,25 @@ class Reminders:
                     continue
                 memory.set(key, at.isoformat())
                 said.append(await self._deliver(todo_list, lists.get(todo_list), item, at))
+        return said
+
+    async def _kept_due(self) -> list[dict[str, Any]]:
+        """Reminders she keeps herself (a home without a to-do list)."""
+        memory = self.data.memory
+        kept = json.loads(memory.get(KEPT_KEY) or "[]")
+        if not kept:
+            return []
+        now, said, left = dt_util.now(), [], []
+        for item in kept:
+            at = dt_util.parse_datetime(item["due"])
+            if at is None or now - at > LATE_LIMIT:
+                continue
+            if at > now:
+                left.append(item)
+                continue
+            person = next((x for x in all_people(self.hass) if x.entity_id == item.get("person")), None)
+            said.append(await self._deliver("", person, {"summary": item["what"]}, at))
+        memory.set(KEPT_KEY, json.dumps(left))
         return said
 
     async def _deliver(
@@ -126,7 +154,7 @@ class Reminders:
                 self._missed(person, what, at)
             if home and any(r in result.get("reason", "") for r in _ASLEEP):
                 self._hold(what, person, area, at)
-        if str(item.get("description") or "") == REMINDER_NOTE:
+        if todo_list and str(item.get("description") or "") == REMINDER_NOTE:
             await self.hass.services.async_call(
                 "todo", "update_item",
                 {"entity_id": todo_list, "item": item.get("uid"), "status": "completed"},

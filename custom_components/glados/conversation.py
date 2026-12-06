@@ -10,6 +10,8 @@ announcements: emoji, markdown, quotes, units and minus signs.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Literal
 
 from homeassistant.components import conversation
@@ -22,6 +24,25 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CONF_CHAT_AGENT, CONF_HOME_TOWN, CONF_PERSONALITY, DEFAULTS, DOMAIN
 from .prompts import persona
 from .speech import clean_for_speech
+
+
+_LOGGER = logging.getLogger(__name__)
+BRAIN_TIMEOUT = 45  # seconds: a chat agent that hangs is treated as down
+LOCAL_AGENT = "conversation.home_assistant"
+OFFLINE = ("My brain is offline right now. Simple things still work: lights, timers, "
+           "the time. Everything else will have to wait.")
+
+
+def _failed(result: ConversationResult, local_agent: bool = False) -> bool:
+    """An error reply: the agent failed (or, locally, understood nothing)."""
+    response = result.response
+    if response.response_type != intent.IntentResponseType.ERROR:
+        return False
+    if local_agent:
+        return True
+    # The chat agent answering "I didn't understand" is still an answer.
+    return response.error_code in (intent.IntentResponseErrorCode.UNKNOWN,
+                                   intent.IntentResponseErrorCode.FAILED_TO_HANDLE)
 
 
 async def async_setup_entry(
@@ -80,6 +101,19 @@ class GladosAgent(conversation.ConversationEntity):
         ]
         return "\n\n".join(p for p in parts if p) or None
 
+    async def _fallback(self, user_input: ConversationInput,
+                        failed: ConversationResult | None) -> ConversationResult:
+        try:
+            local = await conversation.async_converse(
+                self.hass, user_input.text, user_input.conversation_id, user_input.context,
+                language=user_input.language, agent_id=LOCAL_AGENT,
+                device_id=user_input.device_id, satellite_id=user_input.satellite_id)
+        except Exception:  # noqa: BLE001
+            local = None
+        if local is not None and not _failed(local, local_agent=True):
+            return clean_result(local)
+        return self._error(user_input, OFFLINE)
+
     async def async_process(self, user_input: ConversationInput) -> ConversationResult:
         """Ask the chat agent, then clean what she says."""
         agent = str(self.options[CONF_CHAT_AGENT] or "")
@@ -92,15 +126,28 @@ class GladosAgent(conversation.ConversationEntity):
                 user_input,
                 "My chat agent is set to myself. Pick another one under Configure.",
             )
-        result = await conversation.async_converse(
-            self.hass,
-            user_input.text,
-            user_input.conversation_id,
-            user_input.context,
-            language=user_input.language,
-            agent_id=agent,
-            device_id=user_input.device_id,
-            satellite_id=user_input.satellite_id,
-            extra_system_prompt=self._instructions(user_input),
-        )
+        result = None
+        state = self.hass.states.get(agent)
+        if state is None or state.state != "unavailable":
+            try:
+                async with asyncio.timeout(BRAIN_TIMEOUT):
+                    result = await conversation.async_converse(
+                        self.hass,
+                        user_input.text,
+                        user_input.conversation_id,
+                        user_input.context,
+                        language=user_input.language,
+                        agent_id=agent,
+                        device_id=user_input.device_id,
+                        satellite_id=user_input.satellite_id,
+                        extra_system_prompt=self._instructions(user_input),
+                    )
+            except TimeoutError:
+                _LOGGER.warning("Chat agent %s took over %ss; trying Home Assistant's own", agent, BRAIN_TIMEOUT)
+            except Exception as err:  # noqa: BLE001 - any failure: fall back, never go silent
+                _LOGGER.warning("Chat agent %s failed: %s; trying Home Assistant's own", agent, err)
+        if result is None or _failed(result):
+            # Her brain is down (a laptop asleep, a server off): simple commands
+            # still work through Home Assistant's built-in assistant.
+            return await self._fallback(user_input, result)
         return clean_result(result)
