@@ -30,6 +30,8 @@ from .const import CONF_SEARCH_AGENT
 from .registry import area_of, device_of
 
 PAUSED_KEY = "paused {}"
+OFFERED_KEY = "ring offered {}"
+OFFER_VALID = timedelta(minutes=3)  # a yes to "shall I ring it?" counts for this long
 RESUME_WITHIN = timedelta(hours=2)
 _PLAYING = ("playing", "buffering")
 
@@ -355,7 +357,8 @@ def _tools():
         description = (
             "Where a phone, keys, a bag, the dog's tag or another findable thing is, and ring "
             "it. 'Where's my phone': say where it is, and when can_ring is true, ask whether "
-            "to ring it. ring true only when they ask you to ring it or say yes. When it "
+            "to ring it. ring true only when they ask you to ring it or say yes; when it "
+            "returns ring_needs_yes, ask whether to ring it and ring only on their yes. When it "
             "returns which, ask which one. thing as they said it ('my phone', 'keys'); whose "
             "only for someone else's ('Byte's phone')."
         )
@@ -377,13 +380,24 @@ def _tools():
             thing = matches[0]
             data: dict[str, Any] = {"thing": thing.name, **where(hass, thing, person)}
             can_ring = bool(thing.ring or thing.app)
+            memory = self.data.memory
+            offered = OFFERED_KEY.format(thing.name)
+            age = memory.age(offered)
+            if args["ring"] and can_ring and (age is None or age > OFFER_VALID):
+                # Never straight from one sentence: a misheard wake-up must not set off a
+                # phone. She asks first; the "yes" that follows rings it.
+                memory.set(offered, "asked")
+                return llm.ToolResult(data={**data, "can_ring": True, "ring_needs_yes": True})
             if args["ring"]:
+                memory.forget(offered)
                 how = await async_ring(hass, thing, llm_context.context)
                 data["rang"] = bool(how)
                 if not how:
                     data["note"] = "It has no way to ring: no Play sound button, no phone app."
             else:
                 data["can_ring"] = can_ring
+                if can_ring:
+                    memory.set(offered, "offered")
             return llm.ToolResult(data=data)
 
     class News(GladosTool):

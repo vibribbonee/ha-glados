@@ -150,9 +150,10 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
         end = dt_util.parse_datetime(str(call.data.get("end_date_time"))) or start + timedelta(days=1)
         found = []
         for ev in events:
-            s = dt_util.parse_datetime(ev["start"]) or datetime.combine(
-                date.fromisoformat(ev["start"]), datetime.min.time(), TZ)
-            if start <= s < end or (len(ev["start"]) == 10 and start.date() <= s.date() < end.date() + timedelta(days=1)):
+            s = (datetime.combine(date.fromisoformat(ev["start"]), datetime.min.time(), TZ)
+                 if len(ev["start"]) == 10 else dt_util.parse_datetime(ev["start"]))
+            if (len(ev["start"]) == 10 and start.date() <= s.date() < max(end.date(), start.date() + timedelta(days=1))) \
+                    or (len(ev["start"]) != 10 and start <= s < end):
                 found.append(ev)
         return {"calendar.personal": {"events": found}}
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.26.3
+
+### Fixed
+- **She never rings a phone (or keys, or a tag) from one sentence.** A false wake-up that her model heard as "ring my phone" set the phone off. Now ringing needs her offer first: "it's in the bedroom, shall I ring it?", then your yes. A ring request out of nowhere gets the question instead.
+- **A bedroom in daylight with the lights off is not "dark, people may be asleep".** It is dark only when a light sensor in the room says so, or, without one, when the sun is down. A weekend morning in daylight no longer holds back your good morning (or a CO2 warning) for want of a light.
+- **No window warning while airing out.** After a CO2 warning, the open window is doing its job until the air is fresh; "air restored, please close the window" comes then, instead of "close the window" twice within minutes.
+
+### New
+- **A year in the house**, as a test: seasons and weather, daylight saving, workdays and weekends, evenings out, a holiday away, a housemate, stale air and an opened window, holidays and a birthday, and restarts, checked day by day for what a person living there would notice. Run with `GLADOS_YEAR=365`.
+
 ## 0.26.2
 
 ### Fixed, found living with her

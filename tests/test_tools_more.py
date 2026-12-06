@@ -124,6 +124,18 @@ async def test_wheres_my_phone_then_ring_it(home: Home) -> None:
     assert result.data["rang"] and ring[-1].data["data"]["media_stream"] == "alarm_stream_max"
 
 
+async def test_never_rings_from_one_sentence(home: Home) -> None:
+    # A misheard wake-up asking to ring: she asks first, the yes rings it.
+    hass = home.hass
+    await _with_app_phone(home)
+    ring = async_mock_service(hass, "notify", "mobile_app_pixel_9a")
+    api = await _api(home)
+    result = await _call(api, "find", thing="my phone", ring=True)
+    assert result.data["ring_needs_yes"] and not ring
+    result = await _call(api, "find", thing="my phone", ring=True)
+    assert result.data["rang"] and len(ring) == 1
+
+
 async def test_find_my_device_button_first(home: Home) -> None:
     hass = home.hass
     await _with_app_phone(home)
@@ -134,8 +146,10 @@ async def test_find_my_device_button_first(home: Home) -> None:
     home.entity("button.keys_play_sound", "unknown", friendly_name="keys 🔑 Play sound")
     api = await _api(home)
     pressed = async_mock_service(hass, "button", "press")  # after her own button platform
-    await _call(api, "find", thing="phone", ring=True)  # no app here: Find My
+    await _call(api, "find", thing="phone", ring=True)  # asks first
+    await _call(api, "find", thing="phone", ring=True)  # the yes: Find My, no app here
     assert pressed[-1].data["entity_id"] == "button.pixel_9a_play_sound"
+    await _call(api, "find", thing="my keys")  # where are they: she offers to ring
     result = await _call(api, "find", thing="my keys", ring=True)
     assert result.data["thing"] == "keys" and pressed[-1].data["entity_id"] == "button.keys_play_sound"
     # A "GLaDOS ring" script beats the button.
@@ -143,6 +157,7 @@ async def test_find_my_device_button_first(home: Home) -> None:
     lr.async_get(hass).async_create("glados_ring")
     home.entity("script.ring_keys_loud", "off", labels={"glados_ring"}, friendly_name="keys")
     started = async_mock_service(hass, "script", "turn_on")
+    await _call(api, "find", thing="keys")
     await _call(api, "find", thing="keys", ring=True)
     assert started[-1].data["entity_id"] == "script.ring_keys_loud"
     assert (await _call(api, "find", thing="umbrella")).error
