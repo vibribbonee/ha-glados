@@ -55,9 +55,15 @@ def find_player(hass: HomeAssistant, name: str, area: str | None = None) -> str 
         return None
     from .tools_more import player_area  # a Music Assistant player takes its speaker's room
 
+    # What you hear: playing first; then a speaker or TV that is on without
+    # "playing" (a soundbar on the TV's HDMI while gaming, a TV on an input).
     playing = [s for s in players if s.state == "playing" and _can_set_volume(s)]
-    in_area = [s for s in playing if area and player_area(hass, s.entity_id) == area]
-    return (in_area or playing)[0].entity_id if (in_area or playing) else None
+    on = [s for s in players if s.state in ("on", "buffering") and _can_set_volume(s)]
+    for found in (playing, on):
+        in_area = [s for s in found if area and player_area(hass, s.entity_id) == area]
+        if in_area:
+            return in_area[0].entity_id
+    return (playing or on)[0].entity_id if (playing or on) else None
 
 
 def audible_player(hass: HomeAssistant, entity_id: str) -> str:

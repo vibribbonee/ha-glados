@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1
+
+### Fixed
+- **Volume finds a soundbar while you game.** "Make it louder", "change the volume to 30" with nothing playing music: a speaker or TV that is on (a soundbar on the TV's HDMI, a TV on an input) counts as what you hear, right after anything playing. Give the soundbar a room (its device's area) so she knows it is yours.
+
 ## 0.24.0
 
 ### New

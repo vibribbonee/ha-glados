@@ -292,3 +292,16 @@ def test_generic_words_name_no_device() -> None:
     for word in ("the music", "speaker", "it", "the sound", "Music"):
         assert plain_name(word) == "", word
     assert plain_name("the TV") == "the TV" and plain_name("Xiaomi") == "Xiaomi"
+
+
+async def test_volume_on_the_soundbar_while_gaming(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.soundbar", "on", area=home.bedroom, supported_features=4,
+                friendly_name="Q-Series Soundbar", volume_level=0.3, source="HDMI")
+    home.entity("media_player.office", "idle", area=home.office, supported_features=4, volume_level=0.5)
+    api = await _api(home)
+    vol = async_mock_service(hass, "media_player", "volume_set")
+    await _call(api, "set_volume", change="up")
+    assert vol[-1].data == {"entity_id": "media_player.soundbar", "volume_level": 0.4}
+    await _call(api, "set_volume", level=25)
+    assert vol[-1].data == {"entity_id": "media_player.soundbar", "volume_level": 0.25}
