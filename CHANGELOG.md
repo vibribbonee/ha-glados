@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0
+
+### New
+- **Print labels by voice.** "Print a label that says Spices", "print today's date", "print today's date and Soup" (the date on the first line, the text under it). Offered when the Brother label printer integration is set up; with more than one printer she uses the one in your room or asks which ("the tape printer", "the QL" work too).
+- **A sleep sensor per person.** "Sleep <name>": last night in hours, with when you went down and got up, the week's average and the last nights as attributes. A duration with long-term statistics, so a graph of your nights goes back further than the recorder's ten days.
+- **Considerate while someone sleeps.** While anyone at home is asleep (a night noted, not up yet), the optional talk waits everywhere else: idle and habit remarks, facility notices, comfort offers, repeat CO2 reminders. Reminders, alarms, leave times, first warnings and safety are still said.
+
+### Less repetitive
+- **Every pool of lines is worked through before one repeats**, instead of picking at random each time.
+- **What kind of day it is.** Weekday or weekend, the part of the day, today's calendar (Sinterklaasavond, the next appointment), the weather and, with a search agent, one world headline a day. Every other routine notice gets a fitting aside from the Announcer ("Weekend protocols do not suspend respiration."), and every other time her remark after the Announcer is written fresh with that day in mind, with her usual line as the fallback.
+
 ## 0.23.1
 
 ### Fixed: the morning report that never came

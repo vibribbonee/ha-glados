@@ -168,3 +168,26 @@ def test_glados_backs_up_a_real_warning() -> None:
             assert not re.search(r"ignore|nothing to worry|you're fine|open the", line.lower()), line
     announcer, _ = co2_announcement("Bedroom", 1499.6)
     assert "1500 parts per million" in announcer
+
+
+async def test_chatter_waits_while_someone_sleeps(home: Home) -> None:
+    from homeassistant.util import dt as dt_util
+    from custom_components.glados.memory import GladosMemory
+    hass = home.hass
+    async_mock_service(hass, "assist_satellite", "announce")
+    memory = GladosMemory(hass)
+    await memory.async_load()
+    hass.states.async_set("person.byte", "home", {"friendly_name": "byte", "user_id": "user-byte", "device_trackers": []})
+    memory.set("asleep person.byte", dt_util.now().isoformat())
+    announcer = Announcer(hass, FULL, memory)
+    remark = AnnounceRequest(facts="Idle.", voice="glados", glados_line="Idle.", area=home.office,
+                             ignore_schedule=True, chatter=True)
+    result = await announcer.async_announce(remark)
+    assert not result["spoken"] and result["reason"] == "Byte is asleep"
+    # What matters is still said.
+    reminder = AnnounceRequest(facts="Reminder: bins.", voice="announcer", area=home.office,
+                               ignore_schedule=True)
+    assert (await announcer.async_announce(reminder))["reason"] != "Byte is asleep"
+    # Up: the talk is back.
+    memory.set("up person.byte", dt_util.now().isoformat())
+    assert (await announcer.async_announce(remark))["reason"] != "Byte is asleep"

@@ -18,7 +18,8 @@ import asyncio
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+import random
 import re
 from typing import Any
 from urllib.parse import quote
@@ -55,6 +56,11 @@ QUIET_KEY = "quiet until"
 BUSY_STEP = 0.5  # seconds between checks while a satellite is still speaking
 BUSY_CHECKS = 120  # at most a minute
 
+
+SLEEP_AT_MOST = timedelta(hours=14)  # a night noted longer ago than this is not tonight
+ASIDE_CHANCE = 0.5  # a routine notice gets a line about today every other time
+FRESH_REMARK = 0.5  # her remark is written fresh with today's context every other time
+_ROUTINE = re.compile(r"^(notice|reminder|this is a repeat)", re.I)
 
 IN_PLAIN = ("This line was written for a sarcastic AI. Say only what is useful in it: the "
             "facts and what to do, plainly and kindly, with no joke. Short.")
@@ -95,6 +101,7 @@ class AnnounceRequest:
     awake: bool = False  # the person is known to be up: an alarm later is no reason for quiet
     awake_in_bed: bool = False  # in bed but plainly awake (lights, music, phone in hand)
     chime: bool = True  # the beep first; off when it follows something that already had one
+    chatter: bool = False  # optional talk (remarks, notices, repeats): not while someone sleeps
 
 
 def blocked_reason(
@@ -147,6 +154,7 @@ class Announcer:
         self.hass = hass
         self.options = {**DEFAULTS, **options}
         self.memory = memory  # for quiet mode; optional in tests
+        self.day: Any = None  # DayWatch: what kind of day it is (context.py)
         self._turn = asyncio.Lock()  # one announcement at a time: never talk over herself
         # What she said, or why she stayed quiet: newest first, for the sensor.
         self.history: deque[dict[str, Any]] = deque(maxlen=HISTORY)
@@ -237,6 +245,9 @@ class Announcer:
                 ctx, req.ignore_schedule, req.anywhere or bool(req.satellite), req.awake,
                 req.awake_in_bed,
             )
+        if not reason and req.chatter and (sleeper := self._someone_asleep(ctx)):
+            # Someone is asleep elsewhere in the house: the optional talk waits.
+            reason = f"{sleeper} is asleep"
         if (not reason and not req.wake and not req.satellite
                 and self.options.get(CONF_NEAR_ONLY, True) and ctx.verifiable and not ctx.sure):
             # Unprompted, she speaks only where someone surely is: not to a room a
@@ -256,6 +267,15 @@ class Announcer:
                 after = ""  # her remark on the Announcer is a joke; plain has none
             elif after:
                 after = await self.async_in_character(after, context)
+                if kind == CHARACTER_GLADOS and self.day is not None and random.random() < FRESH_REMARK:
+                    # Now and then a remark about today instead of the pool's line
+                    # (that line stays the fallback).
+                    day = await self.day.async_get()
+                    after = drop_repeat(await async_say(
+                        self.hass, self.options, f"The facility Announcer announced: {line}",
+                        task=("Reply to the Announcer in one short remark, tied to today if it "
+                              f"fits. Never repeat what it said. Notes: {day.notes()}"),
+                        context=context, fallback=after), line) or after
             elif req.glados_after:
                 # Written before anything plays, so she follows without a pause.
                 # The Announcer's line is the fact; her instruction is short and
@@ -272,6 +292,10 @@ class Announcer:
                     fallback="",
                 )
                 after = drop_repeat(after, line)
+            if (self.day is not None and not req.wake and _ROUTINE.match(line)
+                    and random.random() < ASIDE_CHANCE):
+                if aside := (await self.day.async_get()).aside():
+                    line = f"{line} {aside}"
             announcer = str(self.options[CONF_ANNOUNCER_VOICE] or "")
             if not self.options.get(CONF_ANNOUNCER, True):
                 # No Announcer: the main character says the fact, in its own voice,
@@ -305,6 +329,22 @@ class Announcer:
             parts.append((VOICE_GLADOS, {"message": line}))
         await self._scene(satellite, parts, opened=() if req.chime else (parts[0][0],))
         return {"spoken": True, "reason": "", "speech": line, "after": after, "area": ctx.area}
+
+    def _someone_asleep(self, ctx: RoomContext) -> str:
+        """The name of someone at home asleep (a night noted, not up yet), other than
+        those in this room, whose own rules apply. Empty when nobody is."""
+        if self.memory is None:
+            return ""
+        from .people import people_home  # people imports nothing from here
+        here = set(ctx.people)
+        now = dt_util.now()
+        for person in people_home(self.hass):
+            at = self.memory.stored_at(f"asleep {person.entity_id}")
+            up = self.memory.stored_at(f"up {person.entity_id}")
+            if (at is not None and now - at < SLEEP_AT_MOST and (up is None or up < at)
+                    and person.name not in here and person.name.capitalize() not in here):
+                return person.name.capitalize()
+        return ""
 
     async def async_in_character(self, line: str, context: Context | None = None) -> str:
         """A fixed GLaDOS line, said by the chosen character: as written for GLaDOS."""

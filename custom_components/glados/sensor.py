@@ -1,11 +1,15 @@
-"""Per-person bedtime and last call, as timestamp sensors for dashboards."""
+"""Per-person bedtime, last call and last night's sleep, as sensors for dashboards.
+
+The sleep sensor is a duration in hours with long-term statistics, so a graph
+of your nights goes back further than the recorder's ten days."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
@@ -13,8 +17,10 @@ from homeassistant.helpers.event import async_track_time_interval
 from .bedtime import bedtime_for
 from .const import DOMAIN
 from .people import Person, _person, real_people
+from .sleep import nights, spoken, week
 
 UPDATE_EVERY = timedelta(minutes=1)
+SLEEP_EVERY = timedelta(minutes=5)
 
 
 async def async_setup_entry(
@@ -25,7 +31,54 @@ async def async_setup_entry(
         [LastAnnouncementSensor(entry)]
         + [BedtimeSensor(entry, person, kind)
            for person in real_people(hass) for kind in ("bedtime", "last_call")]
+        + [SleepSensor(entry, person) for person in real_people(hass)]
     )
+
+
+class SleepSensor(SensorEntity):
+    """Last night's sleep for one person, with the week as attributes."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfTime.HOURS
+    _attr_suggested_display_precision = 1
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_icon = "mdi:sleep"
+
+    def __init__(self, entry: ConfigEntry, person: Person) -> None:
+        self._entry = entry
+        self._person = person.entity_id
+        self._attr_unique_id = f"{entry.entry_id}_sleep_{person.entity_id}"
+        self._attr_name = f"Sleep {person.name}"
+        self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}}
+
+    async def async_added_to_hass(self) -> None:
+        self._refresh()
+        self.async_on_remove(async_track_time_interval(self.hass, self._refresh, SLEEP_EVERY))
+
+    @callback
+    def _refresh(self, now: datetime | None = None) -> None:
+        memory = self._entry.runtime_data.memory
+        found = nights(memory, self._person)
+        if not found:
+            self._attr_native_value = None
+            self._attr_extra_state_attributes = {}
+            self.async_write_ha_state()
+            return
+        down, up = found[-1]
+        summary = week(memory, self._person)
+        self._attr_native_value = round((up - down).total_seconds() / 3600, 2)
+        self._attr_extra_state_attributes = {
+            "went_down": down.isoformat(),
+            "got_up": up.isoformat(),
+            "spoken": spoken(up - down),
+            "week_average": round(summary["asleep"].total_seconds() / 3600, 2) if summary else None,
+            "nights": [{"night": d.date().isoformat(), "went_down": d.strftime("%H:%M"),
+                        "got_up": u.strftime("%H:%M"), "hours": round((u - d).total_seconds() / 3600, 2)}
+                       for d, u in found],
+        }
+        self.async_write_ha_state()
 
 
 class LastAnnouncementSensor(SensorEntity):

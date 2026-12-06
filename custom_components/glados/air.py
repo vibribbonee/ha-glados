@@ -208,9 +208,9 @@ class AirWatch:
             return None
         if (settle := memory.age(f"settle {area}")) is not None and settle < SETTLE:
             return None  # just said good morning here: the air can wait a few minutes
-        result = await self.data.announcer.async_announce(
-            co2_request(style, area, room, ppm, reminder=is_reminder)
-        )
+        req = co2_request(style, area, room, ppm, reminder=is_reminder)
+        req.chatter = is_reminder  # the first warning matters; a repeat can wait for the sleeper
+        result = await self.data.announcer.async_announce(req)
         if result.get("spoken"):
             memory.set(key, level)
             memory.set(count_key, str(int(memory.get(count_key) or 0) + 1) if is_reminder else "0")

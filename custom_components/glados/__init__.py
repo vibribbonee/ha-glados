@@ -107,6 +107,7 @@ from .people import (
     routine_minutes,
 )
 from .rooms import describe
+from .context import DayWatch
 from .labels import ensure_labels
 from .setpieces import STYLE_ANNOUNCER, STYLE_GLADOS
 from .speech import clean_for_speech
@@ -219,6 +220,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     await memory.async_load()
     options = _options(entry)
     entry.runtime_data = GladosData(memory, Announcer(hass, options, memory), options)
+    entry.runtime_data.announcer.day = DayWatch(hass, entry.runtime_data)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     entry.async_on_unload(llm.async_register_api(hass, GladosAPI(hass, entry.runtime_data)))
     run = entry.runtime_data

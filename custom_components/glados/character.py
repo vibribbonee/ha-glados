@@ -251,7 +251,7 @@ class Character:
                 memory.set(f"fiddling {entity_id}", now.isoformat())  # once, said or not
                 line = fiddling_line(state.name, len(times))
                 # They just switched it on: awake and nearby, whatever the schedule.
-                return await self.data.announcer.async_announce(AnnounceRequest(
+                return await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
                     facts=line, voice=VOICE_GLADOS, area=area, glados_line=line,
                     ignore_schedule=True, awake=True, awake_in_bed=True))
         return None
@@ -286,7 +286,7 @@ class Character:
             return None
         self.data.memory.set(key, f"{today} {stage}")
         line = in_bed_line(stage, max(hours, 1))
-        return await self.data.announcer.async_announce(AnnounceRequest(
+        return await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
             facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line,
             awake=True, awake_in_bed=True))
 
@@ -307,7 +307,7 @@ class Character:
                             for e in label_entities(self.hass, LABEL_GLADOS))
             if not lights_on or ctx.in_bed or ctx.quiet or ctx.watching:
                 continue
-            result = await self.data.announcer.async_announce(AnnounceRequest(
+            result = await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
                 facts=LATE_NOTICE, voice=VOICE_ANNOUNCER, area=ctx.area, ignore_schedule=True,
                 awake=True))
             if result.get("spoken"):
@@ -325,7 +325,7 @@ class Character:
             lines = notice_lines(ctx.area_name, ctx.occupied_minutes // 60, ctx.outside)
             if not lines:
                 continue
-            result = await self.data.announcer.async_announce(AnnounceRequest(
+            result = await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
                 facts=random.choice(lines), voice=VOICE_ANNOUNCER, area=ctx.area))
             if result.get("spoken"):
                 self.data.memory.set("facility notice", now.isoformat())
@@ -363,7 +363,7 @@ class Character:
             line = strip_recited(line, facts)
             if not line:
                 return None
-            result = await self.data.announcer.async_announce(AnnounceRequest(
+            result = await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
                 facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line))
             if result.get("spoken"):
                 self.data.memory.set("idle remark", now.isoformat())

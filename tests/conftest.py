@@ -22,6 +22,13 @@ NOW = datetime(2026, 11, 27, 10, 0, tzinfo=dt_util.get_time_zone("Europe/Amsterd
 
 
 @pytest.fixture(autouse=True)
+def _no_chance(monkeypatch):
+    """Her random variety off in tests, so every line is predictable."""
+    monkeypatch.setattr("custom_components.glados.announce.ASIDE_CHANCE", 0)
+    monkeypatch.setattr("custom_components.glados.announce.FRESH_REMARK", 0)
+
+
+@pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Load custom_components/ in every test."""
     return

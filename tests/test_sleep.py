@@ -94,3 +94,32 @@ async def test_the_morning_says_the_week(home: Home, freezer) -> None:
     assert "You have been in suspension for 6 hours and 30 minutes." in result["speech"]
     assert "Weekly average: 6 hours" in result["speech"]
     assert "Tonight's bedtime is 01:30. The target remains 23:30." in result["speech"]
+
+
+async def test_sleep_sensor(home) -> None:
+    from datetime import timedelta
+    from homeassistant.setup import async_setup_component
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.glados.const import DOMAIN
+    from custom_components.glados.sleep import log_night
+    hass = home.hass
+    assert await async_setup_component(hass, "homeassistant", {})
+    entry = MockConfigEntry(domain=DOMAIN, title="GLaDOS", options={"chat_agent": "conversation.x"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    now = dt_util.now()
+    memory = entry.runtime_data.memory
+    for n in range(3):
+        down = now - timedelta(days=n + 1, hours=8)
+        log_night(memory, "person.nico", down, down + timedelta(hours=7, minutes=30))
+    sensor = next(s for s in hass.states.async_all("sensor") if s.entity_id.startswith("sensor.glados_sleep_nico"))
+    # It refreshes every few minutes; force one now.
+    from homeassistant.helpers import entity_platform
+    ent = next(e for p in entity_platform.async_get_platforms(hass, DOMAIN) if p.domain == "sensor"
+               for e in p.entities.values() if e.entity_id == sensor.entity_id)
+    ent._refresh()
+    state = hass.states.get(sensor.entity_id)
+    assert state.state == "7.5" and state.attributes["unit_of_measurement"] == "h"
+    assert state.attributes["week_average"] == 7.5 and len(state.attributes["nights"]) == 3

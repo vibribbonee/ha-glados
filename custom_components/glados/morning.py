@@ -198,6 +198,8 @@ class Mornings:
             lying = self._docked(person, dark=False)
             was = memory.get(key) == "yes"
             memory.set(key, "yes" if lying else "")
+            if was and not lying:
+                memory.set(f"up {person.entity_id}", now.isoformat())  # no longer asleep
             if (was and not lying and not person.away and person.entity_id not in pending
                     and not self._greeted(person, now)
                     and memory.stored_at(f"asleep {person.entity_id}") is not None):

@@ -20,6 +20,30 @@ from __future__ import annotations
 
 import random
 import re
+from collections import deque
+
+
+class _Fresh:
+    """random.choice that works through a pool before repeating a line.
+
+    Each pool remembers what it said last; a line comes back only after the
+    others have had their turn (so two lines alternate, five take turns)."""
+
+    def __init__(self) -> None:
+        self._said: dict[tuple, deque] = {}
+
+    def choice(self, pool):
+        items = tuple(pool)
+        if len(items) <= 1:
+            return items[0] if items else None
+        said = self._said.setdefault(items, deque(maxlen=len(items) - 1))
+        fresh = [i for i in items if i not in said] or list(items)
+        pick = random.choice(fresh)
+        said.append(pick)
+        return pick
+
+
+FRESH = _Fresh()
 
 CO2_STALE = 1000
 CO2_CRITICAL = 1500
@@ -148,7 +172,7 @@ def co2_announcement(
 ) -> tuple[str, str]:
     """The Announcer's line and GLaDOS's reply for this room and reading."""
     key = "reminder" if reminder else co2_level(ppm)
-    pick = (rng or random).choice
+    pick = (rng or FRESH).choice
     return pick(_ANNOUNCER[key]).format(room=room, ppm=round(ppm)), pick(_GLADOS[key])
 
 
@@ -157,7 +181,7 @@ def co2_glados_alone(
 ) -> str:
     """GLaDOS giving the warning herself, with the room, reading and window."""
     key = "reminder" if reminder else co2_level(ppm)
-    return (rng or random).choice(_GLADOS_ALONE[key]).format(room=room, ppm=round(ppm))
+    return (rng or FRESH).choice(_GLADOS_ALONE[key]).format(room=room, ppm=round(ppm))
 
 
 # Windows open in the cold. {window} is its name, {where} " in the Bedroom" or "",
@@ -227,7 +251,7 @@ def window_lines(
     rng: random.Random | None = None,
 ) -> tuple[str | None, str]:
     """(Announcer line or None, GLaDOS line) for an open window: open, fresh or empty."""
-    pick = (rng or random).choice
+    pick = (rng or FRESH).choice
     degrees = round(out)
     fmt = {
         "window": window,
@@ -271,7 +295,7 @@ def heat_leak_line(kind: str, device: str, window: str, out: float | None = None
     """GLaDOS on a heater (kind "heat") or cooler ("cool") running against an open window."""
     degrees = round(out) if out is not None else None
     there = f"{degrees} degree" if degrees in (1, -1) else f"{degrees} degrees"
-    return (rng or random).choice(_LEAK[kind]).format(
+    return (rng or FRESH).choice(_LEAK[kind]).format(
         device=device, window=window, out=there if degrees is not None else "the")
 
 
@@ -291,7 +315,7 @@ _HEAT_OFF = (
 def heat_off_line(device: str, window: str, minutes: int,
                   rng: random.Random | None = None) -> str:
     """GLaDOS, having switched the heating or cooling off against an open window."""
-    return (rng or random).choice(_HEAT_OFF).format(device=device, window=window,
+    return (rng or FRESH).choice(_HEAT_OFF).format(device=device, window=window,
                                                     minutes=minutes)
 
 
@@ -324,7 +348,7 @@ _FIRE_RISK = (
 
 def fire_risk_line(device: str, minutes: int, rng: random.Random | None = None) -> str:
     """GLaDOS on a fire-risk device left on past its limit."""
-    return (rng or random).choice(_FIRE_RISK).format(device=device, minutes=minutes)
+    return (rng or FRESH).choice(_FIRE_RISK).format(device=device, minutes=minutes)
 
 
 # Switching the same heater or cooler on again and again. {device}, {times}.
@@ -344,7 +368,7 @@ def fiddling_line(device: str, times: int, rng: random.Random | None = None) -> 
     """GLaDOS on someone switching the same heater or cooler on again and again."""
     nth = {3: "third", 4: "fourth", 5: "fifth", 6: "sixth"}.get(times, f"{times}th")
     count = {3: "three", 4: "four", 5: "five", 6: "six"}.get(times, str(times))
-    line = (rng or random).choice(_FIDDLING).format(device=device, times=nth, count=count)
+    line = (rng or FRESH).choice(_FIDDLING).format(device=device, times=nth, count=count)
     return line[0].upper() + line[1:]
 
 
@@ -374,7 +398,7 @@ _IN_BED = (
 def in_bed_line(stage: int, hours: int, rng: random.Random | None = None) -> str:
     """GLaDOS on someone awake in bed all day: stage 0, 1 or 2."""
     spoken = f"{hours} hour" if hours == 1 else f"{hours} hours"
-    return (rng or random).choice(_IN_BED[min(stage, 2)]).format(hours=spoken)
+    return (rng or FRESH).choice(_IN_BED[min(stage, 2)]).format(hours=spoken)
 
 
 # Alarms ringing in a room. {time} is the alarm time, {label} what it is for.
@@ -412,12 +436,12 @@ _ALARM_GLADOS = (
 def wake_lines(ring: int, time: str, rng: random.Random | None = None) -> tuple[str, str]:
     """Announcer and GLaDOS for the first, second or final wake-up ring (0, 1, 2)."""
     i = min(ring, len(_WAKE_ANNOUNCER) - 1)
-    return _WAKE_ANNOUNCER[i].format(time=time), (rng or random).choice(_WAKE_GLADOS[i])
+    return _WAKE_ANNOUNCER[i].format(time=time), (rng or FRESH).choice(_WAKE_GLADOS[i])
 
 
 def alarm_lines(time: str, label: str, rng: random.Random | None = None) -> tuple[str, str]:
     """A daytime alarm with a label."""
-    return _ALARM_ANNOUNCER.format(time=time, label=label), (rng or random).choice(_ALARM_GLADOS)
+    return _ALARM_ANNOUNCER.format(time=time, label=label), (rng or FRESH).choice(_ALARM_GLADOS)
 
 
 # Leaving the house. GLaDOS after "leave now": never improvised, never soft.
@@ -432,7 +456,7 @@ _LEAVE_GLADOS = (
 
 def leave_glados(rng: random.Random | None = None) -> str:
     """One remark after the Announcer says leave now."""
-    return (rng or random).choice(_LEAVE_GLADOS)
+    return (rng or FRESH).choice(_LEAVE_GLADOS)
 
 
 # Mornings. The Announcer opens with how long they slept; birthdays get their own.
@@ -484,7 +508,7 @@ _ROUND_AGE = "{age}. A round number. The only round thing about this year, I hop
 def birthday_line(name: str, town: str = "", rng: random.Random | None = None,
                   age: int | None = None) -> str:
     """One fixed birthday line, picked at random; with their age when it is known."""
-    pick = (rng or random).choice
+    pick = (rng or FRESH).choice
     lines = list(_BIRTHDAY) + ([_BIRTHDAY_TOWN] if town else [])
     line = pick(lines).format(name=name, town=town)
     if age:
@@ -511,7 +535,7 @@ _BIRTHDAY_NOTICE = (
 
 def birthday_opening(name: str, rng: random.Random | None = None) -> str:
     """The Announcer, before the song."""
-    return (rng or random).choice(_BIRTHDAY_OPENING).format(name=name)
+    return (rng or FRESH).choice(_BIRTHDAY_OPENING).format(name=name)
 
 
 def birthday_notice(names: list[str], rng: random.Random | None = None,
@@ -519,7 +543,7 @@ def birthday_notice(names: list[str], rng: random.Random | None = None,
     """The Announcer to someone else waking up on a birthday. `them`: their object pronoun."""
     who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     them = them if len(names) == 1 else "them"
-    return (rng or random).choice(_BIRTHDAY_NOTICE).format(name=who, them=them)
+    return (rng or FRESH).choice(_BIRTHDAY_NOTICE).format(name=who, them=them)
 
 
 # Bedtime. Fixed lines: the moment a small model goes soft.
@@ -539,7 +563,7 @@ _LAST_CALL_GLADOS = (
 
 
 def bedtime_glados(rng: random.Random | None = None) -> str:
-    return (rng or random).choice(_BEDTIME_GLADOS)
+    return (rng or FRESH).choice(_BEDTIME_GLADOS)
 
 
 def last_call_lines(by: str, hours: float, alarm: str,
@@ -547,7 +571,7 @@ def last_call_lines(by: str, hours: float, alarm: str,
     """The Announcer's last call and GLaDOS's sting."""
     h = f"{hours:g}"
     return (f"Last call. Be in bed by {by}. Otherwise, sleep will be under {h} hours before "
-            f"the {alarm} alarm.", (rng or random).choice(_LAST_CALL_GLADOS))
+            f"the {alarm} alarm.", (rng or FRESH).choice(_LAST_CALL_GLADOS))
 
 
 # Comfort: she offers heat or cool. The question must end in a clear yes or no.
@@ -591,7 +615,7 @@ COMFORT_NO_WORDS = [
 def comfort_lines(kind: str, t: float, room: str, device: str,
                   rng: random.Random | None = None) -> tuple[str, str, str]:
     """(question, reply to yes, reply to no) for heat or cool."""
-    pick = (rng or random).choice
+    pick = (rng or FRESH).choice
     fmt = {"t": round(t), "room": room, "device": device}
     return (pick(_COMFORT_ASK[kind]).format(**fmt), pick(_COMFORT_YES[kind]).format(**fmt),
             pick(_COMFORT_NO))
@@ -626,7 +650,7 @@ _WELCOME_GLADOS = (
 
 
 def welcome_glados(rng: random.Random | None = None) -> str:
-    return (rng or random).choice(_WELCOME_GLADOS)
+    return (rng or FRESH).choice(_WELCOME_GLADOS)
 
 
 # Appliances finishing. {name} is the appliance, {minutes} how long it ran.
@@ -644,7 +668,7 @@ def appliance_lines(name: str, minutes: int, rng: random.Random | None = None) -
     took = (f"{minutes // 60} hour{'s' if minutes // 60 != 1 else ''} and {minutes % 60} minutes"
             if minutes >= 60 else f"{minutes} minutes")
     return (f"Notice. The {name} has completed its cycle, after {took}. Please collect the "
-            "results.", (rng or random).choice(_APPLIANCE_GLADOS))
+            "results.", (rng or FRESH).choice(_APPLIANCE_GLADOS))
 
 
 # A 3D printer finishing or failing. {job}: the print's name, or "".
@@ -664,6 +688,6 @@ def printer_lines(job: str, failed: bool, rng: random.Random | None = None) -> t
     """The Announcer and GLaDOS when a 3D print finishes or fails."""
     what = f"The 3D print {job}" if job else "The 3D print"
     if failed:
-        return f"Notice. {what} has failed. Please check the printer.", (rng or random).choice(_PRINT_FAILED)
+        return f"Notice. {what} has failed. Please check the printer.", (rng or FRESH).choice(_PRINT_FAILED)
     return (f"Notice. {what} has finished. It is ready to take off the bed.",
-            (rng or random).choice(_PRINT_DONE))
+            (rng or FRESH).choice(_PRINT_DONE))
