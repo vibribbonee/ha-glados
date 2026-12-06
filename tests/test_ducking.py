@@ -74,3 +74,22 @@ async def test_off_at_zero(home: Home, freezer) -> None:
 async def test_stale_setting_is_dropped(home: Home) -> None:
     entry, _ = await setup(home.hass, {"visitors": ["person.nico"]})
     assert "visitors" not in entry.options
+
+
+async def test_volume_back_although_the_soundbar_rounded_it(home) -> None:
+    from pytest_homeassistant_custom_component.common import async_mock_service
+    from custom_components.glados.ducking import Ducking
+    hass = home.hass
+    home.entity("media_player.soundbar", "playing", area=home.bedroom, supported_features=4,
+                volume_level=0.35, friendly_name="Q-Series Soundbar")
+
+    class Data:
+        options = {"duck_volume": 2}
+    ducking = Ducking(hass, Data())
+    calls = async_mock_service(hass, "media_player", "volume_set")
+    await ducking.async_lower(home.bedroom, "assist_satellite.puck_3")
+    assert calls[-1].data["volume_level"] == 0.02
+    # The soundbar reports its own step, not exactly 2%.
+    hass.states.async_set("media_player.soundbar", "playing", {"volume_level": 0.04, "supported_features": 4})
+    assert await ducking.async_restore(home.bedroom) == ["media_player.soundbar"]
+    assert calls[-1].data["volume_level"] == 0.35

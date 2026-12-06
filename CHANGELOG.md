@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.2
+
+### Fixed, found living with her
+- **Good morning once, really.** A greeting is written to disk right away, and remembered for as long as Home Assistant runs, so a restart or reload just after it can't make her greet again with an older memory. A pending greeting is dropped when you were already greeted another way.
+- **No CO2 nagging with the window open.** While a window in that room is open, she says nothing about the air there ("the window remains closed" was wrong); when it is fresh again you still hear so.
+- **Volume back after she speaks.** Music turned down while a satellite listens or speaks comes back up even when the speaker rounded its volume to its own steps (a soundbar, a Cast group); before, a 2% that came back as 4% looked like your own change and stayed down.
+
 ## 0.26.1
 
 ### Fixed, found testing live

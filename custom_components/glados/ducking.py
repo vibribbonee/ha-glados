@@ -32,7 +32,7 @@ BUSY = ("listening", "processing", "responding")
 PLAYING = ("playing", "buffering")
 GIVE_BACK_AFTER = timedelta(seconds=1)  # a short gap between hearing you and answering
 NEVER_LONGER = timedelta(minutes=2)  # a satellite stuck "busy" does not keep the music down
-TOLERANCE = 0.005
+TOLERANCE = 0.03  # speakers round to their own volume steps (a soundbar, a Cast group)
 
 
 class Ducking:
@@ -139,8 +139,10 @@ class Ducking:
         for player, volume in self.lowered.pop(area, {}).items():
             state = self.hass.states.get(player)
             level = state.attributes.get("volume_level") if state else None
-            if not isinstance(level, (int, float)) or abs(level - self.level) > TOLERANCE:
+            if isinstance(level, (int, float)) and abs(level - self.level) > TOLERANCE:
                 continue  # someone set it themselves meanwhile: theirs
+            if state is None or state.state in ("unavailable", "unknown"):
+                continue
             try:
                 await self.hass.services.async_call(
                     "media_player", "volume_set", {"entity_id": player, "volume_level": volume},

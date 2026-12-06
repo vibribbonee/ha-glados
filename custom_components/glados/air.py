@@ -197,6 +197,8 @@ class AirWatch:
             return None
         if not occupied:
             return None
+        if ctx is not None and ctx.open_windows:
+            return None  # a window is already open: the air is being seen to, nothing to nag about
         count_key, dismissed_key = f"air reminders {area}", f"air dismissed {area}"
         if _RANK[level] > _RANK.get(before, 0):
             is_reminder = False  # worse than before: always said, dismissed or not

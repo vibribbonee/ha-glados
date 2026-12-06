@@ -218,3 +218,14 @@ async def test_her_reply_waits_for_a_busy_satellite(home: Home) -> None:
             facts="Reminder.", voice="announcer", glados_line="Noted.", ignore_schedule=True,
             satellite="assist_satellite.puck_3"))
     assert order == ["play", "play"] and sleeps == 2
+
+
+async def test_no_co2_nagging_with_the_window_open(home: Home) -> None:
+    from custom_components.glados.rooms import describe
+    watch = await _watch(home.hass)
+    async_mock_service(home.hass, "assist_satellite", "announce")
+    home.hass.states.async_set("binary_sensor.bedroom_window", "on",
+                               {"device_class": "window", "friendly_name": "Bedroom window"})
+    ctx = describe(home.hass, home.bedroom)
+    assert await watch.async_check_room(home.bedroom, "Bedroom", 1300, True, "announcer",
+                                        timedelta(minutes=30), ctx) is None

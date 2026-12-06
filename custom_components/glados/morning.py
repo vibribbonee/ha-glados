@@ -77,6 +77,7 @@ CHECK_EVERY = timedelta(seconds=30)
 WAIT_FOR_UP = timedelta(minutes=45)
 AFTER_ALARM = timedelta(minutes=2)
 LIGHT_WAIT_MINUTES = 120
+GREETED_RUN = "glados_greeted_today"  # hass.data: greeted, for as long as Home Assistant runs
 SETTLE_AFTER_GREETING = timedelta(minutes=3)
 LABEL_WAKEUP = "glados_wakeup"
 _CHARGER = re.compile(r"^sensor\..*charger_type$")
@@ -318,6 +319,8 @@ class Mornings:
                 keep[entity_id] = info
                 continue
             person = next((p for p in all_people(self.hass) if p.entity_id == entity_id), None)
+            if person and self._greeted(person, now):
+                continue  # greeted another way already: once a day
             if person and (result := await self.async_greet(person, info["area"] or None)):
                 said.append(result)
                 if not result.get("spoken"):
@@ -355,6 +358,9 @@ class Mornings:
     # The greeting -------------------------------------------------------------
 
     def _greeted(self, person: Person, now: datetime) -> bool:
+        today = now.date().isoformat()
+        if self.hass.data.setdefault(GREETED_RUN, {}).get(person.entity_id) == today:
+            return True  # kept for this run too: a reload with older memory can't greet twice
         at = self.data.memory.stored_at(f"greeted {person.entity_id}")
         return at is not None and dt_util.as_local(at).date() == now.date()
 
@@ -453,7 +459,9 @@ class Mornings:
                                 ignore_schedule=True, satellite=satellite or ""), context)
         if result.get("spoken"):
             self.data.memory.set(f"greeted {person.entity_id}", now.isoformat())
+            self.hass.data.setdefault(GREETED_RUN, {})[person.entity_id] = now.date().isoformat()
             if area := result.get("area") or area:
                 self.data.memory.set(f"settle {area}", now.isoformat())
+            await self.data.memory.async_flush()  # on disk now: a restart must not undo it
             self.data.memory.forget(f"asleep {person.entity_id}")
         return {**result, "person": person.entity_id}
