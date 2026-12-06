@@ -240,7 +240,14 @@ def describe(
         and not _BED.search(e)
     ]
     if since:
-        ctx.occupied_minutes = int(round((now - min(since)).total_seconds() / 60))
+        start = min(since)
+        # A bedroom's presence sensor stays on all night: time in the room counts
+        # from getting out of bed, so sleep is never "stationary for 17 hours".
+        up = [st.last_changed for e in ents if e.startswith("binary_sensor.") and _BED.search(e)
+              and (st := hass.states.get(e)) is not None and st.state == "off"]
+        if up and max(up) > start:
+            start = max(up)
+        ctx.occupied_minutes = int(round((now - start).total_seconds() / 60))
     ctx.occupied = ctx.occupied_minutes >= 0 or bool(ctx.people)
 
     # Surely someone here: a presence sensor sees them, or a room tracker has held.

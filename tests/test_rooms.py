@@ -97,3 +97,14 @@ async def test_no_one_home_falls_back_to_presence(home: Home) -> None:
     ctx = describe(home.hass, None, SCHEDULE)
     assert ctx.area == home.bedroom
     assert ctx.people == []
+
+
+async def test_sleep_is_not_time_spent_sitting(home: Home, freezer) -> None:
+    from datetime import timedelta
+    hass = home.hass
+    hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
+    hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    freezer.tick(timedelta(hours=9))  # the night
+    hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
+    freezer.tick(timedelta(minutes=30))
+    assert describe(hass, home.bedroom, SCHEDULE).occupied_minutes == 30

@@ -300,6 +300,8 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
                 problems.append(f"{when:%Y-%m-%d %H:%M}: talking in the night: {text[:90]}")
             if "remains closed" in text and when in window_times:
                 problems.append(f"{when:%Y-%m-%d %H:%M}: says the window is closed while it is open")
+            if (st := re.search(r"stationary in the \w+ for (\d+) hours", text)) and int(st.group(1)) > 10:
+                problems.append(f"{when:%Y-%m-%d %H:%M}: sleep counted as sitting: {text[:80]}")
             m = re.search(r"Tomorrow is \w+ (\d+) (\w+)", text)
             if m:
                 expect = (when + timedelta(days=0 if when.hour < 5 else 1))

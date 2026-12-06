@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.4
+
+### Fixed, found by a simulated year
+- **Sleep is not sitting still.** "You have been stationary in the Bedroom for 17 hours" on a Sunday afternoon counted the night: a bedroom's presence sensor stays on while you sleep. Time in a room with a bed sensor now counts from getting out of bed.
+
+A full simulated year (365 days, 33 restarts, a holiday away, a birthday, both daylight-saving changes, Sinterklaas and Christmas) otherwise came out clean: one good morning on every day at home and none while away, no talk in the night, no repeats within the hour, no wrong "tomorrow".
+
 ## 0.26.3
 
 ### Fixed
