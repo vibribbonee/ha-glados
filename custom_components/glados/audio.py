@@ -63,7 +63,18 @@ def find_player(hass: HomeAssistant, name: str, area: str | None = None) -> str 
         in_area = [s for s in found if area and player_area(hass, s.entity_id) == area]
         if in_area:
             return in_area[0].entity_id
-    return (playing or on)[0].entity_id if (playing or on) else None
+    if playing or on:
+        return (playing or on)[0].entity_id
+    # Nothing playing in a way she can see: in this room, the soundbar or TV (a Cast
+    # soundbar shows "idle" or "off" while the console plays through HDMI).
+    if area:
+        sound = [s for s in players if s.state not in ("unavailable", "unknown")
+                 and _can_set_volume(s) and player_area(hass, s.entity_id) == area
+                 and ("soundbar" in s.name.lower() or s.attributes.get("device_class") == "tv")]
+        sound.sort(key=lambda s: "soundbar" not in s.name.lower())  # the soundbar is what you hear
+        if sound:
+            return sound[0].entity_id
+    return None
 
 
 def audible_player(hass: HomeAssistant, entity_id: str) -> str:

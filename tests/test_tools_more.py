@@ -305,3 +305,13 @@ async def test_volume_on_the_soundbar_while_gaming(home: Home) -> None:
     assert vol[-1].data == {"entity_id": "media_player.soundbar", "volume_level": 0.4}
     await _call(api, "set_volume", level=25)
     assert vol[-1].data == {"entity_id": "media_player.soundbar", "volume_level": 0.25}
+
+
+async def test_volume_on_an_idle_cast_soundbar_when_nothing_plays(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.q_series_soundbar", "off", area=home.bedroom, supported_features=4,
+                friendly_name="Q-Series Soundbar", volume_level=0.2)
+    api = await _api(home)
+    vol = async_mock_service(hass, "media_player", "volume_set")
+    await _call(api, "set_volume", change="up")
+    assert vol[-1].data["entity_id"] == "media_player.q_series_soundbar"

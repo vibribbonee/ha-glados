@@ -21,7 +21,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_CHAT_AGENT, CONF_HOME_TOWN, CONF_PERSONALITY, DEFAULTS, DOMAIN
+from .announce import AnnounceRequest
+from .const import (
+    CONF_ANNOUNCER,
+    CONF_ANNOUNCER_VOICE,
+    CONF_CHAT_AGENT,
+    CONF_HOME_TOWN,
+    CONF_PERSONALITY,
+    DEFAULTS,
+    DOMAIN,
+    VOICE_ANNOUNCER,
+)
 from .prompts import persona
 from .speech import clean_for_speech
 
@@ -29,8 +39,8 @@ from .speech import clean_for_speech
 _LOGGER = logging.getLogger(__name__)
 BRAIN_TIMEOUT = 45  # seconds: a chat agent that hangs is treated as down
 LOCAL_AGENT = "conversation.home_assistant"
-OFFLINE = ("My brain is offline right now. Simple things still work: lights, timers, "
-           "the time. Everything else will have to wait.")
+OFFLINE = ("Notice. The central core is currently unavailable. Basic facility functions "
+           "remain operational: lights, timers and the time. Please stand by.")
 
 
 def _failed(result: ConversationResult, local_agent: bool = False) -> bool:
@@ -112,6 +122,22 @@ class GladosAgent(conversation.ConversationEntity):
             local = None
         if local is not None and not _failed(local, local_agent=True):
             return clean_result(local)
+        return self._offline(user_input)
+
+    def _offline(self, user_input: ConversationInput) -> ConversationResult:
+        """The Announcer says the core is down, in its own voice, on that satellite."""
+        opts = self.options
+        data = getattr(self._entry, "runtime_data", None)
+        if (user_input.satellite_id and data is not None and opts.get(CONF_ANNOUNCER, True)
+                and opts.get(CONF_ANNOUNCER_VOICE)):
+            self.hass.async_create_background_task(
+                data.announcer.async_announce(AnnounceRequest(
+                    facts=OFFLINE, voice=VOICE_ANNOUNCER, satellite=user_input.satellite_id,
+                    wake=True)),  # waits until the satellite has finished its turn
+                "glados offline notice")
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech("")
+            return ConversationResult(response, user_input.conversation_id)
         return self._error(user_input, OFFLINE)
 
     async def async_process(self, user_input: ConversationInput) -> ConversationResult:

@@ -125,4 +125,4 @@ async def test_brain_offline_falls_back_to_home_assistant(hass: HomeAssistant) -
     result = await conversation.async_converse(
         hass, "what is the meaning of life", None, Context(), agent_id="conversation.glados")
     speech = result.response.speech["plain"]["speech"]
-    assert "brain is offline" in speech  # nothing simple to fall back on: said plainly
+    assert "central core is currently unavailable" in speech  # nothing simple to fall back on

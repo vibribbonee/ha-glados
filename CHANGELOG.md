@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.2
+
+### Changed
+- **The Announcer says when her brain is down**, in its own voice and with its chimes, on the satellite you spoke to: "Notice. The central core is currently unavailable. Basic facility functions remain operational: lights, timers and the time. Please stand by." Typed requests get the same line as text.
+
+### Fixed
+- **Volume while gaming.** With nothing playing, "make it louder" goes to the soundbar or TV in your room, even when a Cast soundbar shows "off" or "idle" because the console plays through HDMI.
+
 ## 0.25.1
 
 ### Fixed
