@@ -5,6 +5,7 @@ What GLaDOS should do next, in order. Every item works for any number of rooms, 
 ## Core
 
 - [x] **Sleep coach** (0.12.0). A sleep log per person from what she already sees (phone on the charger, bed sensor, the morning greeting). Bedtime nudges aim 15 minutes earlier than the recent average, never earlier than the real target (alarm minus sleep goal), so a 2 a.m. habit walks back instead of being ignored. The morning greeting says last night and this week.
+- [ ] **Bed sensor offline: fall back.** When a bed sensor is unavailable (an ESPHome board dropping off Wi-Fi), "in bed" falls back to the phone on its wireless charger and the room being dark, instead of reading "unavailable" as "up". Mentioned once, like any device that keeps dropping off.
 - [ ] **Device health.** A safety sensor (smoke, gas, leak) or a voice satellite offline for a while: a push. A sensor frozen on one value for days counts as broken (a dead thermometer looked fine for 11 months). A device that keeps dropping off the network: mentioned once.
 - [ ] **Learned rhythm.** Usual leave and return times per weekday, kept in her own memory (the recorder forgets after 10 days), offered as leave reminders without setting anything.
 - [ ] **Night-air report.** CO2 during the night in the morning greeting; a push when she cannot speak.
