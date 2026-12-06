@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.1
+
+### Fixed: the morning report that never came
+On a morning woken by a sunrise light, with the phone alarm turned off before it rang, the greeting never came: the light had used up "the first light of the morning" while you were still in bed, and an alarm she only notices when it rings never rang.
+- **Getting up is the morning.** Out of bed, or the phone off its wireless charger, after a night she noted: she greets you, whatever woke you.
+- **A light that comes on while you're still in bed** (a sunrise light) waits for you to get up, up to two hours, instead of being spent.
+- **A greeting held back** (a dark bedroom where someone may be asleep, a video) is tried again until it is said, instead of dropped.
+- **A restart in the morning** no longer counts lights that are already on as just switched on.
+- **The air waits.** CO2 reminders in that room hold off for three minutes after the good morning, instead of following it in the same second.
+
+### Fixed: "Tomorrow is 7 December" at 00:06 on the 6th
+Until 05:00 it is still last night: at bedtime after midnight, "tomorrow" is the day about to start (the briefing, tomorrow's calendar line, the forecast), and so is "remind me tomorrow".
+
 ## 0.23.0
 
 ### New: music by voice, through Music Assistant

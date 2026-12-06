@@ -174,3 +174,50 @@ def test_a_reply_that_reads_the_notes_back_is_cut() -> None:
     line = "Room: Bedroom, occupied 21 min. Still hiding from mushrooms, I see."
     assert strip_recited(line, facts) == "Still hiding from mushrooms, I see."
     assert strip_recited("File: Nico hates mushrooms.", facts) == ""
+
+
+async def test_sunrise_light_and_an_alarm_turned_off_early(home: Home, freezer) -> None:
+    # The light fades on while still in bed, the alarm is turned off before it
+    # rings: getting up is still the morning.
+    hass = home.hass
+    phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
+    home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
+    mornings, said = await _mornings(home)
+    hass.states.async_set("light.bedroom_main", "off")
+    freezer.move_to(WAKE - timedelta(hours=7))
+    hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
+    hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    await mornings.async_tick()
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
+        freezer.move_to(WAKE - timedelta(minutes=20))
+        await mornings.async_tick()
+        hass.states.async_set("light.bedroom_main", "on")  # the sunrise light, in bed
+        assert await mornings.async_tick() == []
+        freezer.move_to(WAKE - timedelta(minutes=5))
+        assert await mornings.async_tick() == []  # still in bed
+        # Up: the phone off the charger, out of bed. The alarm never rang.
+        hass.states.async_set("sensor.pixel_9a_charger_type", "none")
+        hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
+        [greeting] = await mornings.async_tick()
+    assert "You have been in suspension" in greeting["speech"]
+
+
+async def test_getting_up_is_the_morning(home: Home, freezer) -> None:
+    hass = home.hass
+    phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
+    home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
+    mornings, said = await _mornings(home)
+    hass.states.async_set("light.bedroom_main", "off")  # no light: getting up alone
+    freezer.move_to(WAKE - timedelta(hours=8))
+    hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
+    await mornings.async_tick()
+    freezer.move_to(WAKE)
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
+        await mornings.async_tick()
+        hass.states.async_set("sensor.pixel_9a_charger_type", "none")
+        hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
+        [held] = await mornings.async_tick()
+        assert not held["spoken"]  # still dark: someone may be asleep
+        hass.states.async_set("light.bedroom_main", "on")
+        greetings = [g for g in await mornings.async_tick() if g.get("spoken")]
+    assert "suspension for 8 hours" in greetings[0]["speech"]

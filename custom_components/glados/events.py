@@ -33,6 +33,7 @@ from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest
 from .briefing import delivery_calendars
+from .dates import coming_day
 from .const import CONF_EVENT_LEAD, CONF_EVENT_TRAVEL, CONF_TOMORROW_AT_BEDTIME, VOICE_ANNOUNCER
 from .people import Person, names_of, people_home, person_area, phones, real_people
 
@@ -214,7 +215,8 @@ async def tomorrow_line(hass: HomeAssistant, options: dict[str, Any], person: Pe
     events that ask for it ("remind night before"). "no reminder" leaves one out.
     """
     everyone = bool(options.get(CONF_TOMORROW_AT_BEDTIME, True))
-    start = dt_util.start_of_local_day() + timedelta(days=1)
+    day = coming_day()
+    start = dt_util.start_of_local_day(day)
     skip = set(delivery_calendars(hass))
     calendars = [s.entity_id for s in hass.states.async_all("calendar")
                  if s.state not in ("unavailable", "unknown") and s.entity_id not in skip

@@ -30,6 +30,17 @@ def parse_time(value: str | time | None) -> time | None:
     return time(hour, minute)
 
 
+NIGHT_ENDS = 5  # until 05:00 it is still last night: "tomorrow" is the day about to start
+
+
+def coming_day(now: datetime | None = None) -> date:
+    """The day ahead, as people mean "tomorrow": after midnight, still tonight's tomorrow.
+
+    At 00:06 on the 6th, "tomorrow" is the 6th, not the 7th."""
+    now = now or dt_util.now()
+    return now.date() if now.hour < NIGHT_ENDS else now.date() + timedelta(days=1)
+
+
 def resolve_date(day: str | None, now: datetime | None = None) -> date:
     """The date meant by today, tomorrow, a weekday or YYYY-MM-DD.
 
@@ -38,7 +49,7 @@ def resolve_date(day: str | None, now: datetime | None = None) -> date:
     now = now or dt_util.now()
     d = (day or "").strip().lower()
     if d == "tomorrow":
-        return now.date() + timedelta(days=1)
+        return coming_day(now)
     if d in WEEKDAYS:
         return now.date() + timedelta(days=(WEEKDAYS.index(d) - now.weekday()) % 7)
     if _ISO_DATE.match(d):

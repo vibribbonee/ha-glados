@@ -51,3 +51,12 @@ def test_keeps_ordinary_punctuation_and_apostrophes() -> None:
 
 def test_empty() -> None:
     assert clean("") == ""
+
+
+def test_tomorrow_after_midnight_is_the_coming_day() -> None:
+    from datetime import date, datetime
+    from custom_components.glados.dates import coming_day, resolve_date
+    assert coming_day(datetime(2026, 12, 6, 0, 6)) == date(2026, 12, 6)
+    assert coming_day(datetime(2026, 12, 5, 23, 50)) == date(2026, 12, 6)
+    assert coming_day(datetime(2026, 12, 6, 9, 0)) == date(2026, 12, 7)
+    assert resolve_date("tomorrow", datetime(2026, 12, 6, 0, 30)) == date(2026, 12, 6)

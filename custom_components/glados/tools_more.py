@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 import probatio as p
 
 from .briefing import _forecast, _weather_line
+from .dates import coming_day
 from .const import CONF_SEARCH_AGENT
 from .registry import area_of, device_of
 
@@ -210,7 +211,7 @@ def _tools():
         parameters = p.Schema({p.Optional("day", default="today"): p.In(["today", "tomorrow"])})
 
         async def run(self, hass, args, llm_context):
-            day = dt_util.now().date() + timedelta(days=1 if args["day"] == "tomorrow" else 0)
+            day = coming_day() if args["day"] == "tomorrow" else dt_util.now().date()
             f = await _forecast(hass, day)
             if f is None:
                 return _error("No forecast: there is no weather entity, or it has none.")

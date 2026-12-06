@@ -35,7 +35,7 @@ from .const import (
     CONF_ROUTINE_MINUTES,
     LABEL_GLADOS,
 )
-from .dates import spoken_date
+from .dates import coming_day, spoken_date
 from .people import (
     Person,
     all_people,
@@ -283,8 +283,9 @@ async def async_facts(
     """The briefing as plain, correct facts."""
     now = dt_util.now()
     midnight = dt_util.start_of_local_day(now) + timedelta(days=1)
-    day = now.date() if morning else midnight.date()
-    start, end = (now, midnight) if morning else (midnight, midnight + timedelta(days=1))
+    day = now.date() if morning else coming_day(now)
+    ahead = dt_util.start_of_local_day(day)
+    start, end = (now, midnight) if morning else (ahead, ahead + timedelta(days=1))
     people = (people_in_area(hass, area) if area else []) or people_home(hass)
     default_routine = int(options.get(CONF_ROUTINE_MINUTES, 35))
 

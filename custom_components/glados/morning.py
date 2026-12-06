@@ -76,6 +76,8 @@ if TYPE_CHECKING:
 CHECK_EVERY = timedelta(seconds=30)
 WAIT_FOR_UP = timedelta(minutes=45)
 AFTER_ALARM = timedelta(minutes=2)
+LIGHT_WAIT_MINUTES = 120
+SETTLE_AFTER_GREETING = timedelta(minutes=3)
 LABEL_WAKEUP = "glados_wakeup"
 _CHARGER = re.compile(r"^sensor\..*charger_type$")
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
@@ -143,7 +145,7 @@ class Mornings:
     def __init__(self, hass: HomeAssistant, data: GladosData) -> None:
         self.hass = hass
         self.data = data
-        self._lights_on: set[str] = set()
+        self._lights_on: set[str] | None = None  # None: not looked yet (just started)
 
     @callback
     def start(self) -> CALLBACK_TYPE:
@@ -160,12 +162,50 @@ class Mornings:
         self._note_sleep(now)
         said: list[dict[str, Any]] = []
         if _morning(now):
+            self._got_up(now)
             await self._alarms_now(now)
             said += await self._greet_pending(now)
             said += await self._lights_mornings(now)
         return said
 
     # The night ---------------------------------------------------------------
+
+    def _docked(self, person: Person, dark: bool = True) -> bool:
+        """Their phone on a wireless charger, or in bed (dark, for the night).
+
+        A phone is the device with an alarm sensor: a watch or an earbuds case on
+        its own pad is not going to bed."""
+        room = describe(self.hass, person_area(self.hass, person), None)
+        docked = room.in_bed and (room.dark_bedroom or not dark)
+        for d in tracker_devices(self.hass, person):
+            ents = device_entities(self.hass, d)
+            if any(_NEXT_ALARM.match(e) for e in ents):
+                docked = docked or any(
+                    _CHARGER.match(e) and self.hass.states.is_state(e, "wireless")
+                    for e in ents)
+        return docked
+
+    def _got_up(self, now: datetime) -> None:
+        """Out of bed or the phone off its charger after a noted night: greet them.
+
+        Whatever woke them (an alarm, a sunrise light, nothing at all), getting up
+        is the morning. Waits a minute, then until they are out of bed."""
+        memory = self.data.memory
+        pending = self._pending()
+        changed = False
+        for person in all_people(self.hass):
+            key = f"lying {person.entity_id}"
+            lying = self._docked(person, dark=False)
+            was = memory.get(key) == "yes"
+            memory.set(key, "yes" if lying else "")
+            if (was and not lying and not person.away and person.entity_id not in pending
+                    and not self._greeted(person, now)
+                    and memory.stored_at(f"asleep {person.entity_id}") is not None):
+                area = person_area(self.hass, person) or ""
+                pending[person.entity_id] = {"at": (now - AFTER_ALARM).isoformat(), "area": area}
+                changed = True
+        if changed:
+            self._save_pending(pending)
 
     def _note_sleep(self, now: datetime) -> None:
         if 5 <= now.hour < 20:
@@ -174,17 +214,7 @@ class Mornings:
         for person in all_people(self.hass):
             if person.away:
                 continue
-            # Their phone on a wireless charger: a phone is the device with an alarm
-            # sensor. A watch or an earbuds case on its own pad is not going to bed.
-            # In bed (a bed sensor in their room) with the room dark counts too.
-            room = describe(self.hass, person_area(self.hass, person), None)
-            docked = room.in_bed and room.dark_bedroom
-            for d in tracker_devices(self.hass, person):
-                ents = device_entities(self.hass, d)
-                if any(_NEXT_ALARM.match(e) for e in ents):
-                    docked = docked or any(
-                        _CHARGER.match(e) and self.hass.states.is_state(e, "wireless")
-                        for e in ents)
+            docked = self._docked(person)
             key = f"asleep {person.entity_id}"
             last = memory.age(key)
             if docked and (last is None or last > timedelta(minutes=20)) and not memory.get(f"docked {person.entity_id}"):
@@ -280,7 +310,7 @@ class Mornings:
         said, keep = [], {}
         for entity_id, info in pending.items():
             at = dt_util.parse_datetime(info["at"])
-            if now - at > WAIT_FOR_UP:
+            if now - at > timedelta(minutes=int(info.get("wait") or WAIT_FOR_UP.seconds // 60)):
                 continue  # never got up, or slept through: no greeting
             if now - at < AFTER_ALARM or describe(self.hass, info["area"] or None, None).in_bed:
                 keep[entity_id] = info
@@ -288,6 +318,8 @@ class Mornings:
             person = next((p for p in all_people(self.hass) if p.entity_id == entity_id), None)
             if person and (result := await self.async_greet(person, info["area"] or None)):
                 said.append(result)
+                if not result.get("spoken"):
+                    keep[entity_id] = info  # held back (a dark room, a video): try again
         self._save_pending(keep)
         return said
 
@@ -295,6 +327,9 @@ class Mornings:
         """No alarm: the first real light on in the room someone is in."""
         lights = {e for e in label_entities(self.hass, LABEL_GLADOS) if e.startswith("light.")}
         on_now = {e for e in lights if self.hass.states.is_state(e, "on")}
+        if self._lights_on is None:  # just started: lights already on were not just switched on
+            self._lights_on = on_now
+            return []
         switched_on, self._lights_on = on_now - self._lights_on, on_now
         if not switched_on:
             return []
@@ -304,7 +339,14 @@ class Mornings:
             if (person.home and area and not self._greeted(person, now)
                     and person.entity_id not in self._pending()
                     and any(area_of(self.hass, e) == area for e in switched_on)):
-                if result := await self.async_greet(person, area):
+                if describe(self.hass, area, None).in_bed:
+                    # A sunrise light while they're still in bed: the morning starts
+                    # when they get up, within two hours.
+                    pending = self._pending()
+                    pending[person.entity_id] = {"at": now.isoformat(), "area": area,
+                                                 "wait": LIGHT_WAIT_MINUTES}
+                    self._save_pending(pending)
+                elif result := await self.async_greet(person, area):
                     said.append(result)
         return said
 
@@ -409,5 +451,7 @@ class Mornings:
                                 ignore_schedule=True, satellite=satellite or ""), context)
         if result.get("spoken"):
             self.data.memory.set(f"greeted {person.entity_id}", now.isoformat())
+            if area := result.get("area") or area:
+                self.data.memory.set(f"settle {area}", now.isoformat())
             self.data.memory.forget(f"asleep {person.entity_id}")
         return {**result, "person": person.entity_id}

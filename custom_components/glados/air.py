@@ -125,6 +125,9 @@ def _open_since(state: State) -> datetime:
     return state.last_changed
 
 
+SETTLE = timedelta(minutes=3)
+
+
 class AirWatch:
     """Checks the rooms' air and windows, and warns."""
 
@@ -203,6 +206,8 @@ class AirWatch:
             is_reminder = True
         else:
             return None
+        if (settle := memory.age(f"settle {area}")) is not None and settle < SETTLE:
+            return None  # just said good morning here: the air can wait a few minutes
         result = await self.data.announcer.async_announce(
             co2_request(style, area, room, ppm, reminder=is_reminder)
         )
