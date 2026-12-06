@@ -264,6 +264,10 @@ class AirWatch:
             return None
         if ctx.co2 is not None and ctx.co2 >= CO2_STALE:
             return None  # the window is doing its job
+        if (self.data.memory.get(f"air {ctx.area}") or "fine") != "fine":
+            # Still airing out after a CO2 warning: "fresh again, close the window"
+            # comes when it is done, so nothing about the window until then.
+            return None
         for entity_id in ctx.windows:
             if (state := self._long_open(entity_id)) is None:
                 continue

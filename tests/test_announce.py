@@ -83,6 +83,7 @@ async def test_glados_voice_rewrites_and_chimes_in(home: Home) -> None:
 async def test_quiet_rules(home: Home) -> None:
     hass = home.hass
     announcer, calls = _announcer(home)
+    hass.states.async_set("sun.sun", "below_horizon")  # night: a dark bedroom is dark
 
     hass.states.async_set("schedule.glados_may_speak_up", "off")
     result = await announcer.async_announce(AnnounceRequest(facts="x", voice="announcer"))

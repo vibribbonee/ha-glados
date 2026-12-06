@@ -37,8 +37,14 @@ async def test_another_room_has_no_people(home: Home) -> None:
 
 async def test_dark_bedroom_counts_as_sleeping(home: Home) -> None:
     home.hass.states.async_set("light.bedroom_main", "off")
+    home.hass.states.async_set("sun.sun", "below_horizon")
     ctx = describe(home.hass, home.bedroom, SCHEDULE)
     assert ctx.dark_bedroom and ctx.sleeping
+    # Daylight with the lights off is not a dark bedroom; a light sensor decides when there is one.
+    home.hass.states.async_set("sun.sun", "above_horizon")
+    assert not describe(home.hass, home.bedroom, SCHEDULE).dark_bedroom
+    home.entity("sensor.bedroom_light_level", "3", area=home.bedroom, device_class="illuminance")
+    assert describe(home.hass, home.bedroom, SCHEDULE).dark_bedroom  # curtains shut
 
 
 async def test_bed_sensor(home: Home) -> None:

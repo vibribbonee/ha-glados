@@ -185,6 +185,25 @@ def _before_alarm(
     return min(today).strftime("%H:%M") if today else ""
 
 
+DARK_LUX = 15
+
+
+def _really_dark(hass: HomeAssistant, area: str, ents: list[str], now: datetime) -> bool:
+    """Lights off only means "people may be asleep" when the room is dark: a light
+    sensor in the room says so, or, without one, the sun is down. A bedroom on a
+    sunny Saturday morning with the lights off is not a bedroom full of sleepers."""
+    lux = [v for e in ents if e.startswith("sensor.")
+           and (st := hass.states.get(e)) is not None
+           and st.attributes.get("device_class") == "illuminance"
+           and (v := _number(st)) is not None]
+    if lux:
+        return min(lux) < DARK_LUX
+    if (sun := hass.states.get("sun.sun")) is not None:
+        return sun.state == "below_horizon"
+    local = dt_util.as_local(now)
+    return local.hour >= 20 or local.hour < 8
+
+
 def is_bedroom(hass: HomeAssistant, area: str) -> bool:
     """A bedroom: labelled glados_bedroom (any language), or named like one."""
     entry = ar.async_get(hass).async_get_area(area)
@@ -251,6 +270,7 @@ def describe(
         and is_bedroom(hass, a)
         and lights
         and not any(hass.states.is_state(e, STATE_ON) for e in lights)
+        and _really_dark(hass, a, ents, now)
     )
     ctx.sleeping = ctx.in_bed or bool(ctx.before_alarm) or ctx.dark_bedroom
 

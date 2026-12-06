@@ -106,6 +106,7 @@ async def test_quiet_in_bed_in_the_dark(home: Home) -> None:
     mornings, said = await _mornings(home)
     hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
     hass.states.async_set("light.bedroom_main", "off")
+    hass.states.async_set("sun.sun", "below_horizon")
     assert await mornings.async_greet(_nico(hass)) is None and not said
 
 
