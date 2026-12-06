@@ -17,6 +17,7 @@ Offered only when Music Assistant is set up.
 from __future__ import annotations
 
 import random
+import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
@@ -24,6 +25,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 DOMAIN_MA = "music_assistant"
+EVERYWHERE = re.compile(r"^(everywhere|all( the)? speakers|the whole house|whole house|all rooms|overal)$", re.I)
 KINDS = ["something", "song", "artist", "album", "playlist", "genre", "station",
          "favourites", "recent"]
 
@@ -51,6 +53,11 @@ def pick_player(hass: HomeAssistant, area: str | None, wanted: str = "") -> str 
     from .tools_more import player_area
 
     players = ma_players(hass)
+    if EVERYWHERE.match(wanted.strip()):
+        # The biggest group: Music Assistant's party or a speaker group of the house.
+        groups = sorted((e for e in players if _is_group(hass, e)),
+                        key=lambda e: -len(hass.states.get(e).attributes.get("group_members") or []))
+        return groups[0] if groups else None
     wanted = plain_name(wanted).lower()
     if wanted:
         named = [e for e in players if wanted in hass.states.get(e).name.lower() or wanted in e]
@@ -164,7 +171,8 @@ def _tool():
             "(the last playlist or station they played). 'Play some music' is something with "
             "what empty. 'Recommend something' or 'play something chill': pick a fitting "
             "artist or song yourself. Songs and artists keep going with similar music. "
-            "device only when they name a speaker. Say what started, in a few words."
+            "device only when they name a speaker; 'everywhere' for the whole house. Say what "
+            "started, in a few words."
         )
         parameters = p.Schema({
             p.Optional("kind", default="something"): p.In(KINDS),

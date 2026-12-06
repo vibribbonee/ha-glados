@@ -315,3 +315,38 @@ async def test_volume_on_an_idle_cast_soundbar_when_nothing_plays(home: Home) ->
     vol = async_mock_service(hass, "media_player", "volume_set")
     await _call(api, "set_volume", change="up")
     assert vol[-1].data["entity_id"] == "media_player.q_series_soundbar"
+
+
+async def test_what_is_playing(home: Home) -> None:
+    home.entity("media_player.xiaomi", "playing", area=home.bedroom, friendly_name="Xiaomi Speaker",
+                media_title="Something About Us", media_artist="Daft Punk")
+    api = await _api(home)
+    result = await _call(api, "media", action="what")
+    assert result.data["playing"][0]["title"] == "Something About Us"
+    assert result.data["playing"][0]["artist"] == "Daft Punk"
+
+
+async def test_sleep_timer_for_the_music(home: Home, freezer) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    hass = home.hass
+    home.entity("media_player.xiaomi", "playing", area=home.bedroom, supported_features=4096,
+                friendly_name="Xiaomi Speaker")
+    api = await _api(home)
+    stopped = async_mock_service(hass, "media_player", "media_stop")
+    result = await _call(api, "media", action="stop", in_minutes=30)
+    assert result.data == {"will": "stop", "in_minutes": 30} and not stopped
+    freezer.tick(timedelta(minutes=31))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert stopped[-1].data["entity_id"] == "media_player.xiaomi"
+
+
+async def test_news_through_the_search_agent(home: Home) -> None:
+    hass = home.hass
+    api = await _api(home, search_agent="conversation.gemini")
+    asked = async_mock_service(
+        hass, "conversation", "process", supports_response=SupportsResponse.OPTIONAL,
+        response={"response": {"speech": {"plain": {"speech": "2026-12-06 | NOS | Storm warning; elections."}}}})
+    result = await _call(api, "news", country="the Netherlands")
+    assert result.data["source"] == "NOS" and result.data["found"]
+    assert "in the Netherlands" in asked[-1].data["text"]

@@ -256,12 +256,16 @@ def _tools():
             "'mute', 'unmute'. Always use this for these, never HassMediaPause, "
             "HassMediaUnpause, HassMediaNext, HassMediaPrevious, HassMediaPlayerMute or "
             "HassMediaPlayerUnmute: it finds the right speaker. A device name only when they say one. Resume brings back what was "
-            "paused here. When it returns which, ask which one. Confirm in a few words."
+            "paused here. 'What song is this', 'what's playing': action what. A sleep timer, "
+            "'stop the music in 30 minutes': stop with in_minutes. When it returns which, ask "
+            "which one. Confirm in a few words."
         )
         parameters = p.Schema({
             p.Required("action"): p.In(["pause", "resume", "next", "previous", "stop",
-                                        "mute", "unmute"]),
+                                        "mute", "unmute", "what"]),
             p.Optional("device", description="Only when they name one, such as the TV."): str,
+            p.Optional("in_minutes", description="Only for a sleep timer: stop or pause later."):
+                p.All(p.Coerce(int), p.Range(min=1, max=600)),
         })
 
         async def run(self, hass, args, llm_context):
@@ -275,6 +279,24 @@ def _tools():
                        if (not area or player_area(hass, s.entity_id) == area)
                        and (not wanted or wanted in s.name.lower() or wanted in s.entity_id)]
             action = args["action"]
+            if action == "what":
+                now_playing = [hass.states.get(e) for e in one_per_song(
+                    hass, [s.entity_id for s in players if s.state in _PLAYING])]
+                if not now_playing:
+                    return _error("Nothing is playing here.")
+                return llm.ToolResult(data={"playing": [
+                    {"title": s.attributes.get("media_title"), "artist": s.attributes.get("media_artist"),
+                     "album": s.attributes.get("media_album_name"), "on": s.name}
+                    for s in now_playing]})
+            if (minutes := args.get("in_minutes")) and action in ("pause", "stop"):
+                later = {k: v for k, v in args.items() if k != "in_minutes"}
+
+                async def _later(_now) -> None:
+                    await self.run(hass, later, llm_context)
+
+                from homeassistant.helpers.event import async_call_later
+                async_call_later(hass, minutes * 60, _later)
+                return llm.ToolResult(data={"will": action, "in_minutes": minutes})
             muted = [s.entity_id for s in players if s.state in _PLAYING
                      and s.attributes.get("is_volume_muted")]
             if action == "resume" and muted and not any(s.state == "paused" for s in players):
@@ -364,13 +386,38 @@ def _tools():
                 data["can_ring"] = can_ring
             return llm.ToolResult(data=data)
 
-    return Forecast, SearchWeb, Media, Find
+    class News(GladosTool):
+        name = "news"
+        title = "The news"
+        description = (
+            "The news: 'what's the news', 'any headlines', 'news from the Netherlands'. "
+            "country only when they name one. Give two or three stories, short, then one "
+            "remark."
+        )
+        annotations = llm.ToolAnnotations(read_only=True, destructive=False, idempotent=True,
+                                          open_world=True)
+        parameters = p.Schema({p.Optional("country"): str, p.Optional("topic"): str})
+
+        async def run(self, hass, args, llm_context):
+            agent = str(self.data.options.get(CONF_SEARCH_AGENT) or "")
+            if not agent:
+                return _error("No search agent is set up, so no news.")
+            where = f" in {args['country']}" if args.get("country") else ""
+            about = f" about {args['topic']}" if args.get("topic") else ""
+            answer = await _ask_search(
+                hass, agent, f"the three most important news headlines today{where}{about}, "
+                "one short sentence each", llm_context.context)
+            if _found_nothing(answer):
+                return llm.ToolResult(data={"found": False})
+            return llm.ToolResult(data={**split_answer(answer), "found": True})
+
+    return Forecast, SearchWeb, Media, Find, News
 
 
 def more_tools(data, hass=None) -> list[llm.Tool]:
     """Her extra tools; the web search only when a search agent is set, music only
     with Music Assistant."""
-    forecast, search, media, find = _tools()
+    forecast, search, media, find, news = _tools()
     tools = [forecast(data), media(data), find(data)]
     if hass is not None:
         from .music import _tool as music_tool, ma_entry
@@ -380,5 +427,5 @@ def more_tools(data, hass=None) -> list[llm.Tool]:
         if printers(hass):
             tools.append(label_tool()(data))
     if data.options.get(CONF_SEARCH_AGENT):
-        tools.append(search(data))
+        tools += [search(data), news(data)]
     return tools

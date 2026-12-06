@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+
+### New: the everyday things a voice assistant is asked
+- **"What's the news?"** Two or three headlines through the search agent, for a country or a topic when you name one, with the source. Offered when a search agent is set.
+- **"What song is this?"** What is playing in your room: title, artist and album.
+- **A sleep timer for the music.** "Stop the music in 30 minutes", "pause it in an hour".
+- **"Play music everywhere"**: on the biggest Music Assistant group (your party group, a whole-house group).
+
 ## 0.25.2
 
 ### Changed
