@@ -350,3 +350,23 @@ async def test_news_through_the_search_agent(home: Home) -> None:
     result = await _call(api, "news", country="the Netherlands")
     assert result.data["source"] == "NOS" and result.data["found"]
     assert "in the Netherlands" in asked[-1].data["text"]
+
+
+async def test_a_tv_on_arc_never_turns_an_echo_up(home: Home) -> None:
+    hass = home.hass
+    home.entity("media_player.tv", "on", area=home.bedroom, device_class="tv", sound_output="external_arc",
+                source="HW-Q990H", volume_level=0.21, supported_features=4, friendly_name="TV")
+    home.entity("media_player.echo_show", "idle", area=home.bedroom, supported_features=4,
+                friendly_name="Amzn Echo Show 5", volume_level=0.3)
+    api = await _api(home)
+    vol = async_mock_service(hass, "media_player", "volume_set")
+    await _call(api, "set_volume", change="up")
+    assert vol[-1].data["entity_id"] == "media_player.tv"  # its own volume, over ARC
+    home.entity("media_player.q_series_soundbar_ma", "idle", area=home.bedroom, supported_features=4,
+                friendly_name="Q-Series Soundbar", volume_level=0.2)
+    await _call(api, "set_volume", change="up")
+    assert vol[-1].data["entity_id"] == "media_player.tv"  # idle soundbar over ARC: still the TV
+    home.entity("media_player.q_series_soundbar_ma", "playing", area=home.bedroom, supported_features=4,
+                friendly_name="Q-Series Soundbar", volume_level=0.2)
+    await _call(api, "set_volume", change="up", device="TV")
+    assert vol[-1].data["entity_id"] == "media_player.q_series_soundbar_ma"  # music on the bar itself

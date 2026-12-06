@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.1
+
+### Fixed, found testing live
+- **A TV never turns an Echo up.** The speaker a TV plays through must be named by its input (an LG shows the soundbar model, "HW-Q990H") or be a sound system (soundbar, receiver, home theatre). Over ARC the TV keeps its own volume, which reaches the soundbar; the soundbar's own player only when it plays something itself.
+
 ## 0.26.0
 
 ### New: the everyday things a voice assistant is asked

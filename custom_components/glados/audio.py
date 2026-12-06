@@ -12,12 +12,15 @@ import re
 from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.const import ATTR_SUPPORTED_FEATURES
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .registry import area_of
+from .registry import area_of, device_of
 
 _EXTERNAL = ("external", "arc", "optical", "bt_soundbar", "bluetooth", "headphone", "lineout")
 _LIVE = ("playing", "paused", "on", "idle", "buffering")
+_SOUND_SYSTEM = re.compile(r"sound ?bar|soundtouch|receiver|\bavr\b|home ?theat|hw-q|\bbeam\b|\barc\b|"
+                           r"\bplaybar|sonos ray|denon|marantz|yamaha|onkyo|\bsub\b", re.I)
 
 
 def _can_set_volume(state: State) -> bool:
@@ -92,5 +95,25 @@ def audible_player(hass: HomeAssistant, entity_id: str) -> str:
         and s.attributes.get("device_class") != "tv"
         and area_of(hass, s.entity_id) == area
     ]
-    candidates.sort(key=lambda s: s.state != "playing")
-    return candidates[0].entity_id if candidates else entity_id
+    # Only what a TV can actually play through: the device its input names (an LG
+    # shows the soundbar's model, "HW-Q990H", as the source), or one named like a
+    # sound system. Never a voice assistant or a smart display in the same room.
+    source = str(state.attributes.get("source") or "").lower()
+    reg = dr.async_get(hass)
+
+    def model(s: State) -> str:
+        device = reg.async_get(device_of(hass, s.entity_id) or "")
+        return " ".join(filter(None, (device.model, device.name) if device else ())).lower()
+
+    named = [s for s in candidates if source and (source in model(s) or source in s.name.lower())]
+    systems = [s for s in candidates if _SOUND_SYSTEM.search(f"{s.name} {model(s)}")]
+    arc = "arc" in str(state.attributes.get("sound_output") or "").lower()
+    for found in (named, systems):
+        if arc:
+            # Over ARC the TV's own volume reaches the soundbar (HDMI-CEC); the
+            # soundbar's own player only counts while it plays something itself.
+            found = [s for s in found if s.state == "playing"]
+        if found:
+            found.sort(key=lambda s: s.state != "playing")
+            return found[0].entity_id
+    return entity_id  # the TV's own volume
