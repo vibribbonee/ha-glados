@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+
+### New
+- **The night's air in the morning report.** While you sleep she keeps the worst CO2 of your room; when it went stale the report says so: "Overnight, the Bedroom reached 1520 parts per million." (Found by the simulated year: 1500 at night, and nobody heard about it.)
+- **Satellite volume through the day** (Voices): times and volumes, such as `08:00 35, 11:00 60, 21:30 35, 23:00 7`. At each time the voice satellites' speakers get that volume; a change by hand stays until the next time. Empty: the night volume, as before.
+- **Heating off with a window open, within a minute.** "Switch heating off after" now goes in single minutes, so 1 minute works like a straight block: a heater, AC or a switch labelled GLaDOS heating (an electric blanket's plug) switched on with the window open goes off again, and what was on comes back when the windows are shut.
+
 ## 0.26.5
 
 ### Fixed

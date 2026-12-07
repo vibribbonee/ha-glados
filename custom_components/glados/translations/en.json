@@ -95,7 +95,8 @@
               "night_volume": "Satellites at night",
               "night_volume_from": "Night from",
               "night_volume_until": "Night until",
-              "announcer": "The Announcer"
+              "announcer": "The Announcer",
+              "volume_steps": "Satellite volume through the day"
             },
             "data_description": {
               "announcer_voice": "The facility Announcer's text-to-speech voice: pick one from the list. Empty: her own voice reads the notices.",
@@ -109,7 +110,8 @@
               "night_volume": "During the night, the speaker of every voice satellite goes down to this volume if it is louder, and back to its own day volume in the morning unless someone changed it. 0: never touched.",
               "night_volume_from": "When the night volume starts.",
               "night_volume_until": "When the day volume comes back.",
-              "announcer": "The facility Announcer reads facts (the morning report, reminders, CO2, alarms) in its own voice and format. Off: the main character says them itself, without the Attention and Thank you."
+              "announcer": "The facility Announcer reads facts (the morning report, reminders, CO2, alarms) in its own voice and format. Off: the main character says them itself, without the Attention and Thank you.",
+              "volume_steps": "Times and volumes, such as: 08:00 35, 11:00 60, 21:30 35, 23:00 7. At each time the voice satellites' speakers get that volume; a change by hand stays until the next time. Empty: the night volume below."
             }
           },
           "warnings": {

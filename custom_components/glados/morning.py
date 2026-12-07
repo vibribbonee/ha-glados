@@ -34,6 +34,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest
+from .setpieces import CO2_STALE
 from .briefing import async_facts
 from .prompts import character
 from .const import (
@@ -64,7 +65,7 @@ from .people import (
     routine_minutes,
     tracker_devices,
 )
-from .registry import area_entities, area_of, device_entities, device_of, label_entities
+from .registry import area_name, area_entities, area_of, device_entities, device_of, label_entities
 from .rooms import describe
 from .setpieces import birthday_line, birthday_notice, morning_report
 from .sleep import log_night, spoken, week
@@ -161,6 +162,7 @@ class Mornings:
             return []
         now = dt_util.now()
         self._note_sleep(now)
+        self._night_air()
         said: list[dict[str, Any]] = []
         if _morning(now):
             self._got_up(now)
@@ -223,6 +225,30 @@ class Mornings:
             if docked and (last is None or last > timedelta(minutes=20)) and not memory.get(f"docked {person.entity_id}"):
                 memory.set(key, now.isoformat())
             memory.set(f"docked {person.entity_id}", "yes" if docked else "")
+
+    def _night_air(self) -> None:
+        """While someone sleeps, the worst CO2 of their room, for the morning report."""
+        memory = self.data.memory
+        for person in all_people(self.hass):
+            if person.away or memory.stored_at(f"asleep {person.entity_id}") is None:
+                continue
+            area = person_area(self.hass, person)
+            co2 = describe(self.hass, area, None).co2 if area else None
+            if co2 is None:
+                continue
+            key = f"night air {person.entity_id}"
+            worst = json.loads(memory.get(key) or "{}")
+            if co2 > float(worst.get("ppm") or 0):
+                memory.set(key, json.dumps({"ppm": round(co2), "room": area_name(self.hass, area)}))
+
+    def _night_air_line(self, person: Person) -> str:
+        """ "Overnight, the Bedroom reached 1520 parts per million." when it was stale."""
+        key = f"night air {person.entity_id}"
+        worst = json.loads(self.data.memory.get(key) or "{}")
+        self.data.memory.forget(key)
+        if float(worst.get("ppm") or 0) < CO2_STALE:
+            return ""
+        return f" Overnight, the {worst['room']} reached {worst['ppm']} parts per million."
 
     def _week_line(self, person: Person, now: datetime) -> str:
         """This week's average, and tonight's bedtime when it is still a step away."""
@@ -451,7 +477,7 @@ class Mornings:
                 down = self.data.memory.stored_at(f"asleep {person.entity_id}")
                 if down is not None and not satellite:  # a test greeting is not a night
                     log_night(self.data.memory, person.entity_id, dt_util.as_local(down), now)
-            week_line = self._week_line(person, now) if slept is not None else ""
+            week_line = (self._week_line(person, now) if slept is not None else "") + self._night_air_line(person)
             line = notice + morning_report(facts, now.strftime("%H:%M"), slept, week_line)
             result = await announcer.async_announce(
                 AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER, area=area,

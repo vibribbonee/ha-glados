@@ -178,3 +178,28 @@ async def test_welcome_light_waits_for_the_room(home: Home, freezer) -> None:
     hass.states.async_set("light.bedroom_main", "on")
     hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
     assert await light.async_tick() == [] and not lit
+
+
+async def test_volume_through_the_day(home: Home, freezer) -> None:
+    from custom_components.glados.volume import current_step, parse_steps
+    from datetime import time
+    steps = parse_steps("08:00 35, 11:00 60, 21:30 35, 23:00 7")
+    assert current_step(steps, time(2, 0)) == (time(23, 0), 7)  # wraps past midnight
+    assert current_step(steps, time(12, 0)) == (time(11, 0), 60)
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=10, minute=0))
+    entry, _ = await setup(hass, {"volume_steps": "08:00 35, 11:00 60, 23:00 7"})
+    config = MockConfigEntry(domain="esphome")
+    config.add_to_hass(hass)
+    puck = dr.async_get(hass).async_get_or_create(config_entry_id=config.entry_id,
+                                                  identifiers={("esphome", "puck")})
+    er.async_get(hass).async_update_entity("assist_satellite.puck_3", device_id=puck.id)
+    home.entity("media_player.puck_3", "idle", device=puck.id, volume_level=0.5, supported_features=4)
+    volume = async_mock_service(hass, "media_player", "volume_set")
+    steps_ = NightVolume(hass, entry.runtime_data)
+    await steps_.async_tick()
+    assert volume[-1].data == {"entity_id": "media_player.puck_3", "volume_level": 0.35}
+    assert await steps_.async_tick() is None  # a change by hand now stays until 11:00
+    freezer.move_to(NOW.replace(hour=11, minute=1))
+    await steps_.async_tick()
+    assert volume[-1].data["volume_level"] == 0.6

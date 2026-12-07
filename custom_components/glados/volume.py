@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from datetime import datetime, time
 import json
+import re
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.media_player import MediaPlayerEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_NIGHT_FROM, CONF_NIGHT_UNTIL, CONF_NIGHT_VOLUME, DEFAULTS
+from .const import CONF_NIGHT_FROM, CONF_NIGHT_UNTIL, CONF_NIGHT_VOLUME, CONF_VOLUME_STEPS, DEFAULTS
 from .dates import parse_time
 from .registry import device_of
 
@@ -24,7 +25,26 @@ if TYPE_CHECKING:
     from . import GladosData
 
 KEY = "night volume"
-TOLERANCE = 0.005
+STEP_KEY = "volume step"
+TOLERANCE = 0.03  # speakers round to their own steps
+_STEP = re.compile(r"(\d{1,2})[:.](\d{2})\s*[=-]?\s*(\d{1,3})\s*%?")
+
+
+def parse_steps(text: str) -> list[tuple[time, int]]:
+    """'08:00 35, 11:00 60, 23:00 7' -> [(08:00, 35), (11:00, 60), (23:00, 7)], sorted."""
+    steps = []
+    for h, m, pct in _STEP.findall(text or ""):
+        if int(h) < 24 and int(m) < 60 and int(pct) <= 100:
+            steps.append((time(int(h), int(m)), int(pct)))
+    return sorted(steps)
+
+
+def current_step(steps: list[tuple[time, int]], now: time) -> tuple[time, int] | None:
+    """The step in force now: the last one started, wrapping round midnight."""
+    if not steps:
+        return None
+    started = [s for s in steps if s[0] <= now]
+    return started[-1] if started else steps[-1]
 
 
 def is_night(now: time, start: time, end: time) -> bool:
@@ -49,6 +69,8 @@ class NightVolume:
 
     async def async_tick(self, now: datetime | None = None) -> dict[str, Any] | None:
         options = self.data.options
+        if steps := parse_steps(str(options.get(CONF_VOLUME_STEPS) or "")):
+            return await self._steps(steps)
         level = float(options.get(CONF_NIGHT_VOLUME) or 0) / 100
         memory = self.data.memory
         lowered: dict[str, float] = json.loads(memory.get(KEY) or "{}")
@@ -83,6 +105,20 @@ class NightVolume:
                 continue  # someone changed it in the night: theirs
             await self._set(player, day)
         return {"spoken": False, "day_volume": sorted(lowered)}
+
+    async def _steps(self, steps: list[tuple[time, int]]) -> dict[str, Any] | None:
+        """Volume through the day: at each step every satellite speaker gets its volume.
+        A change by hand in between is left alone until the next step."""
+        step = current_step(steps, dt_util.now().time())
+        label = f"{step[0].strftime('%H:%M')} {step[1]}"
+        memory = self.data.memory
+        if memory.get(STEP_KEY) == label:
+            return None
+        memory.set(STEP_KEY, label)
+        players = satellite_speakers(self.hass)
+        for player in players:
+            await self._set(player, step[1] / 100)
+        return {"spoken": False, "volume_step": label, "players": players}
 
     async def _set(self, player: str, volume: float) -> None:
         await self.hass.services.async_call(

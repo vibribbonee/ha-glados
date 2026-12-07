@@ -71,6 +71,7 @@ CONF_FIRE_GRACE = "fire_risk_grace"  # minutes after the warning before she swit
 CONF_AWAY_OFF = "away_shutdown"  # minutes after the left-on push before she switches off; 0: never
 CONF_HEAT_LEAK_OFF = "heat_leak_off"  # minutes a window is open before heating goes off; 0: never
 CONF_WELCOME_LIGHT = "welcome_light"  # percent for glados_welcome lights in the dark; 0: off
+CONF_VOLUME_STEPS = "volume_steps"  # "08:00 35, 23:00 7": satellite volume through the day
 CONF_NIGHT_VOLUME = "night_volume"  # percent for the satellites' speakers at night; 0: off
 CONF_NIGHT_FROM = "night_volume_from"
 CONF_NIGHT_UNTIL = "night_volume_until"
@@ -134,6 +135,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_HEAT_LEAK_OFF: 0,
     CONF_WELCOME_LIGHT: 30,
     CONF_NIGHT_VOLUME: 0,
+    CONF_VOLUME_STEPS: "",
     CONF_NIGHT_FROM: "23:00:00",
     CONF_NIGHT_UNTIL: "07:00:00",
     CONF_COLD_OUTSIDE: 8,

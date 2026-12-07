@@ -222,3 +222,26 @@ async def test_getting_up_is_the_morning(home: Home, freezer) -> None:
         hass.states.async_set("light.bedroom_main", "on")
         greetings = [g for g in await mornings.async_tick() if g.get("spoken")]
     assert "suspension for 8 hours" in greetings[0]["speech"]
+
+
+async def test_the_night_air_in_the_morning_report(home: Home, freezer) -> None:
+    hass = home.hass
+    phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
+    home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
+    mornings, said = await _mornings(home)
+    hass.states.async_set("light.bedroom_main", "off")
+    freezer.move_to(WAKE - timedelta(hours=8))
+    hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
+    await mornings.async_tick()
+    for ppm in ("1100", "1520", "1300"):  # the night: it peaks, then eases
+        freezer.tick(timedelta(hours=2))
+        hass.states.async_set("sensor.bedroom_co2", ppm, {"device_class": "carbon_dioxide"})
+        await mornings.async_tick()
+    freezer.move_to(WAKE)
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):
+        await mornings.async_tick()
+        hass.states.async_set("sensor.pixel_9a_charger_type", "none")
+        hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
+        hass.states.async_set("light.bedroom_main", "on")
+        greetings = [g for g in await mornings.async_tick() if g.get("spoken")]
+    assert "Overnight, the Bedroom reached 1520 parts per million." in greetings[0]["speech"]
