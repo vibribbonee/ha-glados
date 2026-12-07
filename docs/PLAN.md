@@ -1,4 +1,4 @@
-# GLaDOS integration: plan
+# GLaDOS integration: plan (historical, from 27 November 2026; see AGENTS.md and docs/TODO.md for now)
 
 The goal is to replace the GLaDOS scripts, automations and helpers with one integration. The integration decides what goes into her context, and it cleans every reply before it is spoken.
 
