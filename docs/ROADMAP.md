@@ -15,7 +15,7 @@ What GLaDOS should do next, in order. Every item works for any number of rooms, 
 - [x] **Heating the outdoors: switch off** (0.19.0). Option to switch the heater or AC off when a window opens, not only remark.
 - [x] **Welcome light** (0.19.0). A light labelled `glados_welcome` goes on dim and warm when someone comes home in the dark.
 - [x] **Away shutdown** (0.19.0). After the "left on" push, optionally switch `glados_left_on` things off herself after a while.
-- [ ] **Calling someone.** "Tell Nico dinner's ready": she asks whether they're coming and tells the caller the answer.
+- [ ] **Calling someone.** "Tell Sam dinner's ready": she asks whether they're coming and tells the caller the answer.
 
 ## Modules
 

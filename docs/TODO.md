@@ -37,7 +37,7 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
   her quiet; resume after.
 - **Learned rhythm:** usual leave and return times per person per weekday, kept in her
   memory, offered as leave reminders without setting anything.
-- **Calling someone:** "tell Byte dinner's ready": she asks them whether they're coming and
+- **Calling someone:** "tell Sam dinner's ready": she asks them whether they're coming and
   tells the caller the answer.
 - **Modules inside GLaDOS** (`ROADMAP.md`): trains moves in first; parcels, 3D printer,
   pets (a tag's last room, the last walk), focus timer.
