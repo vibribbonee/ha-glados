@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.5
+
+### Fixed
+- **On the bed with the light on is awake.** The bedtime routine stayed silent all evening because a bed sensor said "in bed" while the lights were on. In bed now means "keep quiet" only when it looks like sleep: with a light of hers on in the room and one person there, she speaks. In a shared bedroom (two or more in the room), in bed stays quiet, since one may be reading while the other sleeps.
+- **Sleep is not sitting still** (0.26.4): time in a room with a bed sensor counts from getting out of bed.
+
 ## 0.26.4
 
 ### Fixed, found by a simulated year

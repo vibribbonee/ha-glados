@@ -118,7 +118,9 @@ def blocked_reason(
         return "nobody is home"  # a pet on the presence sensor is no audience
     if not ignore_schedule and not ctx.may_speak:
         return "outside speaking hours"
-    if ctx.in_bed and not awake_in_bed:
+    if ctx.in_bed and not awake_in_bed and not (ctx.lights_on and len(ctx.people) <= 1):
+        # The light on with one person in the room: in bed, not asleep. With two,
+        # one may be reading while the other sleeps: quiet.
         return "someone is in bed"
     if ctx.dark_bedroom and not awake_in_bed:
         return "the bedroom is dark, people may be asleep"

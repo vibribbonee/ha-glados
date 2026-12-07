@@ -189,6 +189,7 @@ async def test_broadcast_skips_rooms_that_must_stay_quiet(home: Home) -> None:
     assert {c.data["entity_id"] for c in calls} == {"assist_satellite.puck_3", "assist_satellite.office_puck"}
     # Someone in bed in the bedroom: only the office hears it.
     home.hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    home.hass.states.async_set("light.bedroom_main", "off")  # asleep: lights off
     result = await _call(api, "broadcast", message="Dinner.")
     assert result.data["said_in"] == ["Office"] and "Bedroom" in result.data["skipped"]
 

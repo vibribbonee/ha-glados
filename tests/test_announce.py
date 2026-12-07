@@ -192,3 +192,16 @@ async def test_chatter_waits_while_someone_sleeps(home: Home) -> None:
     # Up: the talk is back.
     memory.set("up person.byte", dt_util.now().isoformat())
     assert (await announcer.async_announce(remark))["reason"] != "Byte is asleep"
+
+
+async def test_in_bed_with_the_light_on(home: Home) -> None:
+    from .sim import add_person
+    hass = home.hass
+    announcer, _ = _announcer(home)
+    hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    hass.states.async_set("light.bedroom_main", "on")
+    req = AnnounceRequest(facts="Bedtime soon.", voice="announcer", area=home.bedroom,
+                          ignore_schedule=True, awake=True)
+    assert (await announcer.async_announce(req))["reason"] != "someone is in bed"  # reading, awake
+    add_person(home, "byte", "Bedroom")  # two in the room: one may be asleep
+    assert (await announcer.async_announce(req))["reason"] == "someone is in bed"

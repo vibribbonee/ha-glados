@@ -69,6 +69,7 @@ async def test_away_goes_to_the_phone(home: Home) -> None:
 
 async def test_kept_while_asleep_and_said_after_waking(home: Home) -> None:
     home.hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    home.hass.states.async_set("light.bedroom_main", "off")  # asleep: lights off
     rem, calls = await _reminders(home, [_item()])
     await rem.async_tick()
     assert calls["phone"] and not calls["say"]  # quietly to the phone

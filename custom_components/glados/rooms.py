@@ -66,6 +66,7 @@ class RoomContext:
     in_bed_since: datetime | None = None  # the earliest bed sensor on, of those on now
     before_alarm: str = ""
     dark_bedroom: bool = False
+    lights_on: bool = False  # a light of hers in the room is on
     sleeping: bool = False
     quiet: list[str] = field(default_factory=list)
     watching: list[str] = field(default_factory=list)
@@ -272,6 +273,7 @@ def describe(
     ctx.in_bed_since = min((s.last_changed for s in beds), default=None)
     ctx.before_alarm = _before_alarm(hass, a, ctx.people, now)
     lights = [e for e in glados if e.startswith("light.") and e in ents]
+    ctx.lights_on = any(hass.states.is_state(e, STATE_ON) for e in lights)
     ctx.dark_bedroom = bool(
         a
         and is_bedroom(hass, a)

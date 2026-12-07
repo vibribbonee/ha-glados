@@ -51,6 +51,7 @@ async def test_heads_up_then_leave_now(home: Home, freezer) -> None:
 async def test_asleep_goes_to_the_phone(home: Home, freezer) -> None:
     dep, said, phone = await _departures(home)
     home.hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    home.hass.states.async_set("light.bedroom_main", "off")  # asleep: lights off
     freezer.move_to(LEAVE)
     await dep.async_tick()
     assert not said and phone[0].data["title"] == "Leave now"

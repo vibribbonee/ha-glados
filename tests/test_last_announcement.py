@@ -32,6 +32,7 @@ async def test_said_then_quiet(home: Home) -> None:
     assert hass.states.get(sensor).state == "Train in ten."
 
     hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    hass.states.async_set("light.bedroom_main", "off")  # asleep: lights off
     await announcer.async_announce(AnnounceRequest(facts="Psst.", voice="announcer"))
     await hass.async_block_till_done()
     state = hass.states.get(sensor)
