@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 BEAT = timedelta(seconds=30)
+RUNNING = "glados_heartbeat"  # hass.data: the one heartbeat that runs
 
 Tick = Callable[[datetime | None], Awaitable[Any]]
 
@@ -39,7 +40,21 @@ class Heartbeat:
 
     @callback
     def start(self) -> CALLBACK_TYPE:
-        return async_track_time_interval(self.hass, self.async_beat, BEAT)
+        """Beat every 30 s. Only one heartbeat ever: an older one still running (a
+        reload that left it behind) is stopped first, so nothing happens twice."""
+        running = self.hass.data.setdefault(RUNNING, {})
+        if (old := running.pop("stop", None)) is not None:
+            old()
+        stop = async_track_time_interval(self.hass, self.async_beat, BEAT)
+
+        @callback
+        def _stop() -> None:
+            stop()
+            if running.get("stop") is _stop:
+                running.pop("stop", None)
+
+        running["stop"] = _stop
+        return _stop
 
     async def async_beat(self, now: datetime | None = None) -> None:
         if self._running:

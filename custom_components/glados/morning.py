@@ -78,6 +78,7 @@ CHECK_EVERY = timedelta(seconds=30)
 WAIT_FOR_UP = timedelta(minutes=45)
 AFTER_ALARM = timedelta(minutes=2)
 LIGHT_WAIT_MINUTES = 120
+GREETING_NOW = "glados_greeting_now"  # hass.data: a greeting under way, per person
 GREETED_RUN = "glados_greeted_today"  # hass.data: greeted, for as long as Home Assistant runs
 SETTLE_AFTER_GREETING = timedelta(minutes=3)
 LABEL_WAKEUP = "glados_wakeup"
@@ -424,6 +425,18 @@ class Mornings:
         now = dt_util.now()
         if self._greeted(person, now):
             return None
+        busy = self.hass.data.setdefault(GREETING_NOW, {})
+        if (started := busy.get(person.entity_id)) and now - started < timedelta(minutes=5):
+            return None  # a greeting for them is already under way
+        busy[person.entity_id] = now
+        try:
+            return await self._greet(person, area, context, pretend_birthday, satellite, now)
+        finally:
+            busy.pop(person.entity_id, None)
+
+    async def _greet(self, person: Person, area: str | None, context: Context | None,
+                     pretend_birthday: bool, satellite: str | None, now: datetime,
+                     ) -> dict[str, Any] | None:
         if satellite:  # a test on a chosen speaker
             area = area_of(self.hass, satellite)
         area = area or person_area(self.hass, person)

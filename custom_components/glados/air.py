@@ -296,11 +296,17 @@ class AirWatch:
         heat = [e for e in ctx.heaters if _running(self.hass, e, _HEAT_ON)]
         cool = [e for e in ctx.coolers if _running(self.hass, e, _COOL_ON)]
         kind, running = ("heat", heat) if heat else ("cool", cool)
-        signature = "|".join(sorted(running) + sorted(ctx.open_windows)) if running and ctx.open_windows else ""
+        # Once per window opening: a heater cycling on and off (a thermostat, a
+        # blanket's own timer) while the window stays open is the same situation.
+        opened = [st.last_changed.isoformat() for w in ctx.open_windows
+                  if (st := self.hass.states.get(w)) is not None]
+        signature = "|".join(sorted(ctx.open_windows) + sorted(opened)) if running and ctx.open_windows else ""
         memory = self.data.memory
         before = memory.get(key) or ""
         if signature == before:
             return None
+        if not signature and ctx.open_windows:
+            return None  # the heater cycled off, the window is still open: same opening
         memory.set(key, signature)  # once per occurrence, said or not
         if not signature or not ctx.occupied:
             return None

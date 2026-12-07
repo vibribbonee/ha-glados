@@ -239,7 +239,10 @@ class Character:
                          if now - dt_util.parse_datetime(t) <= FIDDLING_WINDOW]
                 on = state.state in (_HEAT_ON if entity_id in ctx.heaters else _COOL_ON)
                 changed = state.last_changed.isoformat()
-                if on and changed not in times:
+                # Only a person's doing counts: an automation or script switching it
+                # (a thermostat, a warm-bed routine) is not fiddling.
+                by_automation = bool(getattr(state.context, "parent_id", None))
+                if on and changed not in times and not by_automation:
                     times.append(changed)
                 memory.set(key, json.dumps(times))
                 if len(times) < FIDDLING_TIMES:

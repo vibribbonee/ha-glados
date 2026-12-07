@@ -60,3 +60,18 @@ async def test_an_ac_with_no_room_counts_where_there_is_none(home: Home, freezer
     from custom_components.glados.setpieces import _LEAK
     assert result["spoken"]
     assert any(result["speech"].startswith(line.split("{")[0]) for line in _LEAK["cool"])
+
+
+async def test_a_cycling_blanket_is_one_remark_per_opening(home) -> None:
+    from pytest_homeassistant_custom_component.common import async_mock_service
+    from custom_components.glados.rooms import describe
+    from .test_air import _watch
+    hass = home.hass
+    watch = await _watch(hass)
+    said = async_mock_service(hass, "assist_satellite", "announce")
+    home.entity("switch.blanket", "on", area=home.bedroom, labels={"glados_heating"}, friendly_name="Blanket")
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    for state in ("on", "off", "on", "off", "on"):  # its own timer
+        hass.states.async_set("switch.blanket", state, {"friendly_name": "Blanket"})
+        await watch.async_check_heat_leak(describe(hass, home.bedroom))
+    assert len([c for c in said if "message" in c.data or "media_id" in c.data]) <= 2  # one remark (+ beep)

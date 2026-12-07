@@ -245,3 +245,26 @@ async def test_the_night_air_in_the_morning_report(home: Home, freezer) -> None:
         hass.states.async_set("light.bedroom_main", "on")
         greetings = [g for g in await mornings.async_tick() if g.get("spoken")]
     assert "Overnight, the Bedroom reached 1520 parts per million." in greetings[0]["speech"]
+
+
+async def test_two_greetings_at_once_become_one(home: Home) -> None:
+    import asyncio
+    mornings, said = await _mornings(home)
+    hass = home.hass
+    hass.states.async_set("light.bedroom_main", "on")
+    slow = asyncio.Event()
+    real = mornings.data.announcer.async_announce
+
+    async def waiting(*args, **kwargs):
+        await slow.wait()  # the satellite is still busy
+        return await real(*args, **kwargs)
+    mornings.data.announcer.async_announce = waiting
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):
+        first = asyncio.ensure_future(mornings.async_greet(_nico(hass)))
+        await asyncio.sleep(0)
+        second = await mornings.async_greet(_nico(hass))  # another copy, same moment
+        slow.set()
+        await first
+    assert second is None
+    assert sum("Good morning" in (c.data.get("media_id", "") + c.data.get("message", "")).replace("%20", " ")
+               for c in said) == 1

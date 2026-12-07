@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.1
+
+### Fixed, found living with her
+- **Good morning once, at last.** Three greetings in a minute came from more than one copy of her running at once (a reload had left an older one going, with older memory), each starting a greeting while another was still waiting for the speaker. Now only one heartbeat ever runs (a new one stops any older one), and a greeting under way is claimed, so no second one can start beside it.
+- **No nagging about a heater that cycles by itself.** A blanket or heater switched on and off by its own timer or another automation while the window stays open is one situation: "heating with the window open" is said once per window opening, and "switched on three times this hour" counts only switching by a person, not by automations.
+
 ## 0.27.0
 
 ### New

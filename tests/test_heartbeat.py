@@ -47,3 +47,26 @@ async def test_a_slow_beat_is_not_piled_up(hass: HomeAssistant) -> None:
     release.set()
     await first
     assert calls == 1
+
+
+async def test_only_one_heartbeat_ever(hass) -> None:
+    from custom_components.glados.heartbeat import Heartbeat
+    beats = []
+    first, second = Heartbeat(hass), Heartbeat(hass)
+
+    async def a(now=None):
+        beats.append("old")
+
+    async def b(now=None):
+        beats.append("new")
+    first.add("x", a)
+    second.add("x", b)
+    first.start()
+    stop = second.start()  # a reload that left the old one running: it stops it
+    from datetime import timedelta
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert beats == ["new"]
+    stop()
