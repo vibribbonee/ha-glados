@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 import random
 import re
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlparse
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -55,6 +55,12 @@ QUIET_KEY = "quiet until"
 
 BUSY_STEP = 0.5  # seconds between checks while a satellite is still speaking
 BUSY_CHECKS = 120  # at most a minute
+# Some satellites (an Echo, say) say an announcement is done the moment it starts.
+# Her next line then cuts the last one off, so she gives each line the time it
+# takes to say: words at this pace, plus the chime. 0 turns it off.
+WORDS_PER_SECOND = 2.5
+CHIME_SECONDS = 1.5
+LONGEST_LINE = 90.0  # seconds: never wait longer than this for one line
 
 
 SLEEP_AT_MOST = timedelta(hours=14)  # a night noted longer ago than this is not tonight
@@ -135,6 +141,26 @@ def blocked_reason(
     return ""
 
 
+def spoken_text(data: dict[str, Any]) -> str:
+    """The words a play call says: its message, or the message in a TTS media URL."""
+    if message := data.get("message"):
+        return str(message)
+    media = str(data.get("media_id") or "")
+    if media.startswith("media-source://tts/"):
+        return parse_qs(urlparse(media).query).get("message", [""])[0]
+    return ""
+
+
+def speaking_time(data: dict[str, Any]) -> float:
+    """Seconds a play call takes to hear: 0 for a sound without words."""
+    if not WORDS_PER_SECOND or not (text := spoken_text(data)):
+        return 0.0
+    seconds = len(text.split()) / WORDS_PER_SECOND
+    if data.get("preannounce", True):
+        seconds += CHIME_SECONDS
+    return min(seconds, LONGEST_LINE)
+
+
 def announcer_media_id(voice_setting: str, line: str) -> str:
     """A media-source URL that speaks the line in the Announcer's voice.
 
@@ -161,6 +187,7 @@ class Announcer:
         # What she said, or why she stayed quiet: newest first, for the sensor.
         self.history: deque[dict[str, Any]] = deque(maxlen=HISTORY)
         self.listeners: list[Callable[[], None]] = []
+        self._talking_until: dict[str, float] = {}  # satellite: loop time its line ends
 
     def quiet_until(self) -> datetime | None:
         """Quiet mode: no unprompted speech until then (alarms still ring)."""
@@ -204,12 +231,16 @@ class Announcer:
 
     async def _play(self, satellite: str, **data: Any) -> None:
         await self._until_free(satellite)
+        loop = asyncio.get_running_loop()
+        started = loop.time()
         await self.hass.services.async_call(
             "assist_satellite",
             "announce",
             {"entity_id": satellite, **data},
             blocking=True,
         )
+        # Back sooner than the line can be said: it is still talking.
+        self._talking_until[satellite] = started + speaking_time(data)
 
     async def _until_free(self, satellite: str) -> None:
         """Wait while the satellite is still speaking.
@@ -217,8 +248,11 @@ class Announcer:
         Some satellites (an Android display running a voice app) report the
         announce as done before the audio has finished: a second line sent then
         is swallowed. Waiting for "responding" to end lets GLaDOS follow the
-        Announcer on every kind of satellite.
+        Announcer on every kind of satellite. A satellite that never shows
+        "responding" gets the time its last line takes to say.
         """
+        if (left := self._talking_until.pop(satellite, 0.0) - asyncio.get_running_loop().time()) > 0:
+            await asyncio.sleep(left)
         for _ in range(BUSY_CHECKS):
             state = self.hass.states.get(satellite)
             if state is None or state.state != "responding":

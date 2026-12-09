@@ -176,6 +176,7 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
     heart = entry.runtime_data.heartbeat
     log: list[tuple[datetime, str, str]] = []  # (when, where, text)
     window_times: set[datetime] = set()
+    got_up: list[datetime] = []  # each time out of bed: "stationary" counts from there
     quiet: list[tuple[datetime, str, str]] = []
     away_days: set[date] = set()
     quiet_seen: set = set()
@@ -230,6 +231,8 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
                                       {"device_class": "timestamp"})
                 in_bed = not away and not awake and not p.get("away_all_day")
                 if in_bed != lying:
+                    if lying:
+                        got_up.append(t)
                     lying = in_bed
                 hass.states.async_set("binary_sensor.bed_occupancy", "on" if in_bed else "off",
                                       {"device_class": "occupancy"})
@@ -300,7 +303,10 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
                 problems.append(f"{when:%Y-%m-%d %H:%M}: talking in the night: {text[:90]}")
             if "remains closed" in text and when in window_times:
                 problems.append(f"{when:%Y-%m-%d %H:%M}: says the window is closed while it is open")
-            if (st := re.search(r"stationary in the \w+ for (\d+) hours", text)) and int(st.group(1)) > 10:
+            up = max((u for u in got_up if u <= when), default=None)
+            if ((st := re.search(r"stationary in the \w+ for (\d+) hours", text))
+                    and (up is None or int(st.group(1)) > (when - up).total_seconds() / 3600 + 0.5)):
+                # More hours than since getting out of bed: the night was counted.
                 problems.append(f"{when:%Y-%m-%d %H:%M}: sleep counted as sitting: {text[:80]}")
             m = re.search(r"Tomorrow is \w+ (\d+) (\w+)", text)
             if m:

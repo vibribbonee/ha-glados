@@ -102,7 +102,7 @@ _GLADOS = {
         "Stale air, stale ideas. Only one of those is fixed by a window.",
         "The air is tired. One tired thing in this room was already plenty.",
         "Fresh air won't make you interesting. But it would be a start.",
-        "Your last three decisions were made on this air. That explains a great deal.",
+        "The window opens inward. I mention it because nothing else in here seems to.",
     ),
     "fine": (
         "It wanted to feel useful. Let it have this.",
@@ -461,28 +461,52 @@ def leave_glados(rng: random.Random | None = None) -> str:
 
 # Mornings. The Announcer opens with how long they slept; birthdays get their own.
 
-def suspension_line(minutes: int, closing: bool = True) -> str:
-    """The Announcer's good morning, with how long they were asleep."""
+def _duration(minutes: int) -> str:
     h, m = divmod(minutes, 60)
     hours = f"{h} hour" if h == 1 else f"{h} hours"
     mins = f"{m} minute" if m == 1 else f"{m} minutes"
-    line = f"Good morning. You have been in suspension for {hours} and {mins}."
+    return f"{hours} and {mins}"
+
+
+def and_list(names: list[str]) -> str:
+    """'Nico', 'Nico and Sam', 'Nico, Sam and Alex'."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def suspension_line(minutes: int, closing: bool = True) -> str:
+    """The Announcer's good morning, with how long they were asleep."""
+    line = f"Good morning. You have been in suspension for {_duration(minutes)}."
     return f"{line} Please proceed to your day." if closing else line
 
 
-def morning_report(facts: str, now_hm: str, slept: int | None, extra: str = "") -> str:
-    """The Announcer's wake-up report, from the morning facts, in its own format.
+def morning_report(facts: str, now_hm: str, nights: list[tuple[str, int | None, str]],
+                   extra: str = "", short: bool = False) -> str:
+    """The Announcer's wake-up report for everyone who got up in a room, in its own format.
 
-    The suspension, the time, then the day: commitments, weather, anything that
-    changes plans. The facts are already plain sentences; only the opener and
-    the empty calendar are said its way.
+    nights: (name, minutes asleep or None, their own week line) per person. One
+    person hears "You have been in suspension for"; several hear one good morning
+    by name, then each their own night. Then the time and the day (commitments,
+    weather, anything that changes plans) once for all. short: the room already
+    heard the day a moment ago, so only the good morning and their own nights.
+    The facts are already plain sentences; only the opener and the empty calendar
+    are said its way.
     """
     rest = re.sub(r"^Today is [^.]*\.\s*", "", facts.strip())
     rest = rest.replace("Nothing timed on the calendars for the rest of today.",
                         "No activities are scheduled today.")
-    opener = suspension_line(slept, closing=False) if slept is not None else "Good morning."
-    return (f"{opener} The time is {now_hm}. {rest}{extra} Please proceed to your day."
-            .replace("  ", " "))
+    if len(nights) == 1:
+        _, slept, week = nights[0]
+        opener = suspension_line(slept, closing=False) if slept is not None else "Good morning."
+        if short and slept is None:
+            opener = f"Good morning, {nights[0][0]}."
+        personal = week
+    else:
+        opener = f"Good morning, {and_list([n for n, _, _ in nights])}." + "".join(
+            f" {n}, you have been in suspension for {_duration(s)}."
+            for n, s, _ in nights if s is not None)
+        personal = "".join(w for _, _, w in nights)
+    day = "" if short else f" The time is {now_hm}. {rest}"
+    return f"{opener}{day}{personal}{extra} Please proceed to your day.".replace("  ", " ")
 
 
 _BIRTHDAY = (
@@ -541,7 +565,7 @@ def birthday_opening(name: str, rng: random.Random | None = None) -> str:
 def birthday_notice(names: list[str], rng: random.Random | None = None,
                     them: str = "them") -> str:
     """The Announcer to someone else waking up on a birthday. `them`: their object pronoun."""
-    who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    who = and_list(names)
     them = them if len(names) == 1 else "them"
     return (rng or FRESH).choice(_BIRTHDAY_NOTICE).format(name=who, them=them)
 

@@ -26,6 +26,8 @@ def _no_chance(monkeypatch):
     """Her random variety off in tests, so every line is predictable."""
     monkeypatch.setattr("custom_components.glados.announce.ASIDE_CHANCE", 0)
     monkeypatch.setattr("custom_components.glados.announce.FRESH_REMARK", 0)
+    # Mocked satellites answer at once: no waiting for a line to be said.
+    monkeypatch.setattr("custom_components.glados.announce.WORDS_PER_SECOND", 0)
 
 
 @pytest.fixture(autouse=True)

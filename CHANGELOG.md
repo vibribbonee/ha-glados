@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.2
+
+### Fixed, found living with her
+- **One morning report, not one for every person in the house.** Five reports in a row in the bedroom: every person in Home Assistant (a wall tablet's person, a guest login, housemates who weren't home) was counted as asleep in the bed of whoever really was, because a person without a known room was put in "the room people are in". They all "got up" together. Now the morning only looks at the people she looks after who are at home, and only their own room's bed counts.
+- **A shared bedroom gets one report.** Everyone who gets up together in a room hears one morning report: "Good morning, Alex and Sam", each person's own night and week, and the day once. Someone who gets up later in a room that heard the day in the last half hour gets only their own night. A partner still asleep (in bed, or their phone still on its charger where there is no bed sensor) is not woken by a report when the other switches the light on; they get theirs when they get up.
+- **No more cutting herself off.** Some speakers (an Echo, say) report an announcement finished as soon as it starts, so the next line or the closing chime cut the last one short. She now gives each line the time it takes to say before the next one starts on that speaker.
+- **No remark twice in one morning.** One air remark was in both the "stale" and the "high CO2" pools, so a morning with both warnings could hear it twice. It is now in one.
+
+### Tests
+- The simulated year counts "stationary" from the moment the resident got out of bed, so a lazy Sunday spent in the one room it has is no longer reported as sleep counted as sitting.
+
 ## 0.27.1
 
 ### Fixed, found living with her

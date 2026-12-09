@@ -268,3 +268,112 @@ async def test_two_greetings_at_once_become_one(home: Home) -> None:
     assert second is None
     assert sum("Good morning" in (c.data.get("media_id", "") + c.data.get("message", "")).replace("%20", " ")
                for c in said) == 1
+
+
+async def test_only_people_at_home_get_up_with_the_sleeper(home: Home, freezer) -> None:
+    """A wall tablet's person, a guest and someone away never share Nico's bed."""
+    hass = home.hass
+    hass.states.async_set("person.tablet", "unknown", {"friendly_name": "tablet", "user_id": "u-tab"})
+    hass.states.async_set("person.guest", "unknown", {"friendly_name": "guest"})
+    hass.states.async_set("person.byte", "unknown", {"friendly_name": "byte", "user_id": "u-byte",
+                                                    "device_trackers": []})
+    mornings, said = await _mornings(home)
+    hass.states.async_set("light.bedroom_main", "off")
+    hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
+    freezer.move_to(WAKE - timedelta(hours=8))
+    await mornings.async_tick()
+    for who in ("tablet", "guest", "byte"):
+        assert mornings.data.memory.get(f"asleep person.{who}") is None
+    freezer.move_to(WAKE)
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):
+        said_now = await mornings.async_tick()
+        hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
+        hass.states.async_set("light.bedroom_main", "on")
+        said_now += await mornings.async_tick()
+        freezer.tick(timedelta(minutes=3))
+        said_now += await mornings.async_tick()
+    assert [g["person"] for g in said_now if g.get("spoken")] == ["person.nico"]
+
+
+def _sam_in_the_bedroom(home: Home) -> None:
+    """A partner in the same bedroom, with a phone that charges on its own pad."""
+    from homeassistant.helpers import device_registry as dr
+    hass = home.hass
+    source = hass.config_entries.async_entries("test")[0].entry_id
+    devices = dr.async_get(hass)
+    phone = devices.async_get_or_create(
+        config_entry_id=source, identifiers={("test", "sam_phone")}, name="Sam phone").id
+    home.entity("device_tracker.sam_phone", "home", device=phone)
+    home.entity("sensor.sam_phone_area", "Bedroom", device=phone)
+    home.entity("sensor.sam_phone_next_alarm", "unavailable", device=phone, device_class="timestamp")
+    home.entity("sensor.sam_phone_charger_type", "none", device=phone)
+    hass.states.async_set("person.sam", "home", {
+        "friendly_name": "sam", "user_id": "user-sam", "device_trackers": ["device_tracker.sam_phone"]})
+
+
+async def _night_for_two(home: Home, freezer) -> Mornings:
+    hass = home.hass
+    phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
+    home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
+    _sam_in_the_bedroom(home)
+    mornings, said = await _mornings(home)
+    hass.states.async_set("light.bedroom_main", "off")
+    freezer.move_to(WAKE - timedelta(hours=8))
+    hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
+    hass.states.async_set("sensor.sam_phone_charger_type", "wireless")
+    await mornings.async_tick()
+    freezer.move_to(WAKE)
+    return mornings, said
+
+
+def _heard(said: list) -> list[str]:
+    from urllib.parse import unquote
+    return [unquote(c.data.get("media_id", "") + c.data.get("message", "")) for c in said
+            if "beep" not in c.data.get("media_id", "")]
+
+
+async def test_a_shared_bedroom_gets_one_report(home: Home, freezer) -> None:
+    mornings, said = await _night_for_two(home, freezer)
+    hass = home.hass
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):
+        await mornings.async_tick()
+        hass.states.async_set("sensor.pixel_9a_charger_type", "none")
+        hass.states.async_set("sensor.sam_phone_charger_type", "none")
+        hass.states.async_set("light.bedroom_main", "on")
+        greetings = []
+        for _ in range(4):
+            greetings += [g for g in await mornings.async_tick() if g.get("spoken")]
+            freezer.tick(timedelta(seconds=30))
+    assert len(greetings) == 1
+    assert sorted(greetings[0]["people"]) == ["person.nico", "person.sam"]
+    [report] = [h for h in _heard(said) if "Good morning" in h]
+    assert "message=Good morning, Nico and Sam." in report
+    assert "Nico, you have been in suspension for 8 hours" in report
+    assert "Sam, you have been in suspension for 8 hours" in report
+    assert report.count("The time is") == 1
+
+
+async def test_a_later_riser_hears_only_their_night(home: Home, freezer) -> None:
+    """No bed sensor: the phones on their chargers say who is still asleep."""
+    er.async_get(home.hass).async_remove("binary_sensor.bed_occupancy")
+    home.hass.states.async_remove("binary_sensor.bed_occupancy")
+    mornings, said = await _night_for_two(home, freezer)
+    hass = home.hass
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):
+        await mornings.async_tick()
+        hass.states.async_set("sensor.pixel_9a_charger_type", "none")  # Sam sleeps on
+        hass.states.async_set("light.bedroom_main", "on")
+        greetings = []
+        for _ in range(4):
+            greetings += [g for g in await mornings.async_tick() if g.get("spoken")]
+            freezer.tick(timedelta(seconds=30))
+        assert [g["people"] for g in greetings] == [["person.nico"]]
+        freezer.tick(timedelta(minutes=10))
+        hass.states.async_set("sensor.sam_phone_charger_type", "none")
+        for _ in range(6):
+            greetings += [g for g in await mornings.async_tick() if g.get("spoken")]
+            freezer.tick(timedelta(seconds=30))
+    assert [g["people"] for g in greetings] == [["person.nico"], ["person.sam"]]
+    first, second = [h for h in _heard(said) if "Good morning" in h]
+    assert "The time is" in first
+    assert "suspension for 8 hours" in second and "The time is" not in second

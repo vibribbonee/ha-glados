@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.27.1)
+## Status (version 0.27.2)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -19,8 +19,8 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 
 ## Next
 
-1. **Live checks after 0.27.1.** One good morning a day; no heater remarks while a
-   heater cycles by itself with the window open.
+1. **Live checks after 0.27.2.** One good morning a day, said to the end on an Echo; no
+   heater remarks while a heater cycles by itself with the window open.
 2. **Away shutdown in two steps.** Today: switch `glados_left_on` things and lights off a
    while after the "you left something on" push, when nobody is home. Wanted: comfort
    devices first (heaters, AC, a blanket), lights and screens later; and per room owner

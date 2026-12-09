@@ -205,3 +205,30 @@ async def test_in_bed_with_the_light_on(home: Home) -> None:
     assert (await announcer.async_announce(req))["reason"] != "someone is in bed"  # reading, awake
     add_person(home, "byte", "Bedroom")  # two in the room: one may be asleep
     assert (await announcer.async_announce(req))["reason"] == "someone is in bed"
+
+
+async def test_a_satellite_that_answers_at_once_is_given_time_to_speak(monkeypatch) -> None:
+    """An Echo says 'done' as it starts: the next line waits until this one is said."""
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from custom_components.glados import announce as mod
+
+    monkeypatch.setattr(mod, "WORDS_PER_SECOND", 2.5)
+    calls = SimpleNamespace(async_call=AsyncMock())
+    hass = SimpleNamespace(services=calls, states=SimpleNamespace(get=lambda _: None))
+    announcer = mod.Announcer.__new__(mod.Announcer)
+    announcer.hass, announcer._talking_until = hass, {}
+    slept: list[float] = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+    monkeypatch.setattr(mod.asyncio, "sleep", sleep)
+    line = mod.announcer_media_id("tts.piper:announcer", " ".join(["word"] * 25))
+    await announcer._play("assist_satellite.echo", media_id=line, preannounce=True)
+    await announcer._play("assist_satellite.echo", message="Next.", preannounce=False)
+    assert len(slept) == 1 and 10.5 < slept[0] <= 11.5  # 25 words and the chime
+    await announcer._play("assist_satellite.other", media_id="media-source://beep.mp3")
+    await announcer._play("assist_satellite.other", message="Hi.")
+    assert len(slept) == 1  # a sound without words: no wait
+    assert asyncio  # used above

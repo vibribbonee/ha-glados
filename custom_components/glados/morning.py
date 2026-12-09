@@ -20,6 +20,9 @@ a fixed birthday line, with their first commitment. Otherwise the Announcer's
 "you have been in suspension for" (when the night was noted), then GLaDOS with
 the morning briefing. Quiet while someone is in bed in the dark, on Do Not
 Disturb, during a video or without a speaker.
+
+Only the people she looks after who are at home: a wall tablet's person, a guest
+login or someone whose whereabouts are unknown is never asleep in someone else's bed.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from .setpieces import CO2_STALE
 from .briefing import async_facts
 from .prompts import character
 from .const import (
+    BED_PATTERN,
     CONF_BIRTHDAY_NAMES,
     CONF_BEEP_IN,
     CONF_BIRTHDAY_SONG,
@@ -51,7 +55,6 @@ from .const import (
 )
 from .people import (
     Person,
-    all_people,
     async_set_leave,
     has_leave_helper,
     leave_time,
@@ -67,7 +70,7 @@ from .people import (
 )
 from .registry import area_name, area_entities, area_of, device_entities, device_of, label_entities
 from .rooms import describe
-from .setpieces import birthday_line, birthday_notice, morning_report
+from .setpieces import and_list, birthday_line, birthday_notice, morning_report
 from .sleep import log_night, spoken, week
 from .voice import async_say, drop_repeat
 
@@ -81,7 +84,10 @@ LIGHT_WAIT_MINUTES = 120
 GREETING_NOW = "glados_greeting_now"  # hass.data: a greeting under way, per person
 GREETED_RUN = "glados_greeted_today"  # hass.data: greeted, for as long as Home Assistant runs
 SETTLE_AFTER_GREETING = timedelta(minutes=3)
+REPORTED = "morning report"  # memory, per room: when it last heard the day
+SHARED_REPORT = timedelta(minutes=30)  # a later riser within this hears only their night
 LABEL_WAKEUP = "glados_wakeup"
+_BED = re.compile(BED_PATTERN)
 _CHARGER = re.compile(r"^sensor\..*charger_type$")
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
 _RINGING = re.compile(r"^binary_sensor\..*alarm_ringing$")
@@ -179,8 +185,11 @@ class Mornings:
 
         A phone is the device with an alarm sensor: a watch or an earbuds case on
         its own pad is not going to bed."""
-        room = describe(self.hass, person_area(self.hass, person), None)
-        docked = room.in_bed and (room.dark_bedroom or not dark)
+        # Their own room only: without one, "the room people are in" would put
+        # everyone in the bed of whoever is asleep there.
+        area = person_area(self.hass, person)
+        room = describe(self.hass, area, None) if area else None
+        docked = bool(room and room.in_bed and (room.dark_bedroom or not dark))
         for d in tracker_devices(self.hass, person):
             ents = device_entities(self.hass, d)
             if any(_NEXT_ALARM.match(e) for e in ents):
@@ -197,14 +206,14 @@ class Mornings:
         memory = self.data.memory
         pending = self._pending()
         changed = False
-        for person in all_people(self.hass):
+        for person in real_people(self.hass):
             key = f"lying {person.entity_id}"
-            lying = self._docked(person, dark=False)
+            lying = person.home and self._docked(person, dark=False)
             was = memory.get(key) == "yes"
             memory.set(key, "yes" if lying else "")
             if was and not lying:
                 memory.set(f"up {person.entity_id}", now.isoformat())  # no longer asleep
-            if (was and not lying and not person.away and person.entity_id not in pending
+            if (was and not lying and person.home and person.entity_id not in pending
                     and not self._greeted(person, now)
                     and memory.stored_at(f"asleep {person.entity_id}") is not None):
                 area = person_area(self.hass, person) or ""
@@ -217,8 +226,8 @@ class Mornings:
         if 5 <= now.hour < 20:
             return
         memory = self.data.memory
-        for person in all_people(self.hass):
-            if person.away:
+        for person in real_people(self.hass):
+            if not person.home:  # not known to be here: not asleep here
                 continue
             docked = self._docked(person)
             key = f"asleep {person.entity_id}"
@@ -230,8 +239,8 @@ class Mornings:
     def _night_air(self) -> None:
         """While someone sleeps, the worst CO2 of their room, for the morning report."""
         memory = self.data.memory
-        for person in all_people(self.hass):
-            if person.away or memory.stored_at(f"asleep {person.entity_id}") is None:
+        for person in real_people(self.hass):
+            if not person.home or memory.stored_at(f"asleep {person.entity_id}") is None:
                 continue
             area = person_area(self.hass, person)
             co2 = describe(self.hass, area, None).co2 if area else None
@@ -251,18 +260,50 @@ class Mornings:
             return ""
         return f" Overnight, the {worst['room']} reached {worst['ppm']} parts per million."
 
-    def _week_line(self, person: Person, now: datetime) -> str:
-        """This week's average, and tonight's bedtime when it is still a step away."""
+    def _still_asleep(self, person: Person) -> bool:
+        """A night noted and not up since. A partner switching the light on does not
+        wake them. Where their room has a bed sensor it decides; elsewhere their
+        phone still on its charger means still in bed."""
+        memory = self.data.memory
+        down = memory.stored_at(f"asleep {person.entity_id}")
+        up = memory.stored_at(f"up {person.entity_id}")
+        if down is None or (up is not None and up >= down):
+            return False
+        area = person_area(self.hass, person)
+        if area and any(e.startswith("binary_sensor.") and _BED.search(e)
+                        for e in area_entities(self.hass, area)):
+            return describe(self.hass, area, None).in_bed
+        return self._docked(person, dark=False)
+
+    def _week_line(self, person: Person, now: datetime, named: bool = False) -> str:
+        """This week's average, and tonight's bedtime when it is still a step away.
+
+        named: in a report for several people, whose week it is."""
         summary = week(self.data.memory, person.entity_id, now)
         if summary is None:
             return ""
-        line = f" Weekly average: {spoken(summary['asleep'])}."
+        whose = f"{person.name.capitalize()}'s" if named else ""
+        line = f" {whose or 'Weekly'} {'weekly ' if named else ''}average: {spoken(summary['asleep'])}."
         from .bedtime import bedtime_for  # bedtime imports nothing from here
         bt = bedtime_for(self.hass, self.data.options, person, now)
         if bt.bedtime and bt.target and bt.bedtime > bt.target:
-            line += (f" Tonight's bedtime is {bt.bedtime.strftime('%H:%M')}. "
+            line += (f" {whose + ' bedtime tonight' if named else 'Tonight' + chr(39) + 's bedtime'} "
+                     f"is {bt.bedtime.strftime('%H:%M')}. "
                      f"The target remains {bt.target.strftime('%H:%M')}.")
         return line
+
+    async def _up_with(self, person: Person, area: str | None, now: datetime) -> list[Person]:
+        """Others in the room who are up and not greeted yet: they hear the same report.
+
+        Still lying down (in bed, the phone on its charger) is not up: they get
+        their own report when they rise. A birthday gets its own song."""
+        if not area:
+            return []
+        memory = self.data.memory
+        return [p for p in people_in_area(self.hass, area)
+                if p.entity_id != person.entity_id and not self._greeted(p, now)
+                and memory.get(f"lying {p.entity_id}") != "yes" and not self._still_asleep(p)
+                and not await self._birthday(p)]
 
     def slept_minutes(self, person: Person, now: datetime) -> int | None:
         at = self.data.memory.stored_at(f"asleep {person.entity_id}")
@@ -275,7 +316,7 @@ class Mornings:
 
     def _owner(self, entity_id: str) -> list[Person]:
         device = device_of(self.hass, entity_id)
-        owners = [p for p in all_people(self.hass) if device and device in tracker_devices(self.hass, p)]
+        owners = [p for p in real_people(self.hass) if device and device in tracker_devices(self.hass, p)]
         if owners:
             return owners
         area = area_of(self.hass, entity_id)
@@ -303,7 +344,7 @@ class Mornings:
         pending = self._pending()
         for entity_id in ringing:
             for person in self._owner(entity_id):
-                if person.away or person.entity_id in pending or self._greeted(person, now):
+                if not person.home or person.entity_id in pending or self._greeted(person, now):
                     continue
                 area = area_of(self.hass, entity_id) or person_area(self.hass, person) or ""
                 pending[person.entity_id] = {"at": now.isoformat(), "area": area}
@@ -342,10 +383,11 @@ class Mornings:
             at = dt_util.parse_datetime(info["at"])
             if now - at > timedelta(minutes=int(info.get("wait") or WAIT_FOR_UP.seconds // 60)):
                 continue  # never got up, or slept through: no greeting
-            if now - at < AFTER_ALARM or describe(self.hass, info["area"] or None, None).in_bed:
+            person = next((p for p in real_people(self.hass) if p.entity_id == entity_id), None)
+            if (now - at < AFTER_ALARM or describe(self.hass, info["area"] or None, None).in_bed
+                    or (person and self._still_asleep(person))):
                 keep[entity_id] = info
                 continue
-            person = next((p for p in all_people(self.hass) if p.entity_id == entity_id), None)
             if person and self._greeted(person, now):
                 continue  # greeted another way already: once a day
             if person and (result := await self.async_greet(person, info["area"] or None)):
@@ -366,12 +408,12 @@ class Mornings:
         if not switched_on:
             return []
         said = []
-        for person in all_people(self.hass):
+        for person in real_people(self.hass):
             area = person_area(self.hass, person)
             if (person.home and area and not self._greeted(person, now)
                     and person.entity_id not in self._pending()
                     and any(area_of(self.hass, e) == area for e in switched_on)):
-                if describe(self.hass, area, None).in_bed:
+                if describe(self.hass, area, None).in_bed or self._still_asleep(person):
                     # A sunrise light while they're still in bed: the morning starts
                     # when they get up, within two hours.
                     pending = self._pending()
@@ -467,40 +509,59 @@ class Mornings:
                                 ignore_schedule=True, satellite=satellite or "",
                                 chime=not song), context)
             result["birthday"] = True
+            together = [person]
         else:
+            # Everyone up in the room hears one report, each with their own night.
+            together = [person] + ([] if satellite else await self._up_with(person, area, now))
             facts = await async_facts(self.hass, options, morning=True, area=area)
-            slept = self.slept_minutes(person, now)
+            # The room heard the day a moment ago: a later riser gets only their night.
+            heard = self.data.memory.age(f"{REPORTED} {area}") if area and not satellite else None
+            short = heard is not None and heard < SHARED_REPORT
+            nights: list[tuple[str, int | None, str]] = []
+            air = ""
+            for who in together:
+                slept = self.slept_minutes(who, now)
+                if slept is not None:
+                    down = self.data.memory.stored_at(f"asleep {who.entity_id}")
+                    if down is not None and not satellite:  # a test greeting is not a night
+                        log_night(self.data.memory, who.entity_id, dt_util.as_local(down), now)
+                week_line = self._week_line(who, now, named=len(together) > 1) if slept is not None else ""
+                nights.append((who.name.capitalize(), slept, week_line))
+                if (overnight := self._night_air_line(who)) and not air:
+                    air = overnight  # the room's air: once, whoever slept in it
             # The Announcer gives the morning report. GLaDOS doesn't do mornings: she
             # remarks only when something in it is worth it (setting: always, never).
             mode = str(options.get(CONF_MORNING_GLADOS) or "matters")
-            worth = worth_a_remark(facts, slept)
+            worth = worth_a_remark("" if short else facts,
+                                   min((s for _, s, _ in nights if s is not None), default=None))
             spoken = ""
             if character(options)[0] == "plain":
                 mode = "never"  # her morning remark is a joke; plain has none
             if mode == "always" or (mode == "matters" and worth):
+                names = and_list([n for n, _, _ in nights])
                 spoken = await async_say(
-                    self.hass, options, facts, task=REMARK.format(name=name, worth=worth or "the day"),
+                    self.hass, options, facts, task=REMARK.format(name=names, worth=worth or "the day"),
                     context=context, fallback="")
-            others = [p for p in real_people(self.hass)
-                      if p.entity_id != person.entity_id and await self._birthday(p)]
+            ids = {p.entity_id for p in together}
+            others = [] if short else [p for p in real_people(self.hass)
+                                       if p.entity_id not in ids and await self._birthday(p)]
             notice = birthday_notice(
                 [p.name.capitalize() for p in others],
                 them=pronoun(others[0]) if len(others) == 1 else "them") + " " if others else ""
-            if slept is not None:
-                down = self.data.memory.stored_at(f"asleep {person.entity_id}")
-                if down is not None and not satellite:  # a test greeting is not a night
-                    log_night(self.data.memory, person.entity_id, dt_util.as_local(down), now)
-            week_line = (self._week_line(person, now) if slept is not None else "") + self._night_air_line(person)
-            line = notice + morning_report(facts, now.strftime("%H:%M"), slept, week_line)
+            line = notice + morning_report(facts, now.strftime("%H:%M"), nights, air, short=short)
             result = await announcer.async_announce(
                 AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER, area=area,
                                 glados_line=drop_repeat(spoken, line) if spoken else "",
                                 ignore_schedule=True, satellite=satellite or ""), context)
         if result.get("spoken"):
-            self.data.memory.set(f"greeted {person.entity_id}", now.isoformat())
-            self.hass.data.setdefault(GREETED_RUN, {})[person.entity_id] = now.date().isoformat()
+            for who in together:
+                self.data.memory.set(f"greeted {who.entity_id}", now.isoformat())
+                self.hass.data.setdefault(GREETED_RUN, {})[who.entity_id] = now.date().isoformat()
             if area := result.get("area") or area:
                 self.data.memory.set(f"settle {area}", now.isoformat())
+                if not satellite:
+                    self.data.memory.set(f"{REPORTED} {area}", now.isoformat())
             await self.data.memory.async_flush()  # on disk now: a restart must not undo it
-            self.data.memory.forget(f"asleep {person.entity_id}")
-        return {**result, "person": person.entity_id}
+            for who in together:
+                self.data.memory.forget(f"asleep {who.entity_id}")
+        return {**result, "person": person.entity_id, "people": [p.entity_id for p in together]}
