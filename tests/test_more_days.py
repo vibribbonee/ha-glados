@@ -9,32 +9,32 @@ from .sim import add_person, run_between, setup
 
 DAY = NOW.replace(hour=6, minute=0)
 NICO = "assist_satellite.puck_3"  # bedroom
-BYTE = "assist_satellite.office_puck"  # office
+ALEX = "assist_satellite.office_puck"  # office
 
 
 async def test_two_people_each_get_their_own(home: Home, freezer, caplog) -> None:
     hass = home.hass
     freezer.move_to(DAY)
     home.entity("binary_sensor.office_presence", "on", area=home.office, device_class="presence")
-    add_person(home, "byte", "Office")
+    add_person(home, "alex", "Office")
     entry, run = await setup(hass, {}, todos=[
-        {"list": "todo.byte_s_list", "uid": "b1", "summary": "Feed the cat",
+        {"list": "todo.alex_s_list", "uid": "b1", "summary": "Feed the cat",
          "due": DAY.replace(hour=9).isoformat(), "status": "needs_action",
          "description": "Reminder set by voice"},
         {"list": "todo.nico_s_list", "uid": "n1", "summary": "Call the dentist",
          "due": DAY.replace(hour=10).isoformat(), "status": "needs_action",
          "description": "Reminder set by voice"},
     ])
-    hass.states.async_set("input_datetime.leave_home_byte", DAY.replace(hour=12).strftime("%Y-%m-%d %H:%M:%S"))
+    hass.states.async_set("input_datetime.leave_home_alex", DAY.replace(hour=12).strftime("%Y-%m-%d %H:%M:%S"))
     await run_between(hass, freezer, run, DAY, DAY.replace(hour=13))
 
     assert "the other features carry on" not in caplog.text
     # Each reminder in its owner's room, with their name since both are home.
-    assert run.count("Byte%2C%20Reminder%3A%20Feed%20the%20cat", BYTE) == 1
+    assert run.count("Alex%2C%20Reminder%3A%20Feed%20the%20cat", ALEX) == 1
     assert run.count("Feed%20the%20cat", NICO) == 0
     assert run.count("Nico%2C%20Reminder%3A%20Call%20the%20dentist", NICO) == 1
-    # Byte's leave time in the office, named; nothing of it in the bedroom.
-    assert run.count("Byte%3A%20Departure", BYTE) == 2  # heads-up and leave now
+    # Alex's leave time in the office, named; nothing of it in the bedroom.
+    assert run.count("Alex%3A%20Departure", ALEX) == 2  # heads-up and leave now
     assert run.count("Departure", NICO) == 0
 
 

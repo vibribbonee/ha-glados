@@ -16,7 +16,7 @@ from .conftest import Home
 
 async def test_resolve_by_name_user_or_only_one_home(home: Home) -> None:
     hass = home.hass
-    assert resolve_person(hass, "Byte").entity_id == "person.byte"
+    assert resolve_person(hass, "Alex").entity_id == "person.alex"
     assert resolve_person(hass, "person.nico").slug == "nico"
     assert resolve_person(hass, user_id="user-nico").entity_id == "person.nico"
     # Nobody named: the only person at home.
@@ -26,7 +26,7 @@ async def test_resolve_by_name_user_or_only_one_home(home: Home) -> None:
 
 
 async def test_two_people_home_needs_a_name(home: Home) -> None:
-    home.hass.states.async_set("person.byte", "home", {"friendly_name": "byte"})
+    home.hass.states.async_set("person.alex", "home", {"friendly_name": "alex"})
     assert resolve_person(home.hass) is None
 
 

@@ -129,3 +129,12 @@ def test_every_section_opens_filled_in() -> None:
         for key, required, _, _ in SECTIONS[name]:
             if required and DEFAULTS.get(key) not in (None, ""):
                 assert key in default, f"{name}.{key} opens empty"
+
+
+async def test_a_dead_voice_is_replaced_before_she_speaks(home: Home) -> None:
+    """Only an alarm goes before it: anything else said first would be lost."""
+    entry = MockConfigEntry(domain=DOMAIN, title="GLaDOS", options={"chat_agent": "conversation.x"})
+    entry.add_to_hass(home.hass)
+    assert await async_setup_component(home.hass, "homeassistant", {})
+    assert await home.hass.config_entries.async_setup(entry.entry_id)
+    assert list(entry.runtime_data.heartbeat.features)[:2] == ["alarms", "voice backup"]

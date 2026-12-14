@@ -28,7 +28,7 @@ async def _mornings(home: Home, events: list[dict] | None = None) -> tuple[Morni
     entry = MockConfigEntry(domain=DOMAIN, title="GLaDOS",
                             options={"chat_agent": "conversation.x",
                                      "announcer_voice": "tts.piper:announcer",
-                                     "birthday_names": "nico: Sjors"})
+                                     "birthday_names": "nico: Robin"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -45,7 +45,7 @@ def _nico(hass: HomeAssistant):
 def test_birthday_names(hass: HomeAssistant) -> None:
     from custom_components.glados.people import Person
     nico = Person("person.nico", "Nico", "home")
-    assert birthday_names("nico: Sjors, Nicolaas; byte: Bee", nico) == ["nico", "nicolaas", "sjors"]
+    assert birthday_names("nico: Robin, Nicolaas; alex: Lex", nico) == ["nico", "nicolaas", "robin"]
 
 
 async def test_alarm_then_out_of_bed_then_greeting(home: Home, freezer) -> None:
@@ -80,7 +80,7 @@ async def test_alarm_then_out_of_bed_then_greeting(home: Home, freezer) -> None:
 
 async def test_birthday(home: Home) -> None:
     mornings, said = await _mornings(home, [
-        {"start": "2026-11-27", "end": "2026-11-28", "summary": "Sjors' birthday"},
+        {"start": "2026-11-27", "end": "2026-11-28", "summary": "Robin's birthday"},
         {"start": "2026-11-27T13:00:00+01:00", "end": "2026-11-27T14:00:00+01:00", "summary": "Lunch"},
     ])
     result = await mornings.async_greet(_nico(home.hass))
@@ -112,7 +112,7 @@ async def test_quiet_in_bed_in_the_dark(home: Home) -> None:
 
 async def test_greet_on_a_chosen_speaker(home: Home) -> None:
     mornings, said = await _mornings(home, [
-        {"start": "2026-11-27", "end": "2026-11-28", "summary": "Sjors' birthday"}])
+        {"start": "2026-11-27", "end": "2026-11-28", "summary": "Robin's birthday"}])
     mornings.data.options = {**mornings.data.options, "birthday_song": "media-source://song.mp3"}
     result = await mornings.async_greet(_nico(home.hass), satellite="assist_satellite.office_puck")
     assert result["birthday"]
@@ -275,14 +275,14 @@ async def test_only_people_at_home_get_up_with_the_sleeper(home: Home, freezer) 
     hass = home.hass
     hass.states.async_set("person.tablet", "unknown", {"friendly_name": "tablet", "user_id": "u-tab"})
     hass.states.async_set("person.guest", "unknown", {"friendly_name": "guest"})
-    hass.states.async_set("person.byte", "unknown", {"friendly_name": "byte", "user_id": "u-byte",
+    hass.states.async_set("person.alex", "unknown", {"friendly_name": "alex", "user_id": "u-alex",
                                                     "device_trackers": []})
     mornings, said = await _mornings(home)
     hass.states.async_set("light.bedroom_main", "off")
     hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
     freezer.move_to(WAKE - timedelta(hours=8))
     await mornings.async_tick()
-    for who in ("tablet", "guest", "byte"):
+    for who in ("tablet", "guest", "alex"):
         assert mornings.data.memory.get(f"asleep person.{who}") is None
     freezer.move_to(WAKE)
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):

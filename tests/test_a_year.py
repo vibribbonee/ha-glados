@@ -70,7 +70,7 @@ def sun(day: date) -> tuple[float, float]:
 
 
 class Life:
-    """What Nico (and Byte) do on a given day."""
+    """What Nico (and Alex) do on a given day."""
 
     def __init__(self, rng: random.Random) -> None:
         self.rng = rng
@@ -108,7 +108,7 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
     freezer.move_to(START)
     hass.states.async_set("person.nico", "home", {
         **hass.states.get("person.nico").attributes, "birthday": BIRTHDAY.isoformat()})
-    add_person(home, "byte", "Office")
+    add_person(home, "alex", "Office")
     phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
     home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
     assert await async_setup_component(hass, "homeassistant", {})
@@ -221,9 +221,9 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
                 hass.states.async_set("sensor.nico_phone_area", "" if away else "Bedroom")
                 hass.states.async_set("binary_sensor.bedroom_presence", "off" if away else "on",
                                       {"device_class": "presence"})
-                # Byte: up 10:00 to 02:00, mostly in the office.
-                hass.states.async_set("person.byte", "home",
-                                      hass.states.get("person.byte").attributes)
+                # Alex: up 10:00 to 02:00, mostly in the office.
+                hass.states.async_set("person.alex", "home",
+                                      hass.states.get("person.alex").attributes)
                 # The phone alarm, the sunrise light, the bed and the charger.
                 alarm = p.get("alarm")
                 hass.states.async_set("sensor.pixel_9a_next_alarm",

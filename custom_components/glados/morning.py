@@ -138,7 +138,7 @@ def _morning(now: datetime) -> bool:
 def birthday_names(option: str, person: Person) -> list[str]:
     """The names a person's birthday goes by: their own, plus the setting's.
 
-    Setting format: "nico: Sjors, Nico; byte: Bee".
+    Setting format: "nico: Robin, Nico; alex: Lex".
     """
     names = names_of(person)
     for part in (option or "").split(";"):

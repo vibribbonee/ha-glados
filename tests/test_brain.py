@@ -75,8 +75,8 @@ async def test_local_flow(hass: HomeAssistant, aioclient_mock) -> None:
 
     with patch("custom_components.glados.config_flow.async_set_up_brain", made):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"url": "192.168.1.20", "home_town": "Enkhuizen"})
+            result["flow_id"], {"url": "192.168.1.20", "home_town": "Utrecht"})
         await hass.async_block_till_done()  # the progress bar finishes the flow by itself
     [entry] = hass.config_entries.async_entries(DOMAIN)
     assert entry.options["chat_agent"] == "conversation.glados_brain"
-    assert entry.options["home_town"] == "Enkhuizen"
+    assert entry.options["home_town"] == "Utrecht"

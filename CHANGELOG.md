@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.1
+
+### Fixed
+- **No lost announcement when a voice goes down.** A satellite whose voice assistant has a part down is now moved to a working one before she speaks, not after, so the first warning or reminder is no longer lost.
+
 ## 0.29.0
 
 ### New
@@ -223,7 +228,7 @@ A `play_music` tool, offered when Music Assistant is set up. No scripts needed, 
 ### New
 - **Her labels are made for you.** At setup GLaDOS adds all her labels to Home Assistant (GLaDOS, GLaDOS speaker, GLaDOS ring, quiet, own chime, heating, cooling, left on, fire risk, appliance, welcome, bedroom), each with an icon and a line on what it does. Only missing ones are made; one you renamed, recoloured or deleted is left alone.
 - **GLaDOS speaker.** A room with more than one voice satellite: label the one she should speak on.
-- **Where's my phone, and ringing it.** "Where's my phone?" gives the room (Bermuda or any room sensor for it), or home or away and when it was last seen, then she asks whether to ring it. Works for anything findable: keys, a backpack, the dog's tag, someone else's phone ("where's Byte's phone"). It rings with, in this order: a button or script labelled **GLaDOS ring**, its **Play sound** button (Google Find My Device, iCloud, tag integrations), or for a phone the Home Assistant app, loud even on silent.
+- **Where's my phone, and ringing it.** "Where's my phone?" gives the room (Bermuda or any room sensor for it), or home or away and when it was last seen, then she asks whether to ring it. Works for anything findable: keys, a backpack, the dog's tag, someone else's phone ("where's Alex's phone"). It rings with, in this order: a button or script labelled **GLaDOS ring**, its **Play sound** button (Google Find My Device, iCloud, tag integrations), or for a phone the Home Assistant app, loud even on silent.
 
 ## 0.20.0
 
@@ -277,7 +282,7 @@ A fresh Home Assistant with GLaDOS now handles these without any `assist:` autom
 GLaDOS reads what a profile puts on a person entity (such as the Person Profiles integration), live and only what each person shares. Without one, everything works as before.
 
 - **Names:** she calls people by their `preferred_name`, and knows them by every name (`nicknames`, the entity name), for calendars, reminders and birthdays. This replaces the Birthday names setting.
-- **Pronouns:** used when she talks about someone ("Please congratulate him"), and each occupant's are in her instructions ("Sjors (he/him)").
+- **Pronouns:** used when she talks about someone ("Please congratulate him"), and each occupant's are in her instructions ("Robin (he/him)").
 - **Birthday and age:** from `birthday`, as since 0.14.
 - **Bedtime:** with no phone alarm, a profile's `wake_time` sets the bedtime (wake time minus sleep goal, stepped as usual). A profile's `bedtime` is their usual bedtime unless they set their own in GLaDOS.
 - **Comfort:** offers to heat or cool around the `preferred_temperature` of whoever is in the room.
@@ -444,7 +449,7 @@ Everything since 0.7.0 in one release.
 - **Add-ons.** GLaDOS works on her own; anything that needs another integration becomes an add-on: its own integration and repository, with `glados` as a dependency. Add-ons register tools, lines for her instructions and background jobs through `custom_components.glados.addon`, and speak through her announcer, quiet rules and voices. See [docs/ADDONS.md](docs/ADDONS.md).
 - **Leave-time reminders in the integration.** For each person with a `leave_home_<person>` helper, while they are home: a heads-up before (**Leave heads-up**, 15 minutes, with the outside temperature), then "leave now" at the time, by the Announcer in their room, with one GLaDOS remark. New: "leave now" also says what is still on (`glados_left_on`) and which windows and doors are open. Asleep or on Do Not Disturb: their phone. A minute missed during a restart is caught up, up to five minutes late.
 
-- **Mornings in the integration.** Between 20:00 and 05:00, a phone going on a wireless charger notes when someone fell asleep. A morning alarm (a phone's next alarm, or an alarm clock's alarm-ringing sensor) fades on the lights labelled `glados_wakeup` while it's dark, sets a leave time (alarm plus their morning routine) if none is set for today, and once they're out of bed she greets them: the Announcer's "you have been in suspension for 7 hours and 33 minutes", then GLaDOS with the morning briefing. No alarm: the first time a light labelled `glados` goes on in their room. On their birthday: the **Birthday song**, then a fixed birthday line with their first commitment. Once per person per day. Settings: **Morning greeting**, **Birthday song**, **Birthday names** (such as `nico: Sjors`). `glados.greet` tests it, `pretend_birthday` too.
+- **Mornings in the integration.** Between 20:00 and 05:00, a phone going on a wireless charger notes when someone fell asleep. A morning alarm (a phone's next alarm, or an alarm clock's alarm-ringing sensor) fades on the lights labelled `glados_wakeup` while it's dark, sets a leave time (alarm plus their morning routine) if none is set for today, and once they're out of bed she greets them: the Announcer's "you have been in suspension for 7 hours and 33 minutes", then GLaDOS with the morning briefing. No alarm: the first time a light labelled `glados` goes on in their room. On their birthday: the **Birthday song**, then a fixed birthday line with their first commitment. Once per person per day. Settings: **Morning greeting**, **Birthday song**, **Birthday names** (such as `nico: Robin`). `glados.greet` tests it, `pretend_birthday` too.
 - **Bedtime per person.** Each person's bedtime is their next morning alarm minus the **Sleep goal** (8 hours); without an alarm, the **Usual bedtime** if set. Last call is the alarm minus the **Minimum sleep** (6 hours). In their own room: an hour before (bedtime plus the one thing that matters for tomorrow, from the briefing), at bedtime, and the Announcer's last call when the lights are still on. Never for someone in bed or in the dark. New sensors per person: **Bedtime <name>** and **Last call <name>**, for dashboards.
 - **Her own initiative,** a new settings section. **Comfort offers:** someone settled in a room that's too cold (16) or warm (25) with its heater or cooler off: she asks out loud whether to switch it on and listens for yes or no; a no holds for the day, a yes for three hours, and she sometimes "misspeaks" about neurotoxin. **Facility notices:** rare and true (move after three hours in one room; a coat in the cold), at most one every three days, plus once a night an hour past someone's bedtime with the lights on. **Idle remark:** once a day, one unprompted remark about something real in the room. Questions and replies are fixed set pieces; the idle remark stays improvised so it's fresh.
 - **Welcome home.** Back after at least an hour away: the Announcer says how long you were gone, the reminders that came due while you were out, and what is still on or open, then one GLaDOS remark. A quick trip gets nothing. Setting: **Welcome home**.
@@ -458,7 +463,7 @@ Everything since 0.7.0 in one release.
 - Turn off `automation.glados_good_morning` and `automation.glados_notes_when_you_go_to_sleep`; set **Birthday song** to your song and **Birthday names** from `input_text.glados_birthday_names`.
 - Turn off `automation.glados_offers_heating_or_cooling`, `automation.glados_idle_remark` and `automation.glados_facility_notices`; carry over `input_number.glados_cold_below`, `glados_warm_above` and `glados_settled_after_minutes`.
 - In `automation.bedroom_bedtime_nudge`, remove the "GLaDOS says the nudge in the room" step (her bedtime nudges replace it); set **Sleep goal**, **Minimum sleep** and **Usual bedtime** from `input_number.sleep_goal`, `input_number.minimum_sleep` and `input_datetime.target_bedtime`.
-- Shrink GLaDOS Extended's prompt: drop its live-list template (the Live house summary replaces it) and move the house-specific lines (Tycho, keys, Enkhuizen) to **House notes**.
+- Shrink GLaDOS Extended's prompt: drop its live-list template (the Live house summary replaces it) and move the house-specific lines (Rex, keys, Utrecht) to **House notes**.
 - After installing GLaDOS trains: turn off `automation.glados_train_reminders` and hide `script.set_train_reminder` from her.
 
 ## 0.7.0

@@ -44,11 +44,11 @@ async def test_live_house(home: Home) -> None:
 
 async def test_notes_and_house_in_her_instructions(home: Home) -> None:
     hass = home.hass
-    await _setup(hass, house_notes="Tycho is the dog. He is always in the way.")
+    await _setup(hass, house_notes="Rex is the dog. He is always in the way.")
     ctx = llm.LLMContext(platform="t", context=Context(), language="en",
                          assistant="conversation", device_id=None)
     prompt = (await llm.async_get_api(hass, DOMAIN, ctx)).api_prompt
-    assert "House notes: Tycho is the dog." in prompt and "Live house at" in prompt
+    assert "House notes: Rex is the dog." in prompt and "Live house at" in prompt
 
 
 async def test_welcome_home_with_what_you_missed(home: Home, freezer) -> None:

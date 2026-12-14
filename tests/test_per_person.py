@@ -58,14 +58,14 @@ async def test_not_people(home: Home) -> None:
     from custom_components.glados.prompts import persona
     hass = home.hass
     hass.states.async_set("person.tablet", "unknown", {"friendly_name": "Tablet", "user_id": "u-t"})
-    hass.states.async_set("person.byte", "not_home", {"friendly_name": "byte", "user_id": "u-b"})
+    hass.states.async_set("person.alex", "not_home", {"friendly_name": "alex", "user_id": "u-b"})
     entry, _ = await setup(hass, {})
     hass.config_entries.async_update_entry(entry, options={
         **entry.options, "not_people": ["person.tablet"]})
     await hass.async_block_till_done()
-    assert {p.entity_id for p in real_people(hass)} == {"person.nico", "person.byte"}
-    assert "The occupants are Byte and Nico." in persona(hass)
-    assert "- Byte: away" in house_state(hass)
+    assert {p.entity_id for p in real_people(hass)} == {"person.nico", "person.alex"}
+    assert "The occupants are Alex and Nico." in persona(hass)
+    assert "- Alex: away" in house_state(hass)
     assert "Tablet" not in house_state(hass)
 
 

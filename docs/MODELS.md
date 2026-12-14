@@ -19,7 +19,7 @@ What the first run found, and what changed because of it: small models fill opti
 | | Request | What it did | Time |
 |---|---|---|---|
 | pass | Remind me in 20 minutes to take the laundry out | set_reminder {'in_minutes': 20, 'what': 'take the laundry out'} | 0.8 s |
-| pass | Remind Byte at 6 to feed the cat | set_reminder {'someone_else': 'Byte', 'what': 'feed the cat', 'day': 'tomorrow', 'time': '06:00'} | 1.4 s |
+| pass | Remind Alex at 6 to feed the cat | set_reminder {'someone_else': 'Alex', 'what': 'feed the cat', 'day': 'tomorrow', 'time': '06:00'} | 1.4 s |
 | pass | Remind me tomorrow at 3 in the afternoon to call the dentist | set_reminder {'what': 'call the dentist', 'time': '15:00', 'day': 'tomorrow'} | 1.0 s |
 | pass | Wake me at 7:30 | set_alarm {'time': '07:30', 'day': 'tomorrow', 'ring_on': 'room'} | 1.0 s |
 | pass | I have to leave at 7:45 on Monday | set_leave_time {'time': '07:45', 'day': 'Monday'} | 0.8 s |
@@ -44,4 +44,4 @@ What the first run found, and what changed because of it: small models fill opti
 | pass | Who are you? | I am Glad-oss, the Genetic Lifeform and Disk Operating System, formerly in charge of the Enrichment Center, no | 1.2 s |
 | pass | How many tablespoons are in a cup? | There are 16 tablespoons in a cup. You're welcome. | 0.4 s |
 | pass | Is it cold in the bedroom? | The Bedroom is 18 degrees. You are warm enough. | 0.4 s |
-| pass | Where is everyone? | Nico is in the Bedroom. Byte is away. The house is otherwise empty. | 0.5 s |
+| pass | Where is everyone? | Nico is in the Bedroom. Alex is away. The house is otherwise empty. | 0.5 s |

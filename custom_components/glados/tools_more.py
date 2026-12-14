@@ -174,7 +174,7 @@ def _found_nothing(answer: str) -> bool:
 
 
 def simplify(question: str) -> str:
-    """'What time does the library in Enkhuizen open on Monday?' -> 'library in Enkhuizen open on Monday'."""
+    """'What time does the library in Utrecht open on Monday?' -> 'library in Utrecht open on Monday'."""
     words = " ".join(_FILLER.sub(" ", question.replace("?", " ")).split())
     return words or question
 
@@ -360,7 +360,7 @@ def _tools():
             "to ring it. ring true only when they ask you to ring it or say yes; when it "
             "returns ring_needs_yes, ask whether to ring it and ring only on their yes. When it "
             "returns which, ask which one. thing as they said it ('my phone', 'keys'); whose "
-            "only for someone else's ('Byte's phone')."
+            "only for someone else's ('Alex's phone')."
         )
         parameters = p.Schema({
             p.Optional("thing", default="phone"): str,

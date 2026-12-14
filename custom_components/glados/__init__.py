@@ -229,6 +229,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     run.mornings = Mornings(hass, run)
     heart = run.heartbeat = Heartbeat(hass)
     heart.add("alarms", run.alarms.async_tick)  # first: an alarm must never wait
+    # Before anything that speaks: a satellite without a voice would lose the line.
+    heart.add("voice backup", VoiceBackup(hass, run).async_tick)
     heart.add("reminders", Reminders(hass, run).async_tick)
     heart.add("leave times", Departures(hass, run).async_tick)
     heart.add("mornings", run.mornings.async_tick)
@@ -239,7 +241,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("welcome home", Welcome(hass, run).async_tick)
     heart.add("welcome light", WelcomeLight(hass, run).async_tick)
     heart.add("night volume", NightVolume(hass, run).async_tick)
-    heart.add("voice backup", VoiceBackup(hass, run).async_tick)
     heart.add("calendar events", Events(hass, run).async_tick)
     heart.add("appliances", Appliances(hass, run).async_tick)
     run.ducking = Ducking(hass, run)

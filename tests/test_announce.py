@@ -189,20 +189,20 @@ async def test_chatter_waits_while_someone_sleeps(home: Home) -> None:
     async_mock_service(hass, "assist_satellite", "announce")
     memory = GladosMemory(hass)
     await memory.async_load()
-    hass.states.async_set("person.byte", "home", {"friendly_name": "byte", "user_id": "user-byte", "device_trackers": []})
-    memory.set("asleep person.byte", dt_util.now().isoformat())
+    hass.states.async_set("person.alex", "home", {"friendly_name": "alex", "user_id": "user-alex", "device_trackers": []})
+    memory.set("asleep person.alex", dt_util.now().isoformat())
     announcer = Announcer(hass, FULL, memory)
     remark = AnnounceRequest(facts="Idle.", voice="glados", glados_line="Idle.", area=home.office,
                              ignore_schedule=True, chatter=True)
     result = await announcer.async_announce(remark)
-    assert not result["spoken"] and result["reason"] == "Byte is asleep"
+    assert not result["spoken"] and result["reason"] == "Alex is asleep"
     # What matters is still said.
     reminder = AnnounceRequest(facts="Reminder: bins.", voice="announcer", area=home.office,
                                ignore_schedule=True)
-    assert (await announcer.async_announce(reminder))["reason"] != "Byte is asleep"
+    assert (await announcer.async_announce(reminder))["reason"] != "Alex is asleep"
     # Up: the talk is back.
-    memory.set("up person.byte", dt_util.now().isoformat())
-    assert (await announcer.async_announce(remark))["reason"] != "Byte is asleep"
+    memory.set("up person.alex", dt_util.now().isoformat())
+    assert (await announcer.async_announce(remark))["reason"] != "Alex is asleep"
 
 
 async def test_in_bed_with_the_light_on(home: Home) -> None:
@@ -214,7 +214,7 @@ async def test_in_bed_with_the_light_on(home: Home) -> None:
     req = AnnounceRequest(facts="Bedtime soon.", voice="announcer", area=home.bedroom,
                           ignore_schedule=True, awake=True)
     assert (await announcer.async_announce(req))["reason"] != "someone is in bed"  # reading, awake
-    add_person(home, "byte", "Bedroom")  # two in the room: one may be asleep
+    add_person(home, "alex", "Bedroom")  # two in the room: one may be asleep
     assert (await announcer.async_announce(req))["reason"] == "someone is in bed"
 
 

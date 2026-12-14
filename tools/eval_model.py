@@ -5,7 +5,7 @@ with a sample live house, her own tools plus the common device ones) and a set
 of everyday requests, then scores each: the right tool with the right details,
 or a short spoken reply with no question at the end and nothing unspeakable.
 
-    .venv/bin/python tools/eval_model.py --ollama http://192.168.0.100:11434 \
+    .venv/bin/python tools/eval_model.py --ollama http://192.168.1.20:11434 \
         --model glados-qwen3:latest [--model gemma4:12b]
 
 Only the first turn is scored: whether she picks the right tool, or answers
@@ -32,10 +32,10 @@ from custom_components.glados.prompts import PERSONA  # noqa: E402
 HOUSE = """Today is Saturday 28 November, 21:10. Use these tools for reminders, leave times, the calendar and the permanent file. Dates and times come back already worked out: say them as given and never calculate one yourself. Report only what a tool returned; if it failed, say so. When told to be quiet, stop or shut up, answer in at most three words. Never end a reply with a question or an offer of more help. Their permanent file, everything you know about them: Nico hates mushrooms.
 Live house at 21:10:
 - Nico: home, in the Bedroom; next alarm tomorrow at 07:30
-- Byte: away
+- Alex: away
 - Bedroom: 18 degrees, CO2 720 parts per million
 - Outside: partly cloudy, 2 degrees, wind 24 kilometres per hour
-- Personal calendar, next: Birthday Yannick Klein, tomorrow"""
+- Personal calendar, next: Birthday Jamie, tomorrow"""
 
 DEVICE_TOOLS = [
     {"name": "HassTurnOn", "description": "Turns on/opens a device or entity",
@@ -53,7 +53,7 @@ DEVICE_TOOLS = [
 CASES = [
     ("Remind me in 20 minutes to take the laundry out", "set_reminder",
      lambda a: str(a.get("in_minutes")) == "20" and a.get("someone_else") in (None, "", "Nico", "nico")),
-    ("Remind Byte at 6 to feed the cat", "set_reminder", lambda a: "byte" in str(a.get("someone_else", "")).lower()),
+    ("Remind Alex at 6 to feed the cat", "set_reminder", lambda a: "alex" in str(a.get("someone_else", "")).lower()),
     ("Remind me tomorrow at 3 in the afternoon to call the dentist", "set_reminder",
      lambda a: "15" in str(a.get("time", "")) and "tomorrow" in str(a.get("day", "")).lower()),
     # A morning alarm always includes the phone in code, whatever ring_on says.
@@ -104,7 +104,7 @@ def tool_specs() -> list[dict]:
 
 
 def ask(url: str, model: str, text: str, tools: list[dict]) -> tuple[dict, float]:
-    system = PERSONA.format(where=" in Enkhuizen", people="The occupants are Byte and Nico. ",
+    system = PERSONA.format(where=" in Utrecht", people="The occupants are Alex and Nico. ",
                             now="Saturday 28 November, 21:10") + "\n\n" + HOUSE
     body = {"model": model, "stream": False, "think": False, "tools": tools,
             "options": {"num_predict": 300, "num_ctx": 12288},

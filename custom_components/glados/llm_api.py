@@ -79,8 +79,8 @@ _WRITES = llm.ToolAnnotations(read_only=False, destructive=False, idempotent=Fal
 _READS = llm.ToolAnnotations(read_only=True, destructive=False, idempotent=True, open_world=False)
 
 _DAY = "today, tomorrow, a weekday such as monday, or a date as YYYY-MM-DD"
-_PERSON = "Only when it is for another person they name, such as remind Byte. Otherwise leave out."
-_LEAVER = "Only when another person they name is leaving, such as Byte leaves at 8. Otherwise leave out."
+_PERSON = "Only when it is for another person they name, such as remind Alex. Otherwise leave out."
+_LEAVER = "Only when another person they name is leaving, such as Alex leaves at 8. Otherwise leave out."
 
 
 def _hm(value: datetime) -> str:

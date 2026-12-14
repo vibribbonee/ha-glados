@@ -213,7 +213,7 @@ def test_search_answers_and_retries() -> None:
         "answer": "Antonelli won.", "source": "Formula1.com", "date": "2026-11-28"}
     assert split_answer("It opens at nine.") == {"answer": "It opens at nine."}
     assert _found_nothing("No verified current answer.") and not _found_nothing("It opens at nine.")
-    assert simplify("What time does the library in Enkhuizen open on Monday?") == "library in Enkhuizen open on Monday"
+    assert simplify("What time does the library in Utrecht open on Monday?") == "library in Utrecht open on Monday"
 
 
 async def test_music_assistant_player_without_a_room(home: Home) -> None:

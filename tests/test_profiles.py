@@ -13,11 +13,11 @@ from .conftest import NOW, Home
 from .sim import setup
 
 PROFILE = {
-    "preferred_name": "Sjors", "nicknames": ["Nico", "Sjorsie"], "pronouns": "he/him",
+    "preferred_name": "Robin", "nicknames": ["Nico", "Robbie"], "pronouns": "he/him",
     "pronoun_subject": "he", "pronoun_object": "him", "pronoun_possessive": "his",
     "pronoun_possessive_pronoun": "his", "pronoun_reflexive": "himself",
     "diet": ["vegetarian"], "allergies": ["peanuts"], "wake_time": "08:00:00",
-    "preferred_temperature": 20.5, "notify_entity": "notify.telegram_sjors",
+    "preferred_temperature": 20.5, "notify_entity": "notify.telegram_robin",
 }
 
 
@@ -37,22 +37,22 @@ async def test_with_a_profile(home: Home, freezer) -> None:
     freezer.move_to(NOW)
     attrs = dict(hass.states.get("person.nico").attributes)
     hass.states.async_set("person.nico", "home", {**attrs, **PROFILE})
-    hass.states.async_set("notify.telegram_sjors", "unknown")
+    hass.states.async_set("notify.telegram_robin", "unknown")
     entry, _ = await setup(hass, {"sleep_goal_hours": 8, "usual_bedtime": "00:30:00"})
     nico = _nico(hass)
-    assert nico.name == "Sjors" and pronoun(nico) == "him"
-    assert resolve_person(hass, "sjorsie") == nico and resolve_person(hass, "nico") == nico
-    assert phones(hass, nico)[0] == "notify.telegram_sjors"
+    assert nico.name == "Robin" and pronoun(nico) == "him"
+    assert resolve_person(hass, "robbie") == nico and resolve_person(hass, "nico") == nico
+    assert phones(hass, nico)[0] == "notify.telegram_robin"
     # No phone alarm: bedtime counts back from the profile's wake time.
     bt = bedtime_for(hass, entry.options, nico)
     assert bt.target.strftime("%H:%M") == "00:00"
     import random
-    lines = {birthday_notice(["Sjors"], rng=random.Random(i), them="him") for i in range(20)}
+    lines = {birthday_notice(["Robin"], rng=random.Random(i), them="him") for i in range(20)}
     assert any("congratulate him" in line for line in lines)
     ctx = llm.LLMContext(platform="t", context=Context(), language="en",
                          assistant="conversation", device_id=None)
     prompt = (await llm.async_get_api(hass, "glados", ctx)).api_prompt
-    assert "Sjors: he/him; diet vegetarian; allergic to peanuts." in prompt
+    assert "Robin: he/him; diet vegetarian; allergic to peanuts." in prompt
 
 
 async def test_lives_here_from_the_profile(home: Home) -> None:
@@ -74,11 +74,11 @@ async def test_a_renamed_person_keeps_their_memories(home: Home) -> None:
     assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.nico")
     attrs = dict(hass.states.get("person.nico").attributes)
     hass.states.async_remove("person.nico")
-    hass.states.async_set("person.sjors", "home", attrs)
+    hass.states.async_set("person.robin", "home", attrs)
     hass.bus.async_fire(er.EVENT_ENTITY_REGISTRY_UPDATED, {
-        "action": "update", "entity_id": "person.sjors", "old_entity_id": "person.nico",
+        "action": "update", "entity_id": "person.robin", "old_entity_id": "person.nico",
         "changes": {"entity_id": "person.nico"}})
     await hass.async_block_till_done()
-    assert memory.get("sleep log person.sjors") == "[]"
+    assert memory.get("sleep log person.robin") == "[]"
     assert memory.get("sleep log person.nico") is None
-    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.sjors")
+    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.robin")

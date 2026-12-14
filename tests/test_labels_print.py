@@ -23,7 +23,7 @@ def test_the_date_goes_first() -> None:
 
 async def test_print_and_ask_which(home: Home) -> None:
     hass = home.hass
-    ql = MockConfigEntry(domain="brother_label_printer", title="QL-710W at 192.168.0.167", entry_id="ql")
+    ql = MockConfigEntry(domain="brother_label_printer", title="QL-710W at 192.168.1.167", entry_id="ql")
     ql.add_to_hass(hass)
     ql.mock_state(hass, ConfigEntryState.LOADED)
     api = await _api(home)
@@ -31,7 +31,7 @@ async def test_print_and_ask_which(home: Home) -> None:
     result = await _call(api, "print_label", text="Soup", date=True)
     assert printed[-1].data["config_entry_id"] == "ql"
     assert printed[-1].data["text"].endswith("\nSoup") and result.data["on"].startswith("QL-710W")
-    pt = MockConfigEntry(domain="brother_label_printer", title="PT-E550W at 192.168.0.175", entry_id="pt")
+    pt = MockConfigEntry(domain="brother_label_printer", title="PT-E550W at 192.168.1.175", entry_id="pt")
     pt.add_to_hass(hass)
     pt.mock_state(hass, ConfigEntryState.LOADED)
     result = await _call(api, "print_label", text="Spices")

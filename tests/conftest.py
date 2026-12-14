@@ -100,7 +100,7 @@ async def home(hass: HomeAssistant, freezer) -> Home:
          "device_trackers": ["device_tracker.bermuda_nico", "device_tracker.pixel_9a",
                              "device_tracker.galaxy_watch"]},
     )
-    hass.states.async_set("person.byte", "not_home", {"friendly_name": "byte", "device_trackers": []})
+    hass.states.async_set("person.alex", "not_home", {"friendly_name": "alex", "device_trackers": []})
 
     h.entity("binary_sensor.bedroom_presence", "on", area=bedroom, device_class="presence")
     h.entity("binary_sensor.bed_occupancy", "off", area=bedroom, device_class="occupancy")

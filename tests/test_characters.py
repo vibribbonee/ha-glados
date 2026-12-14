@@ -25,8 +25,8 @@ def test_which_character() -> None:
 
 async def test_prompts_follow_the_character(hass: HomeAssistant) -> None:
     assert "Glad-oss" in persona(hass)
-    plain = persona(hass, "Enkhuizen", {"character": "plain"})
-    assert "Glad-oss" not in plain and "neurotoxin" not in plain and "Enkhuizen" in plain
+    plain = persona(hass, "Utrecht", {"character": "plain"})
+    assert "Glad-oss" not in plain and "neurotoxin" not in plain and "Utrecht" in plain
     butler = voice(hass, {"character": "custom", "custom_character": "A polite English butler."})
     assert "A polite English butler." in butler and "Glad-oss" not in butler
 
