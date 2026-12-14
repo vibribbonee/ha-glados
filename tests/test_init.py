@@ -112,3 +112,20 @@ async def test_sounds_are_picked_and_stored_as_media_ids(home: Home) -> None:
     assert picked["beep_in"] == "media-source://media_source/local/in.mp3"
     assert "language=en_GB&voice=announcer" in announcer_media_id(picked["announcer_voice"], "Hi.")
     assert "language=en_US&voice=announcer" in announcer_media_id("tts.piper_2:announcer", "Hi.")
+
+
+def test_every_section_opens_filled_in() -> None:
+    """A collapsed section shows its default as its contents: an empty one blanked
+    every required field, and the form refused to save."""
+    from custom_components.glados.config_flow import SECTIONS, _options_schema
+    from custom_components.glados.const import DEFAULTS
+
+    schema = _options_schema(dict(DEFAULTS))
+    for marker in schema.schema:
+        name = str(marker)
+        if name == "brain":
+            continue
+        default = marker.default()
+        for key, required, _, _ in SECTIONS[name]:
+            if required and DEFAULTS.get(key) not in (None, ""):
+                assert key in default, f"{name}.{key} opens empty"

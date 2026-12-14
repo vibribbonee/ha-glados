@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.1
+
+### Fixed
+- **Her settings save again.** In recent Home Assistant versions, every section except Brain opened empty, and the form refused to save with "Not all required fields are filled in". Each section now opens with its current values.
+- The version shown on the integration page is right again (0.28.0 still said 0.27.2).
+
 ## 0.28.0
 
 ### New

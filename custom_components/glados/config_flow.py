@@ -270,11 +270,23 @@ def _setup_schema(current: dict[str, Any]) -> vol.Schema:
 def _options_schema(current: dict[str, Any],
                     voices: list[selector.SelectOptionDict] | None = None) -> vol.Schema:
     return vol.Schema({
-        # Optional: a section left out keeps its defaults instead of failing the form.
-        (vol.Required(name) if name == "brain" else vol.Optional(name, default={})): section(
+        # Optional: a section left out keeps its current values instead of failing the
+        # form. The default must hold those values: the frontend shows a section's
+        # default as its contents, so an empty one blanks every required field.
+        (vol.Required(name) if name == "brain"
+         else vol.Optional(name, default=_section_values(fields, current))): section(
             _fields(fields, current, voices), {"collapsed": name != "brain"})
         for name, fields in SECTIONS.items()
     })
+
+
+def _section_values(fields: list[Field], current: dict[str, Any]) -> dict[str, Any]:
+    values = {}
+    for key, _, _, _ in fields:
+        value = _as_media(current.get(key)) if key in _SOUNDS else current.get(key)
+        if value not in (None, ""):
+            values[key] = value
+    return values
 
 
 def clean_options(
