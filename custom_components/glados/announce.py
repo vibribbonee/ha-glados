@@ -175,6 +175,12 @@ def announcer_media_id(voice_setting: str, line: str) -> str:
     )
 
 
+def _engine_ready(hass: HomeAssistant, voice_setting: str) -> bool:
+    """The Announcer's text-to-speech engine exists and is up."""
+    state = hass.states.get(voice_setting.partition(":")[0])
+    return state is not None and state.state != "unavailable"
+
+
 class Announcer:
     """Speaks through assist satellites, politely."""
 
@@ -333,6 +339,10 @@ class Announcer:
                 if aside := (await self.day.async_get()).aside():
                     line = f"{line} {aside}"
             announcer = str(self.options[CONF_ANNOUNCER_VOICE] or "")
+            if announcer and not _engine_ready(self.hass, announcer):
+                # Its speech engine is gone (a server off, removed): the satellite's
+                # own voice reads it rather than the whole announcement failing.
+                announcer = ""
             if not self.options.get(CONF_ANNOUNCER, True):
                 # No Announcer: the main character says the fact, in its own voice,
                 # without the facility's format, then its remark: one turn, one chime pair.

@@ -24,8 +24,8 @@ HEALTH = "glados_agent_health"  # hass.data: agent -> down until
 
 
 def chain(hass: HomeAssistant, options: dict[str, Any], first: str = "") -> list[str]:
-    """The agents to try, in order, skipping one that is down right now (unless it is
-    the only one left), and never GLaDOS herself."""
+    """The agents to try, in order, never GLaDOS herself. One that is down right now
+    goes to the end: still tried as a last resort, after the ones that are up."""
     wanted = [first or str(options.get(CONF_CHAT_AGENT) or "")]
     wanted += [a for a in (options.get(CONF_BACKUP_AGENTS) or []) if isinstance(a, str)]
     agents: list[str] = []
@@ -33,7 +33,7 @@ def chain(hass: HomeAssistant, options: dict[str, Any], first: str = "") -> list
         if agent and agent not in agents and not _is_glados(hass, agent):
             agents.append(agent)
     healthy = [a for a in agents if usable(hass, a)]
-    return healthy or agents[:1]
+    return healthy + [a for a in agents if a not in healthy]
 
 
 def usable(hass: HomeAssistant, agent: str) -> bool:

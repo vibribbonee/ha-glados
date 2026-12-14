@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.2
+
+### Fixed
+- **She still speaks when the Announcer's voice is off.** When the speech engine for the Announcer's voice is missing or down (a server off), the satellite's own voice reads the line, instead of the whole announcement failing.
+- **A backup brain is asked even right after it failed once.** When every chat agent had failed in the last five minutes, only the main one was tried again, and she said the core was unavailable while a backup could have answered. Now an agent that failed recently goes to the back of the line, but is still asked.
+
 ## 0.28.1
 
 ### Fixed

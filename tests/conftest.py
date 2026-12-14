@@ -113,4 +113,6 @@ async def home(hass: HomeAssistant, freezer) -> Home:
     h.entity("assist_satellite.office_puck", "idle", area=office, supported_features=1)
     hass.states.async_set("weather.home", "sunny", {"temperature": 0.4})
     hass.states.async_set("schedule.glados_may_speak_up", "on")
+    for engine in ("tts.p", "tts.piper", "tts.piper_2"):  # the Announcer's speech engines
+        hass.states.async_set(engine, "unknown")
     return h

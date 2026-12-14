@@ -55,6 +55,17 @@ async def test_announcer_reads_facts_with_beeps(home: Home) -> None:
                     "media_id": FULL["beep_out"], "preannounce": False}
 
 
+async def test_a_missing_announcer_voice_falls_back(home: Home) -> None:
+    """Its speech engine is off (a server down): the satellite's own voice reads it."""
+    home.hass.states.async_set("tts.piper_2", "unavailable")
+    announcer, calls = _announcer(home)
+    result = await announcer.async_announce(
+        AnnounceRequest(facts="Departure in fifteen minutes.", voice="announcer"))
+    assert result["spoken"] is True
+    assert calls[0].data["message"] == "Departure in fifteen minutes."
+    assert "media_id" not in calls[0].data
+
+
 async def test_own_chime_gets_no_beeps(home: Home) -> None:
     home.entity("assist_satellite.puck_3", "idle", area=home.bedroom,
                 labels={"glados_own_chime"}, supported_features=3)

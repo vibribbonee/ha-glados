@@ -145,3 +145,18 @@ async def test_backup_brain_takes_over(hass: HomeAssistant) -> None:
     assert "12 kilometres per hour" in result.response.speech["plain"]["speech"]  # the backup answered
     from custom_components.glados.agents import down
     assert dead_entry.entry_id in down(hass)  # skipped for a while now
+
+
+async def test_every_brain_skipped_still_tries_them_all(hass: HomeAssistant) -> None:
+    """Both were down a minute ago: the backup is still asked, not only the main one."""
+    await test_backup_brain_takes_over(hass)
+    from custom_components.glados.agents import HEALTH
+    from homeassistant.util import dt as dt_util
+    from datetime import timedelta
+    for agent in list(hass.data[HEALTH]):
+        hass.data[HEALTH][agent] = dt_util.now() + timedelta(minutes=4)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    for backup in entry.options["backup_agents"]:
+        hass.data[HEALTH][backup] = dt_util.now() + timedelta(minutes=4)
+    result = await conversation.async_converse(hass, "hello", None, Context(), agent_id="conversation.glados")
+    assert "12 kilometres per hour" in result.response.speech["plain"]["speech"]
