@@ -66,7 +66,9 @@
               "not_people": "Not people",
               "character": "Character",
               "custom_character": "Custom character",
-              "backup_agents": "Backup chat agents"
+              "backup_agents": "Backup chat agents",
+              "switch_voice": "Switch to a working voice assistant",
+              "backup_pipeline": "Backup voice assistant"
             },
             "data_description": {
               "chat_agent": "The conversation agent she thinks with, such as an Ollama, OpenAI, Google or Anthropic agent with Assist control on. Not GLaDOS itself.",
@@ -79,7 +81,9 @@
               "not_people": "Person entities that are not someone: a wall tablet, a guest login. Everyone else with a phone or a login is looked after, so a new roommate counts from day one.",
               "character": "Who runs the house. GLaDOS: herself. Plain: a friendly, no-nonsense assistant; her fixed lines become the plain facts and her jokes are left out. Custom: the personality you describe below. Safety warnings stay plain and clear in every character.",
               "custom_character": "For Custom: describe the personality in a few sentences, such as: a polite English butler who is quietly proud of the house. Her fixed lines are rewritten in it.",
-              "backup_agents": "Used in this order when the chat agent is down, slow or failing: another Ollama server, or a cloud agent (OpenAI, Gemini, Anthropic). One that fails is skipped for five minutes. When all are down, Home Assistant's own assistant still handles lights, timers and the time."
+              "backup_agents": "Used in this order when the chat agent is down, slow or failing: another Ollama server, or a cloud agent (OpenAI, Gemini, Anthropic). One that fails is skipped for five minutes. When all are down, Home Assistant's own assistant still handles lights, timers and the time.",
+              "switch_voice": "When a part of a satellite's voice assistant is down (speech-to-text, the agent or the voice, such as Whisper, Ollama or Piper on a computer that is off), she moves that satellite to a voice assistant that works, and back once the original has worked for three minutes. Choosing another assistant by hand ends it.",
+              "backup_pipeline": "The voice assistant to move to. Empty: the first one that works, preferring one that talks to GLaDOS."
             }
           },
           "voices": {

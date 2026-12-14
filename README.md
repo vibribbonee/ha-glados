@@ -42,6 +42,9 @@ Under **Configure**, all optional:
 | Setting | Empty means |
 |---|---|
 | Voice agent: a separate agent that rewrites announcements in her voice | The chat agent does it |
+| Backup chat agents: used in order when the chat agent is down, slow or failing, such as a cloud agent behind a local Ollama | Home Assistant's own assistant handles lights, timers and the time |
+| Switch to a working voice assistant: when part of a satellite's voice assistant is down (Whisper, Ollama or Piper on a computer that is off), the satellite moves to one that works, and back when it is fixed | On |
+| Backup voice assistant: the one to move to | The first that works, preferring one that talks to GLaDOS |
 | Announcer voice: the facility Announcer's voice, as `engine:voice`, such as `tts.piper:announcer` | Her own voice reads the notices |
 | Opening and closing beep: media ids | No beeps |
 | Speaking schedule: a `schedule` entity; she only speaks up unprompted while it's on | Any time |

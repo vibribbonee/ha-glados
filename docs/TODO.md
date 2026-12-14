@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.27.2)
+## Status (version 0.29.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -13,14 +13,16 @@ events, CO2 and window warnings, heating off with a window open, safety alarms, 
 risks, a house left on, welcome home and welcome light, ducking, satellite volume through
 the day, quiet while someone sleeps, the Announcer, Character (GLaDOS, plain, custom),
 her tools (weather, search, news, media, music, find and ring, labels, alarms, calendar,
-volume, broadcast, …), the brain set-up at install, the offline fallback.
+volume, broadcast, …), the brain set-up at install, backup chat agents and the offline
+fallback, satellites moved to a working voice assistant when part of theirs is down.
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
 ## Next
 
-1. **Live checks after 0.27.2.** One good morning a day, said to the end on an Echo; no
-   heater remarks while a heater cycles by itself with the window open.
+1. **Live checks.** One good morning a day, said to the end on an Echo; no heater remarks
+   while a heater cycles by itself with the window open; a satellite moved to the backup
+   voice assistant while the Ollama/Whisper/Piper computer is off, and back after.
 2. **Away shutdown in two steps.** Today: switch `glados_left_on` things and lights off a
    while after the "you left something on" push, when nobody is home. Wanted: comfort
    devices first (heaters, AC, a blanket), lights and screens later; and per room owner
@@ -46,6 +48,10 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
   assets).
 
 ## Known limits
+
+- Gemini's default safety filter can refuse her sarcasm (`FinishReason.SAFETY`), and the
+  request then goes to the next brain. Setting "Content that is rude, disrespectful, or
+  profane" to "Block few" in the Gemini agent's settings fixes it.
 
 - The store sometimes needs "Refresh information" before it offers a new release.
 - A false wake-up on a voice satellite can still reach her; she asks before ringing

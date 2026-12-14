@@ -92,6 +92,8 @@ from .const import (
     CONF_VOICE_AGENT,
     CONF_SEARCH_AGENT,
     CONF_BACKUP_AGENTS,
+    CONF_BACKUP_PIPELINE,
+    CONF_SWITCH_VOICE,
     CONF_WELCOME,
     CONF_WARM_ABOVE,
     DEFAULTS,
@@ -111,6 +113,17 @@ def _media_id(value: Any) -> str:
 
 def _as_media(value: Any) -> dict[str, str] | None:
     return {"media_content_id": value, "media_content_type": "music"} if value else None
+
+
+def pipeline_names(hass) -> list[str]:
+    """The home's voice assistants, for the backup dropdown. Empty: a text box."""
+    if "assist_pipeline" not in hass.config.components:
+        return []
+    try:
+        from homeassistant.components.assist_pipeline import async_get_pipelines  # noqa: PLC0415
+        return sorted(p.name for p in async_get_pipelines(hass))
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def tts_voices(hass) -> list[selector.SelectOptionDict]:
@@ -165,6 +178,8 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_SEARCH_AGENT, False, AGENT, str),
         (CONF_BACKUP_AGENTS, False, selector.EntitySelector(selector.EntitySelectorConfig(
             domain="conversation", multiple=True)), list),
+        (CONF_SWITCH_VOICE, True, SWITCH, bool),
+        (CONF_BACKUP_PIPELINE, False, TEXT, str),  # a dropdown when pipelines are known
         (CONF_HOUSE_NOTES, False, selector.TextSelector(
             selector.TextSelectorConfig(multiline=True)), str),
         (CONF_LIVE_HOUSE, True, SWITCH, bool),
@@ -253,12 +268,16 @@ def _marker(key: str, required: bool, current: dict[str, Any]) -> vol.Marker:
 
 
 def _fields(fields: list[Field], current: dict[str, Any],
-            voices: list[selector.SelectOptionDict] | None = None) -> vol.Schema:
+            voices: list[selector.SelectOptionDict] | None = None,
+            pipelines: list[str] | None = None) -> vol.Schema:
     schema = {}
     for key, required, sel, _ in fields:
         if key == CONF_ANNOUNCER_VOICE and voices:
             sel = selector.SelectSelector(selector.SelectSelectorConfig(
                 options=voices, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN))
+        if key == CONF_BACKUP_PIPELINE and pipelines:
+            sel = selector.SelectSelector(selector.SelectSelectorConfig(
+                options=pipelines, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN))
         schema[_marker(key, required, current)] = sel
     return vol.Schema(schema)
 
@@ -268,14 +287,15 @@ def _setup_schema(current: dict[str, Any]) -> vol.Schema:
 
 
 def _options_schema(current: dict[str, Any],
-                    voices: list[selector.SelectOptionDict] | None = None) -> vol.Schema:
+                    voices: list[selector.SelectOptionDict] | None = None,
+                    pipelines: list[str] | None = None) -> vol.Schema:
     return vol.Schema({
         # Optional: a section left out keeps its current values instead of failing the
         # form. The default must hold those values: the frontend shows a section's
         # default as its contents, so an empty one blanks every required field.
         (vol.Required(name) if name == "brain"
          else vol.Optional(name, default=_section_values(fields, current))): section(
-            _fields(fields, current, voices), {"collapsed": name != "brain"})
+            _fields(fields, current, voices, pipelines), {"collapsed": name != "brain"})
         for name, fields in SECTIONS.items()
     })
 
@@ -423,4 +443,5 @@ class GladosOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=clean_options(user_input, current))
         return self.async_show_form(
-            step_id="init", data_schema=_options_schema(current, tts_voices(self.hass)))
+            step_id="init",
+            data_schema=_options_schema(current, tts_voices(self.hass), pipeline_names(self.hass)))

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.0
+
+### New
+- **Switch to a working voice assistant** (Brain, on by default). A voice assistant is a chain: speech-to-text, the agent, the voice. When one link lives on a computer that is off (Whisper, Ollama or Piper on a laptop), the satellites using it can't hear, think or speak. She now notices within half a minute and moves each of those satellites to a voice assistant whose links all work, preferring one that talks to her, or the one you set as **Backup voice assistant**. When the original has worked again for three minutes, the satellite goes back. She never switches mid-sentence, and if you pick another assistant by hand, your choice stays.
+
 ## 0.28.2
 
 ### Fixed
