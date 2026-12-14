@@ -36,7 +36,7 @@ async def test_bedtime_alarm_too_late_for_the_dentist(home: Home) -> None:
     _calendar(hass, [
         {"start": "2026-11-28T09:00:00+01:00", "end": "2026-11-28T09:30:00+01:00",
          "summary": "Dentist", "location": "Westerstraat 1"},
-        {"start": "2026-11-28", "end": "2026-11-29", "summary": "Birthday Yannick"},
+        {"start": "2026-11-28", "end": "2026-11-29", "summary": "Birthday Jamie"},
     ])
     _weather(hass)
     hass.states.async_set("sensor.pixel_9a_next_alarm", "2026-11-28T07:30:00+00:00",
@@ -44,7 +44,7 @@ async def test_bedtime_alarm_too_late_for_the_dentist(home: Home) -> None:
     facts = await async_facts(hass, OPTIONS)
     assert facts.startswith("Tomorrow is Saturday 28 November.")
     assert "First commitment: Dentist at 09:00 at Westerstraat 1." in facts
-    assert "All day: Birthday Yannick." in facts
+    assert "All day: Birthday Jamie." in facts
     # 35 minutes routine plus half an hour for the trip: up by 07:55.
     assert "alarm at 08:30, 22.5 hours from now, which is too late: set it for 07:55" in facts
     assert "Weather tomorrow: 3 degrees, windy." in facts

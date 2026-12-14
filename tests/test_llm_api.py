@@ -96,7 +96,7 @@ async def test_calendar(home: Home) -> None:
         home.hass, "calendar", "get_events", supports_response=SupportsResponse.ONLY,
         response={
             "calendar.personal": {"events": [
-                {"start": "2026-11-28", "end": "2026-11-29", "summary": "Birthday Yannick"},
+                {"start": "2026-11-28", "end": "2026-11-29", "summary": "Birthday Jamie"},
                 {"start": "2026-11-27T18:30:00+01:00", "end": "2026-11-27T19:30:00+01:00",
                  "summary": "Dinner"},
                 {"start": "2026-12-05", "end": "2026-12-06", "summary": "Sinterklaas"},
@@ -106,7 +106,7 @@ async def test_calendar(home: Home) -> None:
     result = await _call(api, "upcoming_events", days="10")
     assert result.data["read_aloud"] == (
         "Today, Friday 27 November at 18:30, Dinner. "
-        "Tomorrow, Saturday 28 November, Birthday Yannick. "
+        "Tomorrow, Saturday 28 November, Birthday Jamie. "
         "Saturday 5 December, in 8 days, Sinterklaas."
     )
 
