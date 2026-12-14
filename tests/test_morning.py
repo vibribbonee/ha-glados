@@ -45,7 +45,7 @@ def _nico(hass: HomeAssistant):
 def test_birthday_names(hass: HomeAssistant) -> None:
     from custom_components.glados.people import Person
     nico = Person("person.nico", "Nico", "home")
-    assert birthday_names("nico: Robin, Nicolaas; alex: Lex", nico) == ["nico", "nicolaas", "robin"]
+    assert birthday_names("nico: Robin, Nicholas; alex: Lex", nico) == ["nicholas", "nico", "robin"]
 
 
 async def test_alarm_then_out_of_bed_then_greeting(home: Home, freezer) -> None:
@@ -69,7 +69,7 @@ async def test_alarm_then_out_of_bed_then_greeting(home: Home, freezer) -> None:
         assert await mornings.async_tick() == []  # in bed
         hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
         [greeting] = await mornings.async_tick()
-    assert "You have been in suspension for 7 hours and 33 minutes" in greeting["speech"]
+    assert "Your suspension lasted 7 hours and 33 minutes" in greeting["speech"]
     assert greeting["after"] == ""  # a normal morning: GLaDOS doesn't bother
     # Once a day: a light later does not greet again.
     hass.states.async_set("light.bedroom_main", "off")
@@ -149,11 +149,11 @@ async def test_birthday_from_the_profile_with_age_and_a_notice_for_others(home: 
     result = await mornings.async_greet(_nico(hass))
     assert result["birthday"]
     assert "24 " in result["speech"]
-    # Edo wakes up: the Announcer tells him first.
-    edo = add_person(home, "edo", "Office")
+    # Kim wakes up: the Announcer tells him first.
+    kim = add_person(home, "kim", "Office")
     home.entity("binary_sensor.office_motion", "on", area=home.office, device_class="motion")
     from custom_components.glados.people import all_people
-    person = next(p for p in all_people(hass) if p.entity_id == edo)
+    person = next(p for p in all_people(hass) if p.entity_id == kim)
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
         await mornings.async_greet(person)
     texts = " ".join(str(c.data) for c in said)
@@ -200,7 +200,7 @@ async def test_sunrise_light_and_an_alarm_turned_off_early(home: Home, freezer) 
         hass.states.async_set("sensor.pixel_9a_charger_type", "none")
         hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
         [greeting] = await mornings.async_tick()
-    assert "You have been in suspension" in greeting["speech"]
+    assert "Your suspension lasted" in greeting["speech"]
 
 
 async def test_getting_up_is_the_morning(home: Home, freezer) -> None:
@@ -221,7 +221,7 @@ async def test_getting_up_is_the_morning(home: Home, freezer) -> None:
         assert not held["spoken"]  # still dark: someone may be asleep
         hass.states.async_set("light.bedroom_main", "on")
         greetings = [g for g in await mornings.async_tick() if g.get("spoken")]
-    assert "suspension for 8 hours" in greetings[0]["speech"]
+    assert "suspension lasted 8 hours" in greetings[0]["speech"]
 
 
 async def test_the_night_air_in_the_morning_report(home: Home, freezer) -> None:
@@ -348,8 +348,8 @@ async def test_a_shared_bedroom_gets_one_report(home: Home, freezer) -> None:
     assert sorted(greetings[0]["people"]) == ["person.nico", "person.sam"]
     [report] = [h for h in _heard(said) if "Good morning" in h]
     assert "message=Good morning, Nico and Sam." in report
-    assert "Nico, you have been in suspension for 8 hours" in report
-    assert "Sam, you have been in suspension for 8 hours" in report
+    assert "Nico, your suspension lasted 8 hours" in report
+    assert "Sam, your suspension lasted 8 hours" in report
     assert report.count("The time is") == 1
 
 
@@ -376,4 +376,30 @@ async def test_a_later_riser_hears_only_their_night(home: Home, freezer) -> None
     assert [g["people"] for g in greetings] == [["person.nico"], ["person.sam"]]
     first, second = [h for h in _heard(said) if "Good morning" in h]
     assert "The time is" in first
-    assert "suspension for 8 hours" in second and "The time is" not in second
+    assert "suspension lasted 8 hours" in second and "The time is" not in second
+
+
+async def test_a_bed_sensor_dropping_off_at_night_is_not_getting_up(home: Home, freezer) -> None:
+    """Its board leaves the Wi-Fi before dawn: she waits for light instead of saying good morning."""
+    hass = home.hass
+    mornings, _ = await _mornings(home)
+    bed = {"device_class": "occupancy"}
+    hass.states.async_set("light.bedroom_main", "off")
+    freezer.move_to(WAKE - timedelta(hours=8))
+    hass.states.async_set("binary_sensor.bed_occupancy", "on", bed)
+    await mornings.async_tick()
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
+        freezer.move_to(WAKE - timedelta(hours=1, minutes=30))
+        await mornings.async_tick()
+        hass.states.async_set("binary_sensor.bed_occupancy", "unavailable", bed)
+        assert await mornings.async_tick() == []
+        freezer.move_to(WAKE - timedelta(hours=1))
+        assert await mornings.async_tick() == []
+        assert mornings.data.memory.get("up person.nico") is None
+        assert mornings.data.memory.get("lying person.nico") == "yes"
+        freezer.move_to(WAKE)
+        hass.states.async_set("light.bedroom_main", "on")
+        said = await mornings.async_tick()
+        freezer.tick(timedelta(minutes=3))
+        said += await mornings.async_tick()
+    assert "Your suspension lasted 8 hours" in next(g for g in said if g.get("spoken"))["speech"]

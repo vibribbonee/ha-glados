@@ -203,3 +203,35 @@ async def test_volume_through_the_day(home: Home, freezer) -> None:
     freezer.move_to(NOW.replace(hour=11, minute=1))
     await steps_.async_tick()
     assert volume[-1].data["volume_level"] == 0.6
+
+
+async def test_away_shutdown_in_two_steps(home: Home, freezer) -> None:
+    """Heaters and fans first; lights and the rest later. The button keeps what is left."""
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, _ = await setup(hass, {"away_shutdown": 60, "away_comfort_off": 10})
+    home.entity("fan.bedroom", "on", area=home.bedroom, labels={"glados_left_on"})
+    home.entity("switch.heater", "on", area=home.bedroom, labels={"glados_left_on", "glados_heating"})
+    home.entity("switch.screen", "on", area=home.office, labels={"glados_left_on"})
+    off = async_mock_service(hass, "homeassistant", "turn_off")
+    async_mock_service(hass, "notify", "send_message")
+    safety = Safety(hass, entry.runtime_data)
+    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    for s in hass.states.async_all("binary_sensor"):
+        if s.attributes.get("device_class") in ("occupancy", "presence"):
+            hass.states.async_set(s.entity_id, "off", s.attributes)
+
+    async def wait(minutes: int):
+        freezer.tick(timedelta(minutes=minutes))
+        return await safety.async_left_on(dt_util.now())
+
+    await wait(0)
+    assert await wait(6)  # the push
+    assert await wait(9) is None
+    assert (await wait(2))["switched_off"] == ["fan.bedroom", "switch.heater"]
+    for entity in ("fan.bedroom", "switch.heater"):
+        hass.states.async_set(entity, "off")
+    assert await wait(30) is None
+    assert (await wait(20))["switched_off"] == ["switch.screen", "light.bedroom_main"]
+    assert len(off) == 2
+    assert await wait(30) is None

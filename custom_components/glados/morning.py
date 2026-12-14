@@ -17,7 +17,7 @@
 
 The greeting, once per person per day: on their birthday the birthday song and
 a fixed birthday line, with their first commitment. Otherwise the Announcer's
-"you have been in suspension for" (when the night was noted), then GLaDOS with
+"your suspension lasted" (when the night was noted), then GLaDOS with
 the morning briefing. Quiet while someone is in bed in the dark, on Do Not
 Disturb, during a video or without a speaker.
 
@@ -60,6 +60,7 @@ from .people import (
     leave_time,
     age_on,
     names_of,
+    on_wireless_charger,
     pronoun,
     people_in_area,
     person_birthday,
@@ -68,7 +69,7 @@ from .people import (
     routine_minutes,
     tracker_devices,
 )
-from .registry import area_name, area_entities, area_of, device_entities, device_of, label_entities
+from .registry import area_name, area_entities, area_of, device_of, label_entities
 from .rooms import describe
 from .setpieces import and_list, birthday_line, birthday_notice, morning_report
 from .sleep import log_night, spoken, week
@@ -88,7 +89,6 @@ REPORTED = "morning report"  # memory, per room: when it last heard the day
 SHARED_REPORT = timedelta(minutes=30)  # a later riser within this hears only their night
 LABEL_WAKEUP = "glados_wakeup"
 _BED = re.compile(BED_PATTERN)
-_CHARGER = re.compile(r"^sensor\..*charger_type$")
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
 _RINGING = re.compile(r"^binary_sensor\..*alarm_ringing$")
 _BIRTHDAY = re.compile(r"birthday|bday|verjaardag|jarig|compleanno|geburtstag", re.I)
@@ -189,14 +189,21 @@ class Mornings:
         # everyone in the bed of whoever is asleep there.
         area = person_area(self.hass, person)
         room = describe(self.hass, area, None) if area else None
-        docked = bool(room and room.in_bed and (room.dark_bedroom or not dark))
-        for d in tracker_devices(self.hass, person):
-            ents = device_entities(self.hass, d)
-            if any(_NEXT_ALARM.match(e) for e in ents):
-                docked = docked or any(
-                    _CHARGER.match(e) and self.hass.states.is_state(e, "wireless")
-                    for e in ents)
-        return docked
+        if room and room.in_bed and (room.dark_bedroom or not dark):
+            return True
+        return bool(on_wireless_charger(self.hass, person))
+
+    def _cannot_tell(self, person: Person) -> bool:
+        """What said they were lying down went offline, and the room is still dark.
+
+        A bed sensor or a phone dropping off the Wi-Fi at four in the morning is
+        not someone getting up. Light in the room (a lamp, the day) settles it."""
+        area = person_area(self.hass, person)
+        room = describe(self.hass, area, None) if area else None
+        if room is None or not (room.dark_bedroom or dt_util.now().hour < 5):
+            return False
+        return room.bed_offline or (
+            not room.bed_sensor and on_wireless_charger(self.hass, person) is None)
 
     def _got_up(self, now: datetime) -> None:
         """Out of bed or the phone off its charger after a noted night: greet them.
@@ -210,6 +217,8 @@ class Mornings:
             key = f"lying {person.entity_id}"
             lying = person.home and self._docked(person, dark=False)
             was = memory.get(key) == "yes"
+            if was and not lying and person.home and self._cannot_tell(person):
+                continue  # still lying down, as far as anyone knows
             memory.set(key, "yes" if lying else "")
             if was and not lying:
                 memory.set(f"up {person.entity_id}", now.isoformat())  # no longer asleep
@@ -272,7 +281,9 @@ class Mornings:
         area = person_area(self.hass, person)
         if area and any(e.startswith("binary_sensor.") and _BED.search(e)
                         for e in area_entities(self.hass, area)):
-            return describe(self.hass, area, None).in_bed
+            room = describe(self.hass, area, None)
+            if not room.bed_offline:
+                return room.in_bed
         return self._docked(person, dark=False)
 
     def _week_line(self, person: Person, now: datetime, named: bool = False) -> str:

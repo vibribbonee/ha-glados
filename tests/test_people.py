@@ -22,7 +22,7 @@ async def test_resolve_by_name_user_or_only_one_home(home: Home) -> None:
     # Nobody named: the only person at home.
     assert resolve_person(hass).entity_id == "person.nico"
     # A name that matches nobody is not guessed.
-    assert resolve_person(hass, "Edo") is None
+    assert resolve_person(hass, "Kim") is None
 
 
 async def test_two_people_home_needs_a_name(home: Home) -> None:

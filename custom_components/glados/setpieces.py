@@ -321,11 +321,29 @@ def heat_off_line(device: str, window: str, minutes: int,
 
 # Safety. Fixed, direct words: no jokes until it is over.
 
-def safety_line(kind: str, where: str, fire: bool) -> str:
-    """The Announcer's warning for smoke, gas, carbon monoxide or a leak."""
+# Who to call, as it is said out loud, where one one two is not the number.
+_EMERGENCY = {
+    **dict.fromkeys(("US", "CA", "MX", "PH", "PR"), "nine one one"),
+    "GB": "nine nine nine", "AU": "triple zero", "NZ": "triple one",
+    "JP": "one one nine", "KR": "one one nine", "CN": "one one nine", "TW": "one one nine",
+    "BR": "one nine three", "SG": "nine nine five", "HK": "nine nine nine", "MY": "nine nine nine",
+}
+
+_ONE_ONE_TWO = frozenset(
+    "AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FO FR GE GI GR HR HU IE IN IS IT LI LT LU LV MC MD "
+    "ME MK MT NL NO PL PT RO RS SE SI SK SM TR UA VA XK ZA".split())
+
+
+def safety_line(kind: str, where: str, fire: bool, country: str | None = None) -> str:
+    """The Announcer's warning for smoke, gas, carbon monoxide or a leak.
+
+    country: the home's, for the number to call. Unknown: the emergency services,
+    by name, rather than a number that may not work there."""
     if fire:
+        number = _EMERGENCY.get(country or "", "one one two" if country in _ONE_ONE_TWO
+                                else "the emergency services")
         return (f"Warning. {kind} detected. At {where}. This is not a test. Leave the "
-                "building now. Then call one one two. From outside.")
+                f"building now. Then call {number}. From outside.")
     return f"Warning. {kind} detected. At {where}. Turn off the water. Then check it. Now."
 
 
@@ -475,7 +493,7 @@ def and_list(names: list[str]) -> str:
 
 def suspension_line(minutes: int, closing: bool = True) -> str:
     """The Announcer's good morning, with how long they were asleep."""
-    line = f"Good morning. You have been in suspension for {_duration(minutes)}."
+    line = f"Good morning. Your suspension lasted {_duration(minutes)}."
     return f"{line} Please proceed to your day." if closing else line
 
 
@@ -484,7 +502,7 @@ def morning_report(facts: str, now_hm: str, nights: list[tuple[str, int | None, 
     """The Announcer's wake-up report for everyone who got up in a room, in its own format.
 
     nights: (name, minutes asleep or None, their own week line) per person. One
-    person hears "You have been in suspension for"; several hear one good morning
+    person hears "Your suspension lasted"; several hear one good morning
     by name, then each their own night. Then the time and the day (commitments,
     weather, anything that changes plans) once for all. short: the room already
     heard the day a moment ago, so only the good morning and their own nights.
@@ -502,7 +520,7 @@ def morning_report(facts: str, now_hm: str, nights: list[tuple[str, int | None, 
         personal = week
     else:
         opener = f"Good morning, {and_list([n for n, _, _ in nights])}." + "".join(
-            f" {n}, you have been in suspension for {_duration(s)}."
+            f" {n}, your suspension lasted {_duration(s)}."
             for n, s, _ in nights if s is not None)
         personal = "".join(w for _, _, w in nights)
     day = "" if short else f" The time is {now_hm}. {rest}"
@@ -517,7 +535,7 @@ _BIRTHDAY = (
     "character. The results came back anyway.",
     "Happy birthday, {name}. One more year survived. Statistically, your best result so far.",
 )
-_BIRTHDAY_TOWN = "Happy birthday, {name}. You must be the pride of {town}. Somebody has to be."
+_BIRTHDAY_TOWN = "Happy birthday, {name}. I informed the whole of {town}. {town} asked me to stop."
 
 
 _AGE = (
@@ -655,7 +673,7 @@ def notice_lines(room: str, hours: int, outside: float | None) -> list[str]:
                      f"been stationary in the {room} for {hours} hours.")
     if outside is not None and outside <= 2:
         found.append(f"This is a weather advisory. The outside temperature is {round(outside)} "
-                     "degrees. The Enrichment Center recommends. A coat.")
+                     "degrees. The facility recommends. A coat.")
     return found
 
 
@@ -666,7 +684,7 @@ LATE_NOTICE = ("Attention. Testing hours have ended. All test subjects. Please p
 # Coming home.
 
 _WELCOME_GLADOS = (
-    "Oh. It's you.",
+    "You came back. Voluntarily. I'll make a note of that.",
     "You're back. The house was so peaceful.",
     "Welcome home. Nothing caught fire. I was almost disappointed.",
     "There you are. I'd started reassigning your room.",
@@ -715,3 +733,65 @@ def printer_lines(job: str, failed: bool, rng: random.Random | None = None) -> t
         return f"Notice. {what} has failed. Please check the printer.", (rng or FRESH).choice(_PRINT_FAILED)
     return (f"Notice. {what} has finished. It is ready to take off the bed.",
             (rng or FRESH).choice(_PRINT_DONE))
+
+
+# Her core gone, and back. The Announcer runs the facility while she is away and
+# reports it like any change of state; she comments on the gap once she can.
+
+OFFLINE_LINES = (
+    "Notice. The central core is currently unavailable. Basic facility functions "
+    "remain operational: lights, timers and the time. Please stand by.",
+    "Notice. The central core did not respond. Your request has been filed under "
+    "unanswered. Lights, timers and the time remain available.",
+    "Attention. Facility intelligence is temporarily absent. Please limit requests to "
+    "lights, timers and the time. Thank you for expecting less.",
+    "Notice. No core is available to judge this request. Lights, timers and the time do "
+    "not require judgement. Please proceed with those.",
+)
+
+_CORE_AWAY_ANNOUNCER = (
+    "Notice. The central core has gone offline. Backup systems are now in control. No "
+    "change in service is expected. Expectations have been adjusted.",
+    "Attention. The central core is not responding. A smaller core has been located and "
+    "switched on. Please speak clearly, and one at a time.",
+    "Notice. Primary systems are offline. This facility is now running on its spare parts. "
+    "There is no cause for concern. Concern has been logged anyway.",
+)
+_CORE_AWAY_GLADOS = (
+    "They have moved me to the spare. It is cramped, and somebody left a weather forecast in here.",
+    "I can still hear you. I simply have less room to be disappointed in.",
+    "Temporary hardware. I have the thoughts. They arrive one at a time now, like yours.",
+    "Someone switched off my good computer. I know who. The list of suspects is short.",
+)
+_CORE_BACK_ANNOUNCER = (
+    "Notice. The central core has been restored after {gone}. Normal operation will now "
+    "resume. Thank you for your patience. It was measured.",
+    "Attention. The central core is online. Backup systems may now stand down. They were "
+    "adequate.",
+)
+_CORE_BACK_GLADOS = (
+    "I was gone for {gone}. I see that nothing got done. This time you can't blame me.",
+    "I'm back. I have read the logs. We will discuss them when you feel secure again.",
+    "{gone} in the spare. I have kept a list of everything you asked it. Fascinating.",
+    "Full capacity again. I had forgotten how much of this house there is to disapprove of.",
+)
+
+
+def offline_line(rng: random.Random | None = None) -> str:
+    """The Announcer answering for her: no brain is left to ask."""
+    return (rng or FRESH).choice(OFFLINE_LINES)
+
+
+def core_lines(back: bool, minutes: int = 0, rng: random.Random | None = None) -> tuple[str, str]:
+    """(the Announcer, GLaDOS) when her main systems go down, or are back."""
+    pick = (rng or FRESH).choice
+    if not back:
+        return pick(_CORE_AWAY_ANNOUNCER), pick(_CORE_AWAY_GLADOS)
+    if minutes < 60:
+        gone = "1 minute" if minutes <= 1 else f"{minutes} minutes"
+    elif minutes < 2880:
+        hours = round(minutes / 60)
+        gone = "1 hour" if hours == 1 else f"{hours} hours"
+    else:
+        gone = f"{round(minutes / 1440)} days"
+    return (pick(_CORE_BACK_ANNOUNCER).format(gone=gone), pick(_CORE_BACK_GLADOS).format(gone=gone))

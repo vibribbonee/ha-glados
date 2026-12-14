@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from homeassistant.helpers import entity_registry as er
+
 from custom_components.glados.rooms import describe
 
 from .conftest import NOW, Home
@@ -108,3 +110,20 @@ async def test_sleep_is_not_time_spent_sitting(home: Home, freezer) -> None:
     hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
     freezer.tick(timedelta(minutes=30))
     assert describe(hass, home.bedroom, SCHEDULE).occupied_minutes == 30
+
+
+async def test_a_bed_sensor_offline_falls_back_to_the_phone(home: Home) -> None:
+    """In the dark, with the phone on its wireless charger: in bed. Not merely offline: up."""
+    hass = home.hass
+    hass.states.async_set("binary_sensor.bed_occupancy", "unavailable", {"device_class": "occupancy"})
+    hass.states.async_set("light.bedroom_main", "off")
+    hass.states.async_set("sun.sun", "below_horizon")
+    ctx = describe(hass, home.bedroom)
+    assert ctx.bed_offline and not ctx.in_bed
+    phone = er.async_get(hass).async_get("sensor.pixel_9a_next_alarm").device_id
+    home.entity("sensor.pixel_9a_charger_type", "wireless", device=phone)
+    assert describe(hass, home.bedroom).in_bed
+    hass.states.async_set("light.bedroom_main", "on")
+    assert not describe(hass, home.bedroom).in_bed
+    hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
+    assert not describe(hass, home.bedroom).bed_offline

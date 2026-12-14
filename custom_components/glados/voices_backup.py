@@ -9,6 +9,11 @@ unavailable, she switches that satellite to a working assistant (the one set as
 one that talks to her). When the original has worked again for a few minutes, the
 satellite goes back. Someone choosing another assistant by hand ends it: their
 choice stays.
+
+When satellites move she says so once, if someone is up and about: the Announcer
+reports that the central core is offline, and later that it is back, and for how
+long it was gone. Not again within six hours, so a computer that comes and goes
+is not a running commentary. Off with "Say when her main systems go down".
 """
 
 from __future__ import annotations
@@ -18,11 +23,13 @@ import json
 import logging
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_BACKUP_PIPELINE, CONF_SWITCH_VOICE
+from .announce import AnnounceRequest
+from .const import CONF_BACKUP_PIPELINE, CONF_CORE_NOTICES, CONF_SWITCH_VOICE, VOICE_ANNOUNCER
+from .setpieces import core_lines
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -31,6 +38,11 @@ _LOGGER = logging.getLogger(__name__)
 KEY = "voice swap "  # memory, per select: {"from": option, "to": name, "well": iso time}
 BACK_AFTER = timedelta(minutes=3)  # the original must work this long before going back
 PREFERRED = "preferred"
+CORE = "core away"  # memory: {"since": iso time, "said": null until announced or given up}
+CORE_SAID = "core said"  # memory: when it was last announced
+CORE_AGAIN = timedelta(hours=6)
+CORE_SETTLED = timedelta(minutes=2)  # not for a blink of the network
+CORE_STALE = timedelta(minutes=15)
 BUSY = ("listening", "processing", "responding")
 
 
@@ -100,6 +112,8 @@ class VoiceBackup:
         return usable[0] if usable else None
 
     async def async_tick(self, now: datetime | None = None) -> dict[str, Any] | None:
+        if self.hass.state is not CoreState.running:
+            return None  # still starting: what isn't there yet is not down
         found = self._pipelines()
         if found is None:
             return None
@@ -148,7 +162,40 @@ class VoiceBackup:
             moved[select] = backup.name
             _LOGGER.warning("Voice assistant %s has a part down; %s now uses %s",
                             current.name, select, backup.name)
+        await self._core_notice()
         return moved or None
+
+    async def _core_notice(self) -> None:
+        """The Announcer on her main systems: down for a few minutes, and back."""
+        memory = self.data.memory
+        swapped = any(memory.get(KEY + select) for select in self._selects())
+        raw = memory.get(CORE)
+        now = dt_util.now()
+        if swapped and not raw:
+            last = dt_util.parse_datetime(memory.get(CORE_SAID) or "")
+            recent = last is not None and now - last < CORE_AGAIN
+            memory.set(CORE, json.dumps({"since": now.isoformat(), "said": False if recent else None}))
+        elif raw:
+            core = json.loads(raw)
+            gone = now - dt_util.parse_datetime(core["since"])
+            if not swapped:
+                memory.forget(CORE)
+                if core["said"]:  # nobody heard she was gone: nothing to come back from
+                    await self._say_core(True, round(gone.total_seconds() / 60))
+            elif core["said"] is None and gone >= CORE_SETTLED:
+                if await self._say_core(False):
+                    memory.set(CORE_SAID, now.isoformat())
+                    memory.set(CORE, json.dumps({**core, "said": True}))
+                elif gone >= CORE_STALE:  # nobody around to tell: old news by now
+                    memory.set(CORE, json.dumps({**core, "said": False}))
+
+    async def _say_core(self, back: bool, minutes: int = 0) -> bool:
+        if not self.data.options.get(CONF_CORE_NOTICES, True):
+            return False
+        line, remark = core_lines(back, minutes)
+        result = await self.data.announcer.async_announce(AnnounceRequest(
+            facts=line, voice=VOICE_ANNOUNCER, glados_line=remark, chatter=True))
+        return bool(result.get("spoken"))
 
     async def _select(self, select: str, option: str) -> None:
         await self.hass.services.async_call(

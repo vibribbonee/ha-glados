@@ -10,6 +10,7 @@ from homeassistant.helpers import intent
 from homeassistant.setup import async_setup_component
 
 from custom_components.glados.const import DOMAIN
+from custom_components.glados.setpieces import OFFLINE_LINES
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -125,7 +126,7 @@ async def test_brain_offline_falls_back_to_home_assistant(hass: HomeAssistant) -
     result = await conversation.async_converse(
         hass, "what is the meaning of life", None, Context(), agent_id="conversation.glados")
     speech = result.response.speech["plain"]["speech"]
-    assert "central core is currently unavailable" in speech  # nothing simple to fall back on
+    assert speech in OFFLINE_LINES  # nothing simple to fall back on
 
 
 async def test_backup_brain_takes_over(hass: HomeAssistant) -> None:

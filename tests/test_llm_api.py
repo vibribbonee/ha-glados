@@ -58,7 +58,7 @@ async def test_reminder(home: Home) -> None:
     assert result.data["time"] == "10:20" and result.data["day"] == "today"
 
     assert (await _call(api, "set_reminder", what="x")).error
-    assert (await _call(api, "set_reminder", what="x", in_minutes=5, someone_else="Edo")).error
+    assert (await _call(api, "set_reminder", what="x", in_minutes=5, someone_else="Kim")).error
 
 
 async def test_leave_time(home: Home) -> None:

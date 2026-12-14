@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.glados.setpieces import _CORE_AWAY_ANNOUNCER
 from custom_components.glados.voices_backup import VoiceBackup
 
 LAPTOP = SimpleNamespace(name="Laptop", stt_engine="stt.whisper_laptop",
@@ -124,3 +125,48 @@ async def test_not_while_talking_and_not_when_off(hass: HomeAssistant, freezer) 
 async def test_nothing_without_voice_assistants(hass: HomeAssistant, freezer) -> None:
     backup = VoiceBackup(hass, SimpleNamespace(memory=FakeMemory(), options={}))
     assert await backup.async_tick() is None
+
+
+async def test_she_is_reported_gone_and_back(hass: HomeAssistant, freezer) -> None:
+    """The Announcer says it once the outage has lasted, and again when she returns."""
+    backup, _ = await _house(hass, freezer)
+    said = []
+
+    async def announce(req):
+        said.append(req)
+        return {"spoken": True}
+
+    backup.data.announcer = SimpleNamespace(async_announce=announce)
+
+    async def wait(minutes: int) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        await backup.async_tick()
+
+    with patch.object(VoiceBackup, "_pipelines", return_value=([LAPTOP, LOCAL, CLOUD], LAPTOP)):
+        hass.states.async_set("tts.piper_laptop", "unavailable")
+        await backup.async_tick()
+        assert not said  # it may be a blink
+        await wait(3)
+        await wait(30)
+        assert [r.voice for r in said] == ["announcer"] and said[0].facts in _CORE_AWAY_ANNOUNCER
+        assert said[0].glados_line and said[0].chatter
+        hass.states.async_set("tts.piper_laptop", "unknown")
+        await backup.async_tick()
+        await wait(87)
+        assert len(said) == 2 and said[1].facts not in _CORE_AWAY_ANNOUNCER
+        # Off again within six hours: the satellites move, she doesn't go on about it.
+        hass.states.async_set("tts.piper_laptop", "unavailable")
+        await backup.async_tick()
+        await wait(5)
+        assert len(said) == 2
+
+
+async def test_not_while_home_assistant_starts(hass: HomeAssistant, freezer) -> None:
+    from homeassistant.core import CoreState
+    backup, chosen = await _house(hass, freezer)
+    with patch.object(VoiceBackup, "_pipelines", return_value=([LAPTOP, LOCAL, CLOUD], LAPTOP)):
+        hass.states.async_remove("tts.piper_laptop")
+        hass.set_state(CoreState.starting)
+        assert await backup.async_tick() is None
+        hass.set_state(CoreState.running)
+    assert chosen == []

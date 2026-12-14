@@ -42,6 +42,7 @@ from .air import AirWatch
 from .appliances import Appliances
 from .alarms import AlarmClock
 from .departures import Departures
+from .health import DeviceHealth
 from .heartbeat import Heartbeat
 from .bedtime import Bedtimes
 from .character import Character
@@ -247,6 +248,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     entry.async_on_unload(run.ducking.start())
     safety = Safety(hass, run)
     heart.add("safety", safety.async_tick)
+    heart.add("device health", DeviceHealth(hass, run).async_tick)
     entry.async_on_unload(safety.start())
 
     async def _quiet_ends(now) -> None:  # so the Quiet mode switch goes off on time
@@ -265,7 +267,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
             hass.config_entries.async_schedule_reload(entry.entry_id)
         elif (event.data["action"] == "update" and (old := event.data.get("old_entity_id"))
               and old.startswith("person.")):
-            # Renamed (person.vulpo to person.edo): their memories, sleep log and own
+            # Renamed (person.sam to person.robin): their memories, sleep log and own
             # entities move with them instead of starting over.
             new = event.data["entity_id"]
             run.memory.rename(old, new)

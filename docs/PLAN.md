@@ -81,7 +81,7 @@ The integration keeps the split from Portal 2:
 
 - **GLaDOS** is the assistant: conversation, opinions, her own unprompted remarks. She speaks through the GLaDOS voice agent and Piper voice.
 - **The Announcer** is the facility system: it reads fixed text word for word, in short clipped sentences, through its own Piper voice. It handles:
-  - the morning "you have been in suspension for…" line (sleep start is taken from when the phone goes on the night charger);
+  - the morning "your suspension lasted…" line (sleep start is taken from when the phone goes on the night charger);
   - safety alarms;
   - "leave now" for a train;
   - the bedtime last call;

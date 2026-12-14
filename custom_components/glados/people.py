@@ -38,6 +38,7 @@ from .registry import area_of, device_entities, device_of, resolve_area
 
 _AREA_SENSOR = re.compile(r"^sensor\..*_area$")
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
+_CHARGER = re.compile(r"^sensor\..*charger_type$")
 _BED = re.compile(BED_PATTERN)
 _NOTIFY = re.compile(r"^notify\.")
 # Notify targets that are not phones: headsets and watches stay quiet.
@@ -143,6 +144,25 @@ def _setting(hass: HomeAssistant, key: str) -> list[str]:
         return []
     value = entries[0].options.get(key) or []
     return [value] if isinstance(value, str) else list(value)
+
+
+def on_wireless_charger(hass: HomeAssistant, person: Person) -> bool | None:
+    """Their phone lies on a wireless charger. None: nothing can tell right now.
+
+    A phone is the device with an alarm sensor: a watch or an earbuds case on its
+    own pad is not going to bed."""
+    known = False
+    for device in tracker_devices(hass, person):
+        ents = device_entities(hass, device)
+        if not any(_NEXT_ALARM.match(e) for e in ents):
+            continue
+        for charger in (hass.states.get(e) for e in ents if _CHARGER.match(e)):
+            if charger is None or charger.state in ("unavailable", "unknown"):
+                continue
+            if charger.state == "wireless":
+                return True
+            known = True
+    return False if known else None
 
 
 def people_home(hass: HomeAssistant) -> list[Person]:

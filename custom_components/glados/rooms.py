@@ -33,6 +33,7 @@ from .const import (
 from .people import (
     all_people,
     next_alarms,
+    on_wireless_charger,
     people_home,
     people_in_area,
     person_area,
@@ -63,6 +64,8 @@ class RoomContext:
     verifiable: bool = False  # the room has a presence sensor, or people carry room trackers
     occupied_minutes: int = -1
     in_bed: bool = False
+    bed_sensor: bool = False  # the room has a bed sensor that works
+    bed_offline: bool = False  # the room has a bed sensor, and none of them works now
     in_bed_since: datetime | None = None  # the earliest bed sensor on, of those on now
     before_alarm: str = ""
     dark_bedroom: bool = False
@@ -134,6 +137,18 @@ _NOT_ROOM = re.compile(
 )
 # What a room can plausibly read; anything outside is a device or a broken sensor.
 _ROOM_RANGE = {"temperature": (0, 40), "humidity": (1, 100), "carbon_dioxide": (250, 10000)}
+
+
+def is_room_sensor(hass: HomeAssistant, state: State) -> bool:
+    """A room's own temperature, humidity or CO2 reading, in range; not a device's insides."""
+    limits = _ROOM_RANGE.get(_device_class(state))
+    value = _number(state)
+    if limits is None or value is None or not limits[0] <= value <= limits[1]:
+        return False
+    entry = er.async_get(hass).async_get(state.entity_id)
+    return (area_of(hass, state.entity_id) is not None
+            and not (entry and entry.entity_category)
+            and not _NOT_ROOM.search(f"{state.entity_id} {state.name}"))
 
 
 def _sensor_value(
@@ -281,6 +296,16 @@ def describe(
         and not any(hass.states.is_state(e, STATE_ON) for e in lights)
         and _really_dark(hass, a, ents, now)
     )
+    # A bed sensor that dropped off the network says nothing, which is not "up":
+    # a phone on its wireless charger in the dark bedroom then means in bed.
+    here = [s for s in hass.states.async_all("binary_sensor")
+            if _device_class(s) in BED_CLASSES and _BED.search(s.entity_id)
+            and area_of(hass, s.entity_id) == a] if a else []
+    ctx.bed_sensor = any(s.state in ("on", "off") for s in here)
+    ctx.bed_offline = bool(here) and not ctx.bed_sensor
+    if ctx.bed_offline and not ctx.in_bed:
+        ctx.in_bed = ctx.dark_bedroom and any(
+            on_wireless_charger(hass, p) for p in people_in_area(hass, a))
     ctx.sleeping = ctx.in_bed or bool(ctx.before_alarm) or ctx.dark_bedroom
 
     # Keep quiet

@@ -31,8 +31,31 @@ The facility's public address: a separate character, not GLaDOS.
 | Moment | Announcer | GLaDOS |
 |---|---|---|
 | CO2, reminders, leave times, deliveries | the fact and the instruction | one remark after |
-| Waking up | "You have been in suspension for…" | the morning briefing |
+| Waking up | "Your suspension lasted…" | the morning briefing |
 | A birthday | | the chime, the song, then the wish with the age |
 | Someone else's birthday | the notice, to everyone else waking | |
 | Comfort, habits, fire risk | | on her own |
 | Safety alarm | the warning, every speaker | the all-clear |
+
+## When each of them jumps in
+
+What the games do with the two voices, in our own words, and where it lives here. Use it to decide who speaks when you add a moment.
+
+| Situation in the games | Who, and how | Here |
+|---|---|---|
+| She is gone or not awake yet | The Announcer runs the place alone: a recording, unsupervised, cheerful about it | `offline_line()`: no brain is left to answer |
+| A system changes state: starts, fails, is replaced, is restored | The Announcer, one flat sentence, the moment it happens | `core_lines()`: satellites on the backup voice assistant, and back |
+| A value creeps towards trouble | The Announcer, in steps, each a little worse, never upset | CO2 and its repeats |
+| Countdowns and procedures | The Announcer, with the next instruction | leave times, reminders, wake-up calls |
+| Waking up | The Announcer: how long you were out, then the programme | the morning report |
+| She is interrupted by him | He states the fact; she answers him, not you | every Announcer line with `glados_line` |
+| She comes back after an absence | GLaDOS: how long it was, and what went wrong without her | `core_lines(back=True)`, welcome home |
+| You did well | GLaDOS: short, formal praise, then the qualification, then your file | confirmations, birthdays |
+| You broke something, or do it again | GLaDOS: names what you did, and how often | the heater on and off, heating with a window open |
+| You ignore her | GLaDOS: repeats it once, worse; then says she is done asking | the CO2 reminder; comfort, after a no |
+| You linger, or nothing happens | GLaDOS: an unasked fact or remark about the room | the idle remark, a whole day in bed |
+| You leave | GLaDOS: would rather you stayed, and won't say so | "leave now" |
+| Much later | GLaDOS brings up something from before | the permanent file |
+| It is really serious | Both drop the act: short, plain, what to do now | the safety alarm |
+
+`tools/check_originality.py` compares our lines with a private copy of the originals (in `reference/`, which git ignores) and prints anything that comes too close. Run it after writing lines.

@@ -64,14 +64,14 @@ async def test_never_before_the_real_bedtime_nor_past_last_call(home: Home, free
 async def test_each_person_their_own_log(home: Home, freezer) -> None:
     hass = home.hass
     freezer.move_to(NOW)
-    edo = add_person(home, "edo", "Office")
+    kim = add_person(home, "kim", "Office")
     entry, _ = await setup(hass, {"usual_bedtime": "23:00:00"})
     memory = entry.runtime_data.memory
     _nights(memory, "person.nico", 2, 0)
-    _nights(memory, edo, 23, 0, sleep_hours=8)
+    _nights(memory, kim, 23, 0, sleep_hours=8)
     assert bedtime_for(hass, entry.options, _person(hass, "person.nico")).bedtime.strftime("%H:%M") == "01:45"
-    assert bedtime_for(hass, entry.options, _person(hass, edo)).bedtime.strftime("%H:%M") == "23:00"
-    assert week(memory, edo)["asleep"] == timedelta(hours=8)
+    assert bedtime_for(hass, entry.options, _person(hass, kim)).bedtime.strftime("%H:%M") == "23:00"
+    assert week(memory, kim)["asleep"] == timedelta(hours=8)
 
 
 async def test_the_morning_says_the_week(home: Home, freezer) -> None:
@@ -91,7 +91,7 @@ async def test_the_morning_says_the_week(home: Home, freezer) -> None:
     async_mock_service(hass, "assist_satellite", "announce")
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
         result = await Mornings(hass, entry.runtime_data).async_greet(_person(hass, "person.nico"))
-    assert "You have been in suspension for 6 hours and 30 minutes." in result["speech"]
+    assert "Your suspension lasted 6 hours and 30 minutes." in result["speech"]
     assert "Weekly average: 6 hours" in result["speech"]
     assert "Tonight's bedtime is 01:30. The target remains 23:30." in result["speech"]
 

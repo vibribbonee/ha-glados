@@ -13,7 +13,8 @@
 - Left on: nobody home for 5 minutes, and no presence sensor sees anyone. If
   anything labelled glados_left_on is on, a glados-labelled light is on, or a
   window is open, the occupants' phones get a list with a "Switch it all off"
-  button (for two hours). Windows she can only mention.
+  button (for two hours). Windows she can only mention. Optionally she switches
+  things off herself later: heaters, AC and fans first, the rest after that.
 
 Everything is found by device class and label, for any number of rooms,
 devices and people.
@@ -33,14 +34,17 @@ from .announce import AnnounceRequest, announcer_media_id, working_voice
 from .const import (
     CONF_ANNOUNCER,
     CONF_ANNOUNCER_VOICE,
+    CONF_AWAY_COMFORT,
     CONF_AWAY_OFF,
     CONF_FIRE_GRACE,
     CONF_FIRE_RISK,
     DEFAULTS,
     CONF_LEFT_ON,
     CONF_SAFETY,
+    LABEL_COOLING,
     LABEL_FIRE_RISK,
     LABEL_GLADOS,
+    LABEL_HEATING,
     LABEL_LEFT_ON,
     VOICE_GLADOS,
 )
@@ -68,6 +72,7 @@ NIGHT_FROM, NIGHT_UNTIL = 23, 7
 EMPTY_FOR = timedelta(minutes=5)
 BUTTON_FOR = timedelta(hours=2)
 ACTION_EVENT = "mobile_app_notification_action"
+COMFORT_DOMAINS = ("climate", "fan", "humidifier", "water_heater")
 _PRESENCE = ("occupancy", "presence")
 
 
@@ -173,7 +178,7 @@ class Safety:
         new_kind = before.get("kind") != kind
         if not new_kind and (count >= times or (last and now - last < repeat)):
             return []
-        line = safety_line(kind, where, bool(fire))
+        line = safety_line(kind, where, bool(fire), self.hass.config.country)
         if new_kind or count == 0:
             await self._push(self._everyone_phones(), f"{kind} at {where}", line)
         await self._everywhere(line, announcer=True)
@@ -321,14 +326,28 @@ class Safety:
 
     async def _away_shutdown(self, now: datetime) -> dict[str, Any] | None:
         """Still nobody home a while after the push, and nobody pressed the button."""
-        minutes = int(self.options.get(CONF_AWAY_OFF) or 0)
-        raw = self.data.memory.get("left on button")
-        at = self.data.memory.stored_at("left on button")
-        if not minutes or not raw or at is None or now - at < timedelta(minutes=minutes):
+        rest = int(self.options.get(CONF_AWAY_OFF) or 0)
+        comfort = int(self.options.get(CONF_AWAY_COMFORT) or 0)
+        memory = self.data.memory
+        raw = memory.get("left on button")
+        if not raw or not (rest or comfort):
             return None
         info = json.loads(raw)
-        self.data.memory.forget("left on button")
-        still = [e for e in info["entities"]
+        pushed = dt_util.parse_datetime(info["until"]) - BUTTON_FOR
+        waited = now - pushed
+        everything = bool(rest) and waited >= timedelta(minutes=rest)
+        first = (bool(comfort) and not info.get("comfort_off")
+                 and waited >= timedelta(minutes=comfort))
+        if not everything and not first:
+            return None
+        minutes = rest if everything else comfort
+        due = [e for e in info["entities"] if everything or self._is_comfort(e)]
+        if everything:
+            memory.forget("left on button")
+        else:  # the lights and the rest stay under the button, and for the second step
+            memory.set("left on button", json.dumps({
+                **info, "comfort_off": True, "entities": [e for e in info["entities"] if e not in due]}))
+        still = [e for e in due
                  if (s := self.hass.states.get(e)) is not None and s.state in _ON]
         if not still:
             return None
@@ -344,6 +363,12 @@ class Safety:
         if not services:
             await self._push(self._everyone_phones(), "Switched off", message)
         return {"spoken": False, "switched_off": still, "speech": message}
+
+    def _is_comfort(self, entity_id: str) -> bool:
+        """Heating, cooling and the like: pointless the moment nobody is there."""
+        return (entity_id.split(".")[0] in COMFORT_DOMAINS
+                or entity_id in label_entities(self.hass, LABEL_HEATING)
+                or entity_id in label_entities(self.hass, LABEL_COOLING))
 
     async def _button(self, event: Event) -> None:
         raw = self.data.memory.get("left on button")

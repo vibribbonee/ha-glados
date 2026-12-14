@@ -22,18 +22,18 @@ async def test_each_person_their_own_bedtime(home: Home, freezer) -> None:
     hass = home.hass
     freezer.move_to(NOW)
     alarm = (NOW + timedelta(days=1)).replace(hour=7, minute=0)
-    edo = add_person(home, "edo", "Office", alarm=alarm)
+    kim = add_person(home, "kim", "Office", alarm=alarm)
     hass.states.async_set("sensor.pixel_9a_next_alarm", alarm.isoformat(), {"device_class": "timestamp"})
     entry, _ = await setup(hass, {"usual_bedtime": "23:00:00", "sleep_goal_hours": 8})
     reg = er.async_get(hass)
-    goal = reg.async_get_entity_id("number", "glados", f"sleep_goal_{edo}")
+    goal = reg.async_get_entity_id("number", "glados", f"sleep_goal_{kim}")
     usual = reg.async_get_entity_id("time", "glados", "usual_bedtime_person.nico")
     assert goal and usual
     await hass.services.async_call("number", "set_value", {"entity_id": goal, "value": 9.5},
                                    blocking=True)
-    nico, edo_p = _person(hass, "person.nico"), _person(hass, edo)
+    nico, kim_p = _person(hass, "person.nico"), _person(hass, kim)
     assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "23:00"
-    assert bedtime_for(hass, entry.options, edo_p).bedtime.strftime("%H:%M") == "21:30"
+    assert bedtime_for(hass, entry.options, kim_p).bedtime.strftime("%H:%M") == "21:30"
 
     # No alarm: the usual bedtime, Nico's own over the house's.
     hass.states.async_set("sensor.pixel_9a_next_alarm", "unavailable", {"device_class": "timestamp"})
@@ -46,10 +46,10 @@ async def test_my_calendar_is_the_speakers(home: Home) -> None:
     hass = home.hass
     feats = {"supported_features": 1}
     hass.states.async_set("calendar.family", "off", {"friendly_name": "Family", **feats})
-    hass.states.async_set("calendar.edo", "off", {"friendly_name": "Edo's calendar", **feats})
-    edo = add_person(home, "edo", "Office")
-    assert writable_calendars(hass, _person(hass, edo))[0] == "calendar.edo"
-    assert writable_calendars(hass, _person(hass, "person.nico"))[0] != "calendar.edo"
+    hass.states.async_set("calendar.kim", "off", {"friendly_name": "Kim's calendar", **feats})
+    kim = add_person(home, "kim", "Office")
+    assert writable_calendars(hass, _person(hass, kim))[0] == "calendar.kim"
+    assert writable_calendars(hass, _person(hass, "person.nico"))[0] != "calendar.kim"
 
 
 async def test_not_people(home: Home) -> None:
@@ -73,8 +73,8 @@ async def test_a_new_roommate_counts_at_once(home: Home) -> None:
     from custom_components.glados.people import real_people
     hass = home.hass
     entry, _ = await setup(hass, {"not_people": ["person.tablet"]})
-    add_person(home, "edo", "Office")
-    assert "person.edo" in {p.entity_id for p in real_people(hass)}
+    add_person(home, "kim", "Office")
+    assert "person.kim" in {p.entity_id for p in real_people(hass)}
 
 
 async def test_entities_of_someone_who_left_go(home: Home) -> None:

@@ -265,7 +265,7 @@ def writable_calendars(hass: HomeAssistant, person: Person | None = None) -> lis
     """Calendars that can take new events: the person's own first, then glados-labelled.
 
     A calendar is someone's when its name or entity id has their name in it
-    ("Edo's calendar", calendar.nico). With several people, "add it to my
+    ("Kim's calendar", calendar.nico). With several people, "add it to my
     calendar" then lands on the speaker's own.
     """
     writable = [

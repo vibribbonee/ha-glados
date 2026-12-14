@@ -39,7 +39,7 @@ async def test_services(home: Home) -> None:
     who = await _call(hass, "who", person="")
     assert who["name"] == "nico" and who["area"] == home.bedroom
     assert who["phones"] == ["notify.pixel_9a"] and who["list"] == "todo.to_do"
-    assert (await _call(hass, "who", person="Edo")) == {"found": False}
+    assert (await _call(hass, "who", person="Kim")) == {"found": False}
 
     await hass.services.async_call(
         DOMAIN, "remember", {"key": "greeted person.nico", "value": "yes"}, blocking=True

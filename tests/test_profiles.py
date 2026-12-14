@@ -59,9 +59,9 @@ async def test_lives_here_from_the_profile(home: Home) -> None:
     from custom_components.glados.people import real_people
     hass = home.hass
     hass.states.async_set("person.guest", "unknown", {"friendly_name": "Guest", "user_id": "u", "lives_here": False})
-    hass.states.async_set("person.edo", "not_home", {"friendly_name": "Edo", "lives_here": True})
+    hass.states.async_set("person.kim", "not_home", {"friendly_name": "Kim", "lives_here": True})
     found = {p.entity_id for p in real_people(hass)}
-    assert "person.edo" in found and "person.guest" not in found
+    assert "person.kim" in found and "person.guest" not in found
 
 
 async def test_a_renamed_person_keeps_their_memories(home: Home) -> None:

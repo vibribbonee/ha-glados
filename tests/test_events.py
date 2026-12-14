@@ -65,14 +65,14 @@ async def test_default_own_and_travel(home: Home, freezer) -> None:
 async def test_someone_elses_calendar_goes_to_them(home: Home, freezer) -> None:
     freezer.move_to(NOW)
     hass = home.hass
-    edo = add_person(home, "edo", "Office")
-    attrs = dict(hass.states.get(edo).attributes)
-    hass.states.async_set(edo, "not_home", attrs)  # Edo is out
-    events, said, pushed = await _events(home, {"calendar.edo_s_calendar": [
+    kim = add_person(home, "kim", "Office")
+    attrs = dict(hass.states.get(kim).attributes)
+    hass.states.async_set(kim, "not_home", attrs)  # Kim is out
+    events, said, pushed = await _events(home, {"calendar.kim_s_calendar": [
         {"summary": "Gym", "start": _at(15), "end": _at(75)}]})
     [result] = await events.async_tick()
     assert not said  # not said to Nico
-    assert pushed and pushed[0].data["entity_id"] == ["notify.edo_phone"]
+    assert pushed and pushed[0].data["entity_id"] == ["notify.kim_phone"]
     assert dt_util.now() == NOW
 
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.30.0
+
+### Added
+- **The Announcer reports when she is gone, and when she is back.** When your satellites move to the backup voice assistant, he says once that the central core is offline; she comments from the spare. When her main systems return, he says for how long they were gone. Never while someone sleeps, and at most every six hours. Setting: Say when her main systems go down.
+- **Device health.** A push, in the daytime, when a smoke, gas or leak sensor, a bed sensor or a voice satellite has been offline for an hour, when one keeps dropping off the network, or when a room sensor has read exactly the same for a week.
+- **Switching off in two steps when nobody is home.** Heaters, air conditioning, fans and humidifiers can go off soon after everyone left, the lights and the rest later. Setting: Switch heaters, AC and fans off after.
+- **More ways to say that no brain is left to answer,** so it is not the same notice every time.
+
+### Fixed
+- **A bed sensor that drops off the network is no longer you getting up.** She could start the morning report before dawn. Now she waits for light in the room, and uses your phone on its wireless charger meanwhile.
+- **The smoke and gas alarm names the right emergency number** for your country, instead of 112 everywhere. Set your country under Settings, System, General.
+- **No needless switch to the backup voice assistant while Home Assistant is still starting.**
+
+### Changed
+- A few lines that sat too close to the games' own were rewritten.
+
 ## 0.29.2
 
 ### Fixed
@@ -277,7 +293,7 @@ A fresh Home Assistant with GLaDOS now handles these without any `assist:` autom
 
 ### New
 - **Lives here, from the profile.** A person profile's `lives_here` decides whether someone is an occupant. Without one, it's anyone with a phone or a login, as before. **Not people** still always wins.
-- **Renaming a person keeps everything.** person.vulpo becoming person.edo moves their sleep log, memories and their own entities (leave time, routine, sleep goal, bedtime) to the new name instead of starting over.
+- **Renaming a person keeps everything.** person.sam becoming person.kim moves their sleep log, memories and their own entities (leave time, routine, sleep goal, bedtime) to the new name instead of starting over.
 
 ### Fixed
 - **The idle remark no longer reads her notes aloud** ("Their permanent file says…"). The notes she's given are now short notes rather than sentences, and any sentence of a reply that repeats them is cut.
@@ -406,7 +422,7 @@ Everything per person, for homes with more than one.
 - (Replaced in 0.9.7 by **Not people** and **Stays sometimes**.)
 
 ### Better to live with
-- **"Add it to my calendar"** goes to the speaker's own calendar: one whose name or id has their name in it ("Edo's calendar", `calendar.nico`). Otherwise the `glados`-labelled one.
+- **"Add it to my calendar"** goes to the speaker's own calendar: one whose name or id has their name in it ("Kim's calendar", `calendar.nico`). Otherwise the `glados`-labelled one.
 
 ## 0.9.5
 

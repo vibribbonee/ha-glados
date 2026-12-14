@@ -55,7 +55,11 @@ from .const import (
     CONF_CO2_REMINDER,
     CONF_CO2_REPEATS,
     CONF_DUCK,
+    CONF_AWAY_COMFORT,
     CONF_AWAY_OFF,
+    CONF_CORE_NOTICES,
+    CONF_DEVICE_HEALTH,
+    CONF_OFFLINE_MINUTES,
     CONF_FIRE_GRACE,
     CONF_HEAT_LEAK_OFF,
     CONF_NIGHT_FROM,
@@ -180,6 +184,7 @@ SECTIONS: dict[str, list[Field]] = {
             domain="conversation", multiple=True)), list),
         (CONF_SWITCH_VOICE, True, SWITCH, bool),
         (CONF_BACKUP_PIPELINE, False, TEXT, str),  # a dropdown when pipelines are known
+        (CONF_CORE_NOTICES, True, SWITCH, bool),
         (CONF_HOUSE_NOTES, False, selector.TextSelector(
             selector.TextSelectorConfig(multiline=True)), str),
         (CONF_LIVE_HOUSE, True, SWITCH, bool),
@@ -213,7 +218,10 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_FIRE_GRACE, True, _number(1, 120, 1, "min"), int),
         (CONF_HEAT_LEAK_OFF, True, _number(0, 120, 1, "min"), int),
         (CONF_LEFT_ON, True, SWITCH, bool),
+        (CONF_AWAY_COMFORT, True, _number(0, 240, 5, "min"), int),
         (CONF_AWAY_OFF, True, _number(0, 240, 5, "min"), int),
+        (CONF_DEVICE_HEALTH, True, SWITCH, bool),
+        (CONF_OFFLINE_MINUTES, True, _number(5, 1440, 5, "min"), int),
     ],
     "initiative": [
         (CONF_COMFORT, True, SWITCH, bool),

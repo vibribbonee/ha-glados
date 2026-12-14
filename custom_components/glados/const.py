@@ -54,6 +54,7 @@ CONF_VOICE_AGENT = "voice_agent"  # rewrites announcements; empty: the chat agen
 CONF_BACKUP_AGENTS = "backup_agents"  # chat agents to use, in order, when the chat agent is down
 CONF_SWITCH_VOICE = "switch_voice"  # move a satellite off a voice assistant with a part down
 CONF_BACKUP_PIPELINE = "backup_pipeline"  # the voice assistant to move to; empty: one that works
+CONF_CORE_NOTICES = "core_notices"  # say when her main systems go down, and are back
 CONF_SEARCH_AGENT = "search_agent"  # an agent with web search; empty: no search tool
 CONF_ANNOUNCER_VOICE = "announcer_voice"  # "tts.engine:voice"; empty: her own voice
 CONF_BEEP_IN = "beep_in"
@@ -72,6 +73,9 @@ CONF_FIRE_RISK = "fire_risk"  # glados_fire_risk devices left on too long
 CONF_LEFT_ON = "left_on_push"  # nobody home and something is still on
 CONF_FIRE_GRACE = "fire_risk_grace"  # minutes after the warning before she switches it off
 CONF_AWAY_OFF = "away_shutdown"  # minutes after the left-on push before she switches off; 0: never
+CONF_AWAY_COMFORT = "away_comfort_off"  # the same for heaters, AC and fans, sooner; 0: with the rest
+CONF_DEVICE_HEALTH = "device_health"  # a push when a safety sensor or satellite goes quiet
+CONF_OFFLINE_MINUTES = "offline_minutes"  # offline this long before the push
 CONF_HEAT_LEAK_OFF = "heat_leak_off"  # minutes a window is open before heating goes off; 0: never
 CONF_WELCOME_LIGHT = "welcome_light"  # percent for glados_welcome lights in the dark; 0: off
 CONF_VOLUME_STEPS = "volume_steps"  # "08:00 35, 23:00 7": satellite volume through the day
@@ -95,7 +99,7 @@ CONF_NOTICES = "facility_notices"
 CONF_IDLE = "idle_remarks"
 CONF_APPLIANCES = "appliance_notices"  # "the washing machine is done"
 CONF_WELCOME = "welcome_home"  # coming home: what you missed
-CONF_MORNING = "morning_greeting"  # wake-up greeting, birthday, "in suspension for"
+CONF_MORNING = "morning_greeting"  # wake-up greeting, birthday, how long they slept
 CONF_BIRTHDAY_SONG = "birthday_song"  # media id, played before the birthday line
 CONF_BIRTHDAY_NAMES = "birthday_names"  # "nico: Robin, Nico; alex: Lex"
 CONF_MORNING_GLADOS = "glados_mornings"  # matters | always | never
@@ -119,6 +123,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_BACKUP_AGENTS: [],
     CONF_SWITCH_VOICE: True,
     CONF_BACKUP_PIPELINE: "",
+    CONF_CORE_NOTICES: True,
     CONF_HOUSE_NOTES: "",
     CONF_LIVE_HOUSE: True,
     CONF_ANNOUNCER_VOICE: "",
@@ -138,6 +143,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_LEFT_ON: True,
     CONF_FIRE_GRACE: 10,
     CONF_AWAY_OFF: 0,
+    CONF_AWAY_COMFORT: 0,
+    CONF_DEVICE_HEALTH: True,
+    CONF_OFFLINE_MINUTES: 60,
     CONF_HEAT_LEAK_OFF: 0,
     CONF_WELCOME_LIGHT: 30,
     CONF_NIGHT_VOLUME: 0,

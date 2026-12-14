@@ -147,3 +147,16 @@ async def test_a_3d_print_done(home: Home, freezer) -> None:
     [done] = await appliances.async_tick()
     assert "The 3D print Benchy has finished." in done["speech"]
     assert await appliances.async_tick() == []
+
+
+def test_the_number_to_call_is_the_countrys() -> None:
+    from custom_components.glados.setpieces import safety_line
+
+    def said(country):
+        return safety_line("Smoke", "the Kitchen", True, country)
+
+    assert "call one one two." in said("NL")
+    assert "call nine one one." in said("US")
+    assert "call triple zero." in said("AU")
+    assert "call the emergency services." in said(None)
+    assert "call" not in safety_line("A water leak", "the Kitchen", False, "NL")

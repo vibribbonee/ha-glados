@@ -34,14 +34,13 @@ from .const import (
     VOICE_ANNOUNCER,
 )
 from .prompts import persona
+from .setpieces import offline_line
 from .speech import clean_for_speech
 
 
 _LOGGER = logging.getLogger(__name__)
 BRAIN_TIMEOUT = 30  # seconds: a chat agent that hangs is treated as down, and the next is asked
 LOCAL_AGENT = "conversation.home_assistant"
-OFFLINE = ("Notice. The central core is currently unavailable. Basic facility functions "
-           "remain operational: lights, timers and the time. Please stand by.")
 
 
 def _failed(result: ConversationResult, local_agent: bool = False) -> bool:
@@ -127,19 +126,20 @@ class GladosAgent(conversation.ConversationEntity):
 
     def _offline(self, user_input: ConversationInput) -> ConversationResult:
         """The Announcer says the core is down, in its own voice, on that satellite."""
+        line = offline_line()
         opts = self.options
         data = getattr(self._entry, "runtime_data", None)
         if (user_input.satellite_id and data is not None and opts.get(CONF_ANNOUNCER, True)
                 and opts.get(CONF_ANNOUNCER_VOICE)):
             self.hass.async_create_background_task(
                 data.announcer.async_announce(AnnounceRequest(
-                    facts=OFFLINE, voice=VOICE_ANNOUNCER, satellite=user_input.satellite_id,
+                    facts=line, voice=VOICE_ANNOUNCER, satellite=user_input.satellite_id,
                     wake=True)),  # waits until the satellite has finished its turn
                 "glados offline notice")
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech("")
             return ConversationResult(response, user_input.conversation_id)
-        return self._error(user_input, OFFLINE)
+        return self._error(user_input, line)
 
     async def async_process(self, user_input: ConversationInput) -> ConversationResult:
         """Ask the chat agent, then clean what she says."""
