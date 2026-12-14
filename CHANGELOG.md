@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.2
+
+### Fixed
+- **The Announcer keeps his own voice when its server is off.** If another text-to-speech engine has the same voice, he uses that one. So "The central core is currently unavailable" comes from him, not from her.
+- **Smoke, gas and leak alarms are spoken even when the Announcer's voice server is off.** They use the same replacement, or the satellite's own voice.
+
 ## 0.29.1
 
 ### Fixed

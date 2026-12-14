@@ -243,3 +243,41 @@ async def test_a_satellite_that_answers_at_once_is_given_time_to_speak(monkeypat
     await announcer._play("assist_satellite.other", message="Hi.")
     assert len(slept) == 1  # a sound without words: no wait
     assert asyncio  # used above
+
+
+async def test_the_announcer_keeps_his_voice_when_its_server_is_off(home: Home, monkeypatch) -> None:
+    """The same voice on another engine reads it; an engine without it is passed over."""
+    import sys
+    from types import SimpleNamespace
+
+    from custom_components.glados.announce import working_voice
+
+    def engine(*voices):
+        return SimpleNamespace(
+            supported_languages=["de_DE", "en_GB"],
+            async_get_supported_voices=lambda language: [SimpleNamespace(voice_id=v) for v in voices])
+
+    engines = {"tts.p": engine("glados"), "tts.piper": engine("glados", "announcer")}
+    # The real one needs an audio library the test setup does not have.
+    helper = SimpleNamespace(get_engine_instance=lambda hass, name: engines.get(name))
+    monkeypatch.setitem(sys.modules, "homeassistant.components.tts", SimpleNamespace(helper=helper, __path__=[]))
+    monkeypatch.setitem(sys.modules, "homeassistant.components.tts.helper", helper)
+    home.hass.config.components.add("tts")
+    assert working_voice(home.hass, "tts.piper_2:announcer") == "tts.piper_2:announcer"
+    home.hass.states.async_set("tts.piper_2", "unavailable")
+    assert working_voice(home.hass, "tts.piper_2:announcer") == "tts.piper:announcer:en_GB"
+    assert working_voice(home.hass, "tts.piper_2:someone") == ""
+
+    announcer, calls = _announcer(home)
+    await announcer.async_announce(AnnounceRequest(
+        facts="Notice. The central core is currently unavailable.", voice="announcer"))
+    assert calls[0].data["media_id"].startswith("media-source://tts/tts.piper?message=Notice")
+
+    # The smoke alarm must not be lost with the server either.
+    from custom_components.glados.safety import Safety
+    safety = Safety.__new__(Safety)
+    safety.hass, safety.data = home.hass, SimpleNamespace(options=FULL)
+    calls.clear()
+    await safety._everywhere("Smoke in the kitchen.", announcer=True)
+    await home.hass.async_block_till_done()
+    assert calls[0].data["media_id"].startswith("media-source://tts/tts.piper?message=Smoke")

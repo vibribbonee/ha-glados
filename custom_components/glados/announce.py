@@ -15,6 +15,7 @@ A port of the glados_announce script, with the same rules and the same result
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -175,10 +176,46 @@ def announcer_media_id(voice_setting: str, line: str) -> str:
     )
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 def _engine_ready(hass: HomeAssistant, voice_setting: str) -> bool:
     """The Announcer's text-to-speech engine exists and is up."""
     state = hass.states.get(voice_setting.partition(":")[0])
     return state is not None and state.state != "unavailable"
+
+
+def working_voice(hass: HomeAssistant, voice_setting: str) -> str:
+    """The Announcer's voice, on an engine that is up. Empty: no such voice now.
+
+    His own engine when it works. Otherwise the voice with the same name on
+    another engine (a second Piper, say), so he still sounds like himself when
+    a server is off: he is the one who reports that she is unavailable.
+    """
+    if not voice_setting or _engine_ready(hass, voice_setting):
+        return voice_setting
+    if "tts" not in hass.config.components:
+        return ""
+    from homeassistant.components.tts.helper import get_engine_instance  # noqa: PLC0415
+
+    _, _, rest = voice_setting.partition(":")
+    voice, _, language = rest.partition(":")
+    voice, language = voice or "announcer", language or "en_US"
+    for state in sorted(hass.states.async_all("tts"), key=lambda s: s.entity_id):
+        if state.state == "unavailable":
+            continue
+        try:
+            engine = get_engine_instance(hass, state.entity_id)
+            languages = sorted(getattr(engine, "supported_languages", None) or [],
+                               key=lambda name: (name != language, name))
+            for name in languages:
+                if name[:2].lower() != language[:2].lower():
+                    continue
+                if any(v.voice_id == voice for v in engine.async_get_supported_voices(name) or []):
+                    return f"{state.entity_id}:{voice}:{name}"
+        except Exception:  # noqa: BLE001 - one odd engine never costs the line
+            _LOGGER.debug("Could not read the voices of %s", state.entity_id, exc_info=True)
+    return ""
 
 
 class Announcer:
@@ -338,11 +375,9 @@ class Announcer:
                     and random.random() < ASIDE_CHANCE):
                 if aside := (await self.day.async_get()).aside():
                     line = f"{line} {aside}"
-            announcer = str(self.options[CONF_ANNOUNCER_VOICE] or "")
-            if announcer and not _engine_ready(self.hass, announcer):
-                # Its speech engine is gone (a server off, removed): the satellite's
-                # own voice reads it rather than the whole announcement failing.
-                announcer = ""
+            # His speech engine is gone (a server off): the same voice elsewhere, or
+            # else the satellite's own voice, rather than the announcement failing.
+            announcer = working_voice(self.hass, str(self.options[CONF_ANNOUNCER_VOICE] or ""))
             if not self.options.get(CONF_ANNOUNCER, True):
                 # No Announcer: the main character says the fact, in its own voice,
                 # without the facility's format, then its remark: one turn, one chime pair.

@@ -29,7 +29,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callb
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .announce import AnnounceRequest, announcer_media_id
+from .announce import AnnounceRequest, announcer_media_id, working_voice
 from .const import (
     CONF_ANNOUNCER,
     CONF_ANNOUNCER_VOICE,
@@ -139,7 +139,7 @@ class Safety:
                       if s.state not in ("unavailable", "unknown")]
         if not satellites:
             return
-        voice = str(self.options.get(CONF_ANNOUNCER_VOICE) or "")
+        voice = working_voice(self.hass, str(self.options.get(CONF_ANNOUNCER_VOICE) or ""))
         data: dict[str, Any] = {"entity_id": satellites, "preannounce": True}
         if announcer and voice and self.options.get(CONF_ANNOUNCER, True):
             data["media_id"] = announcer_media_id(voice, line)

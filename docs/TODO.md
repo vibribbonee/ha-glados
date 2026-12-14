@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.29.1)
+## Status (version 0.29.2)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
