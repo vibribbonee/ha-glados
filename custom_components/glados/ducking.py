@@ -21,6 +21,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, Home
 from homeassistant.helpers.event import async_call_later, async_track_state_change_filtered, TrackStates
 
 from .const import CONF_DUCK
+from .audio import sends_sound_elsewhere
 from .registry import area_of, device_of
 
 if TYPE_CHECKING:
@@ -103,6 +104,8 @@ class Ducking:
             attrs = state.attributes
             if not int(attrs.get("supported_features") or 0) & MediaPlayerEntityFeature.VOLUME_SET:
                 continue
+            if sends_sound_elsewhere(state) or attrs.get("assumed_state"):
+                continue  # a TV playing through a soundbar: its volume is not what you hear
             members = attrs.get("group_members") or attrs.get("entity_id") or []
             if isinstance(members, (list, tuple)) and len([m for m in members if m != state.entity_id]):
                 continue  # a group: its members are lowered themselves
@@ -139,8 +142,12 @@ class Ducking:
         for player, volume in self.lowered.pop(area, {}).items():
             state = self.hass.states.get(player)
             level = state.attributes.get("volume_level") if state else None
-            if isinstance(level, (int, float)) and abs(level - self.level) > TOLERANCE:
-                continue  # someone set it themselves meanwhile: theirs
+            if (isinstance(level, (int, float)) and abs(level - self.level) > TOLERANCE
+                    and abs(level - volume) > TOLERANCE):
+                # Neither the lowered level nor the old one (a device that never reports
+                # its new volume, such as a TV over ARC, still shows the old): someone
+                # set it themselves meanwhile, theirs.
+                continue
             if state is None or state.state in ("unavailable", "unknown"):
                 continue
             try:

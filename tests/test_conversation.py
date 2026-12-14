@@ -126,3 +126,22 @@ async def test_brain_offline_falls_back_to_home_assistant(hass: HomeAssistant) -
         hass, "what is the meaning of life", None, Context(), agent_id="conversation.glados")
     speech = result.response.speech["plain"]["speech"]
     assert "central core is currently unavailable" in speech  # nothing simple to fall back on
+
+
+async def test_backup_brain_takes_over(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    dead, backup = DeadChat(), FakeChat()
+    dead_entry, backup_entry = MockConfigEntry(domain="fake_chat"), MockConfigEntry(domain="fake_chat2")
+    for e, agent in ((dead_entry, dead), (backup_entry, backup)):
+        e.add_to_hass(hass)
+        conversation.async_set_agent(hass, e, agent)
+    entry = MockConfigEntry(domain=DOMAIN, title="GLaDOS", options={
+        "chat_agent": dead_entry.entry_id, "backup_agents": [backup_entry.entry_id]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    result = await conversation.async_converse(hass, "hello", None, Context(), agent_id="conversation.glados")
+    assert "12 kilometres per hour" in result.response.speech["plain"]["speech"]  # the backup answered
+    from custom_components.glados.agents import down
+    assert dead_entry.entry_id in down(hass)  # skipped for a while now

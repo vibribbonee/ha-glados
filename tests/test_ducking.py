@@ -93,3 +93,19 @@ async def test_volume_back_although_the_soundbar_rounded_it(home) -> None:
     hass.states.async_set("media_player.soundbar", "playing", {"volume_level": 0.04, "supported_features": 4})
     assert await ducking.async_restore(home.bedroom) == ["media_player.soundbar"]
     assert calls[-1].data["volume_level"] == 0.35
+
+
+async def test_a_tv_over_arc_is_never_ducked(home) -> None:
+    from pytest_homeassistant_custom_component.common import async_mock_service
+    from custom_components.glados.ducking import Ducking
+    hass = home.hass
+    home.entity("media_player.tv", "playing", area=home.bedroom, supported_features=4, device_class="tv",
+                sound_output="external_arc", volume_level=0.19, assumed_state=True)
+
+    class Data:
+        options = {"duck_volume": 2}
+    calls = async_mock_service(hass, "media_player", "volume_set")
+    ducking = Ducking(hass, Data())
+    assert await ducking.async_lower(home.bedroom, "assist_satellite.puck_3") == []
+    assert not calls
+    await ducking.async_restore(home.bedroom)  # clears its safety timer

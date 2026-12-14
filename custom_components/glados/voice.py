@@ -100,22 +100,27 @@ async def async_say(
     if not agent_id:
         return clean_for_speech(spare)
     line = ""
-    try:
-        # A model that hangs (laptop asleep) must not stall her: give up after a while.
-        async with asyncio.timeout(VOICE_TIMEOUT):
-            result = await conversation.async_converse(
-                hass,
-                build_prompt(facts, request, task),
-                None,
-                context or Context(),
-                agent_id=agent_id,
-                extra_system_prompt=instructions,
-            )
-        line = (result.response.speech.get("plain", {}).get("speech") or "").strip()
-    except TimeoutError:
-        _LOGGER.warning("Voice agent %s took over %ss, speaking the plain facts", agent_id, VOICE_TIMEOUT)
-    except Exception as err:  # noqa: BLE001 - any failure: the facts still get said
-        _LOGGER.warning("Voice agent %s failed, speaking the plain facts: %s", agent_id, err)
+    from . import agents
+    for brain in agents.chain(hass, options, agent_id):
+        try:
+            # A model that hangs (laptop asleep) must not stall her: give up after a while.
+            async with asyncio.timeout(VOICE_TIMEOUT):
+                result = await conversation.async_converse(
+                    hass,
+                    build_prompt(facts, request, task),
+                    None,
+                    context or Context(),
+                    agent_id=brain,
+                    extra_system_prompt=instructions if brain == agent_id else voice(hass, options),
+                )
+            line = (result.response.speech.get("plain", {}).get("speech") or "").strip()
+            agents.worked(hass, brain)
+            break
+        except TimeoutError:
+            _LOGGER.warning("Voice agent %s took over %ss, trying the next", brain, VOICE_TIMEOUT)
+        except Exception as err:  # noqa: BLE001 - any failure: the next, then the plain facts
+            _LOGGER.warning("Voice agent %s failed: %s", brain, err)
+        agents.failed(hass, brain)
     if line and task and echoes(line, task):
         _LOGGER.debug("Voice agent read the task back, dropped: %s", line)
         line = ""

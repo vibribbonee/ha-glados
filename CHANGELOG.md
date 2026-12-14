@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.0
+
+### New
+- **Backup chat agents** (Brain). When the chat agent is down, slow (over 30 s) or failing, she asks the next one, in the order you set: another Ollama server, or a cloud agent (OpenAI, Gemini, Anthropic). The same for rewriting announcements in her voice. One that failed is skipped for five minutes, so the next request doesn't wait for it, and is used again as soon as it answers. When all are down, Home Assistant's own assistant still handles lights, timers and the time, and the Announcer says the central core is unavailable.
+
+### Fixed
+- **The soundbar no longer stays silent after she speaks.** A TV whose sound goes to a soundbar (ARC/eARC) is no longer turned down while a satellite listens: lowering it lowered the soundbar, and because the TV never reported its new volume, it looked like a change by hand and was never turned back up. Any speaker that doesn't report the lowered volume is now turned back up all the same.
+
 ## 0.27.2
 
 ### Fixed, found living with her

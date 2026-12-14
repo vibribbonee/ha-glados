@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import agents
 from .announce import AnnounceRequest
 from .const import (
     CONF_ANNOUNCER,
@@ -37,7 +38,7 @@ from .speech import clean_for_speech
 
 
 _LOGGER = logging.getLogger(__name__)
-BRAIN_TIMEOUT = 45  # seconds: a chat agent that hangs is treated as down
+BRAIN_TIMEOUT = 30  # seconds: a chat agent that hangs is treated as down, and the next is asked
 LOCAL_AGENT = "conversation.home_assistant"
 OFFLINE = ("Notice. The central core is currently unavailable. Basic facility functions "
            "remain operational: lights, timers and the time. Please stand by.")
@@ -153,8 +154,7 @@ class GladosAgent(conversation.ConversationEntity):
                 "My chat agent is set to myself. Pick another one under Configure.",
             )
         result = None
-        state = self.hass.states.get(agent)
-        if state is None or state.state != "unavailable":
+        for brain in agents.chain(self.hass, self.options, agent):
             try:
                 async with asyncio.timeout(BRAIN_TIMEOUT):
                     result = await conversation.async_converse(
@@ -163,15 +163,21 @@ class GladosAgent(conversation.ConversationEntity):
                         user_input.conversation_id,
                         user_input.context,
                         language=user_input.language,
-                        agent_id=agent,
+                        agent_id=brain,
                         device_id=user_input.device_id,
                         satellite_id=user_input.satellite_id,
                         extra_system_prompt=self._instructions(user_input),
                     )
             except TimeoutError:
-                _LOGGER.warning("Chat agent %s took over %ss; trying Home Assistant's own", agent, BRAIN_TIMEOUT)
-            except Exception as err:  # noqa: BLE001 - any failure: fall back, never go silent
-                _LOGGER.warning("Chat agent %s failed: %s; trying Home Assistant's own", agent, err)
+                _LOGGER.warning("Chat agent %s took over %ss; trying the next", brain, BRAIN_TIMEOUT)
+                result = None
+            except Exception as err:  # noqa: BLE001 - any failure: the next one, never silence
+                _LOGGER.warning("Chat agent %s failed: %s; trying the next", brain, err)
+                result = None
+            if result is not None and not _failed(result):
+                agents.worked(self.hass, brain)
+                break
+            agents.failed(self.hass, brain)
         if result is None or _failed(result):
             # Her brain is down (a laptop asleep, a server off): simple commands
             # still work through Home Assistant's built-in assistant.
