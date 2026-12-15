@@ -50,3 +50,26 @@ async def test_no_page_without_the_frontend(home: Home) -> None:
     from custom_components.glados.panel import async_setup_panel
     assert await async_setup_panel(home.hass, {"panel": True}) is False
     assert websocket_api  # imported for the commands' module
+
+
+async def test_settings_on_the_page(home: Home) -> None:
+    import pytest
+    import voluptuous as vol
+    from custom_components.glados.panel import save_section, settings_form
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    form = settings_form(hass)
+    names = [s["name"] for s in form["sections"]]
+    assert names == ["brain", "voices", "warnings", "initiative", "days", "nights", "modules"]
+    days = next(s for s in form["sections"] if s["name"] == "days")
+    heads_up = next(f for f in days["fields"] if f["key"] == "leave_heads_up_minutes")
+    assert heads_up["kind"] == "number" and heads_up["value"] == 15 and heads_up["label"]
+    character = next(f for s in form["sections"] for f in s["fields"] if f["key"] == "character")
+    assert {"value": "ship", "label": character["config"]["options"][1]["label"]} in character["config"]["options"]
+    values = {f["key"]: f["value"] for f in days["fields"]}
+    save_section(hass, "days", {**values, "leave_heads_up_minutes": 20})
+    await hass.async_block_till_done()
+    assert entry.options["leave_heads_up_minutes"] == 20
+    assert entry.options["chat_agent"]  # other sections untouched
+    with pytest.raises(vol.Invalid):
+        save_section(hass, "days", {**values, "leave_heads_up_minutes": 999})

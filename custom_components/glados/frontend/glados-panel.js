@@ -20,6 +20,10 @@ class GladosPanel extends HTMLElement {
     this._data = null;
     this._error = "";
     this._tab = "activity";
+    this._settings = null;
+    this._market = null;
+    this._notice = "";
+    this._busy = false;
   }
 
   set hass(hass) {
@@ -33,7 +37,10 @@ class GladosPanel extends HTMLElement {
   }
 
   connectedCallback() {
-    this._timer = setInterval(() => this._load(), 30000);
+    // Only the live tabs refresh by themselves: a form being filled in is never wiped.
+    this._timer = setInterval(() => {
+      if (!["settings", "modules"].includes(this._tab)) this._load();
+    }, 30000);
     this._render();
   }
 
@@ -50,6 +57,170 @@ class GladosPanel extends HTMLElement {
       this._error = err.message || String(err);
     }
     this._render();
+  }
+
+  async _call(message, notice) {
+    this._busy = true;
+    this._notice = "Working.";
+    this._render();
+    try {
+      const result = await this._hass.callWS(message);
+      this._notice = notice || "";
+      return result;
+    } catch (err) {
+      this._notice = `Not done: ${err.message || err}`;
+      return null;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async _loadSettings() {
+    this._settings = await this._call({ type: "glados/settings" }, "");
+    this._render();
+  }
+
+  async _loadMarket(refresh = false) {
+    const found = await this._call({ type: "glados/market", refresh }, "");
+    if (found) this._market = found;
+    this._render();
+  }
+
+  async _saveSection(form) {
+    const name = form.dataset.section;
+    const section = this._settings.sections.find((s) => s.name === name);
+    const values = {};
+    for (const field of section.fields) {
+      const el = form.querySelector(`[name="${CSS.escape(field.key)}"]`);
+      const many = form.querySelectorAll(`[data-many="${CSS.escape(field.key)}"]:checked`);
+      if (field.kind === "boolean") values[field.key] = !!(el && el.checked);
+      else if (field.kind === "number") values[field.key] = el && el.value !== "" ? Number(el.value) : null;
+      else if (field.kind === "select" && field.config.multiple) values[field.key] = [...many].map((m) => m.value);
+      else if (field.kind === "entity" && field.config.multiple)
+        values[field.key] = (el?.value || "").split(/[\s,]+/).filter(Boolean);
+      else if (field.kind === "time") values[field.key] = el?.value ? (el.value.length === 5 ? el.value + ":00" : el.value) : "";
+      else values[field.key] = el ? el.value.trim() : "";
+    }
+    const saved = await this._call({ type: "glados/settings_save", section: name, values },
+      "Saved. She restarts for a moment to use it.");
+    this._render();
+    if (saved) setTimeout(() => this._loadSettings(), 4000);
+  }
+
+  async _market_do(action, el) {
+    const { repo, key, ref } = el.dataset;
+    if (action === "install" || action === "update") {
+      const ok = confirm(
+        `${key} from ${repo} is code that runs with full access to your Home Assistant.\n\n` +
+          "Only install modules from people you trust. Install it?"
+      );
+      if (!ok) return;
+      await this._call({ type: "glados/market_install", repo, key, ref }, `${key} installed. She restarts to load it.`);
+    } else if (action === "remove") {
+      if (!confirm(`Remove ${key}? Its folder is deleted.`)) return;
+      await this._call({ type: "glados/market_remove", key }, `${key} removed. She restarts.`);
+    } else if (action === "drop") {
+      await this._call({ type: "glados/market_source", repo, add: false }, "");
+    }
+    setTimeout(() => {
+      this._load();
+      this._loadMarket();
+    }, 4000);
+    this._render();
+  }
+
+  async _addSource(input) {
+    const repo = input.value.trim();
+    if (!repo) return;
+    const found = await this._call({ type: "glados/market_source", repo, add: true }, "Repository added.");
+    if (found) this._market = found;
+    this._render();
+  }
+
+  _field(f) {
+    const id = esc(f.key);
+    const c = f.config || {};
+    const label = `<label for="f-${id}">${esc(f.label)}${f.required ? "" : ' <span class="opt">optional</span>'}</label>`;
+    const help = f.help ? `<p class="help">${esc(f.help)}</p>` : "";
+    let input;
+    if (f.kind === "boolean") {
+      return `<div class="field check"><label><input type="checkbox" id="f-${id}" name="${id}" ${f.value ? "checked" : ""}> ${esc(f.label)}</label>${help}</div>`;
+    } else if (f.kind === "number") {
+      input = `<input type="number" id="f-${id}" name="${id}" value="${esc(f.value ?? "")}" ${c.min != null ? `min="${c.min}"` : ""} ${c.max != null ? `max="${c.max}"` : ""} step="${c.step ?? "any"}"> <span class="unit">${esc(c.unit_of_measurement || "")}</span>`;
+    } else if (f.kind === "select") {
+      const options = (c.options || []).map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+      if (c.multiple) {
+        const chosen = new Set(f.value || []);
+        input = options.map((o) => `<label class="many"><input type="checkbox" data-many="${id}" value="${esc(o.value)}" ${chosen.has(o.value) ? "checked" : ""}> ${esc(o.label)}</label>`).join("");
+      } else if (c.custom_value) {
+        input = `<input id="f-${id}" name="${id}" list="l-${id}" value="${esc(f.value ?? "")}"><datalist id="l-${id}">${options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}</datalist>`;
+      } else {
+        input = `<select id="f-${id}" name="${id}">${f.required ? "" : '<option value=""></option>'}${options.map((o) => `<option value="${esc(o.value)}" ${o.value === f.value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`;
+      }
+    } else if (f.kind === "entity") {
+      const domains = [].concat(c.domain || (c.filter && c.filter[0]?.domain) || []);
+      const cls = [].concat(c.device_class || (c.filter && c.filter[0]?.device_class) || []);
+      const ids = Object.values(this._hass.states)
+        .filter((st) => (!domains.length || domains.includes(st.entity_id.split(".")[0])) && (!cls.length || cls.includes(st.attributes.device_class)))
+        .map((st) => st.entity_id).sort();
+      const value = Array.isArray(f.value) ? f.value.join(", ") : f.value ?? "";
+      input = `<input id="f-${id}" name="${id}" list="l-${id}" value="${esc(value)}" placeholder="${c.multiple ? "entity ids, separated by commas" : "an entity id"}"><datalist id="l-${id}">${ids.map((e) => `<option value="${esc(e)}">`).join("")}</datalist>`;
+    } else if (f.kind === "time") {
+      input = `<input type="time" id="f-${id}" name="${id}" value="${esc((f.value || "").slice(0, 5))}">`;
+    } else if (f.kind === "text" && c.multiline) {
+      input = `<textarea id="f-${id}" name="${id}" rows="5">${esc(f.value ?? "")}</textarea>`;
+    } else {
+      input = `<input id="f-${id}" name="${id}" value="${esc(Array.isArray(f.value) ? f.value.join(", ") : f.value ?? "")}">`;
+    }
+    return `<div class="field">${label}<div class="input">${input}</div>${help}</div>`;
+  }
+
+  _settingsTab() {
+    const s = this._settings;
+    if (!s) return `<p class="empty">Loading her settings.</p>`;
+    if (!s.loaded) return `<p class="empty">GLaDOS is not loaded.</p>`;
+    return s.sections
+      .map((sec, i) => `<details ${i === 0 ? "open" : ""}><summary><span class="num">${String(i + 1).padStart(2, "0")}</span>${esc(sec.title)}</summary>
+        ${sec.help ? `<p class="help section">${esc(sec.help)}</p>` : ""}
+        <form data-section="${esc(sec.name)}">${sec.fields.map((f) => this._field(f)).join("")}
+        <div class="save"><button type="submit" ${this._busy ? "disabled" : ""}>Save ${esc(sec.title)}</button></div></form></details>`)
+      .join("");
+  }
+
+  _marketplace() {
+    const m = this._market;
+    const top = `<div class="market-head"><h3>Marketplace</h3>
+      <p class="warning">Modules from the marketplace are code written by other people. They run with full access to your Home Assistant. Install only from people you trust; you can see each one's source on GitHub first.</p>
+      <form class="add"><input name="repo" placeholder="Add a GitHub repository: owner/name"><button type="submit">Add</button>
+      <button type="button" class="plain" data-refresh>Check again</button></form></div>`;
+    if (!m) return top + `<p class="empty">Looking for modules.</p>`;
+    const rows = m.offers.length
+      ? m.offers
+          .map((o) => {
+            const data = `data-repo="${esc(o.repo)}" data-key="${esc(o.key)}" data-ref="${esc(o.ref)}"`;
+            const update = o.installed && o.installed !== o.ref;
+            const buttons = o.local
+              ? `<span class="small">a module with this name is already in your folder</span>`
+              : o.installed
+              ? `${update ? `<button data-market="update" ${data}>Update to ${esc(o.version)}</button>` : `<span class="small">installed</span>`}
+                 <button class="plain" data-market="remove" ${data}>Remove</button>`
+              : `<button data-market="install" ${data}>Install</button>`;
+            return `<div class="offer"><div class="what"><strong>${esc(o.name)}</strong> <span class="small">${esc(o.version)}</span>
+              <div class="small">${esc(o.what)}</div>
+              <div class="small">from <a href="https://github.com/${esc(o.repo)}" target="_blank" rel="noreferrer">${esc(o.repo)}</a></div></div>
+              <div class="actions">${buttons}</div></div>`;
+          })
+          .join("")
+      : `<p class="empty">No modules found yet. Add a repository above, or propose yours for the default list.</p>`;
+    const problems = Object.entries(m.problems || {})
+      .map(([where, why]) => `<li>${esc(where)}: ${esc(why)}</li>`)
+      .join("");
+    const sources = (m.sources || [])
+      .map((r) => `<li>${esc(r)} <button class="plain" data-market="drop" data-repo="${esc(r)}">Forget</button></li>`)
+      .join("");
+    return top + `<div class="market">${rows}</div>
+      ${sources ? `<p class="small pad">Repositories you added:</p><ul class="sources">${sources}</ul>` : ""}
+      ${problems ? `<ul class="problems">${problems}</ul>` : ""}`;
   }
 
   async _module(domain, on) {
@@ -141,15 +312,16 @@ class GladosPanel extends HTMLElement {
       .map(
         (m) => `<div class="card ${m.available ? "" : "absent"}">
           <div class="card-head"><h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
-          <p class="small">${esc(m.what) || "&nbsp;"}</p>
+          <p class="small">${esc(m.what) || "&nbsp;"}${m.version ? ` · ${esc(m.version)}` : ""}</p>
+          ${m.broken ? `<p class="small broken">Broken: ${esc(m.broken)}</p>` : ""}
           ${
-            m.available
+            m.broken ? "" : m.available
               ? `<label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>`
               : `<p class="small">Not in this house: the integration it reads is missing.</p>`
           }
         </div>`
       )
-      .join("")}</div>`;
+      .join("")}</div>${this._marketplace()}`;
   }
 
   _render() {
@@ -160,6 +332,7 @@ class GladosPanel extends HTMLElement {
       ["people", "Residents"],
       ["habits", "Habits"],
       ["modules", "Modules"],
+      ["settings", "Settings"],
     ];
     let body = "";
     if (this._error) body = `<p class="error">${esc(this._error)}</p>`;
@@ -173,6 +346,7 @@ class GladosPanel extends HTMLElement {
         people: () => this._people(d),
         habits: () => this._habits(d),
         modules: () => this._modules(d),
+        settings: () => this._settingsTab(),
       }[this._tab]();
       const brain = d.brain_down
         ? `<span class="status down">Central core offline. Backup systems in control.</span>`
@@ -182,6 +356,7 @@ class GladosPanel extends HTMLElement {
       body = `<div class="board">
         <div class="facts"><span>${esc(d.now)}</span><span>said ${d.spoke} · held ${d.held} since the start</span>
         <span>house empty ${d.today.empty_minutes} min today${out}</span>${brain}${quiet}</div>
+        ${this._notice ? `<p class="notice">${esc(this._notice)}</p>` : ""}
         ${this._chamber(index, tabs[index - 1][1], content)}</div>`;
     }
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -198,8 +373,29 @@ class GladosPanel extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((el) =>
       el.addEventListener("click", () => {
         this._tab = el.dataset.tab;
+        this._notice = "";
+        if (this._tab === "settings" && !this._settings) this._loadSettings();
+        if (this._tab === "modules" && !this._market) this._loadMarket();
         this._render();
       })
+    );
+    this.shadowRoot.querySelectorAll("form[data-section]").forEach((form) =>
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        this._saveSection(form);
+      })
+    );
+    this.shadowRoot.querySelectorAll("form.add").forEach((form) =>
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        this._addSource(form.querySelector("input"));
+      })
+    );
+    this.shadowRoot.querySelectorAll("[data-refresh]").forEach((el) =>
+      el.addEventListener("click", () => this._loadMarket(true))
+    );
+    this.shadowRoot.querySelectorAll("[data-market]").forEach((el) =>
+      el.addEventListener("click", () => this._market_do(el.dataset.market, el))
     );
     this.shadowRoot.querySelectorAll("[data-module]").forEach((el) =>
       el.addEventListener("change", () => this._module(el.dataset.module, el.checked))
@@ -265,6 +461,41 @@ button[data-habit].plain { border-color: #c9c9c4; color: #6b6b66; }
 .switch input { accent-color: ${ORANGE}; width: 16px; height: 16px; }
 .empty, .error { padding: 20px; color: #6b6b66; }
 .error { color: #b5532a; }
+.notice { margin: 0 0 12px; padding: 10px 14px; background: #fff; border-left: 3px solid ${BLUE}; font-size: 14px; }
+.broken { color: #b5532a !important; }
+details { border-bottom: 1px solid #e3e3df; }
+summary { cursor: pointer; padding: 14px 20px; font-size: 15px; list-style: none; display: flex; gap: 12px; align-items: baseline; }
+summary::-webkit-details-marker { display: none; }
+summary .num { color: ${BLUE}; font-weight: 300; font-size: 20px; }
+details[open] summary { box-shadow: inset 3px 0 0 ${ORANGE}; }
+form[data-section] { padding: 0 20px 16px; }
+.field { padding: 12px 0; border-top: 1px solid #f1f1ee; }
+.field > label { display: block; font-size: 14px; margin-bottom: 6px; }
+.field .opt { color: #9a9a94; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.field.check label { font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.field input:not([type=checkbox]), .field select, .field textarea, form.add input {
+  font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid #c9c9c4; border-radius: 2px; background: #fff; width: min(100%, 420px); box-sizing: border-box; }
+.field input[type=number] { width: 120px; }
+.field input[type=checkbox] { accent-color: ${ORANGE}; width: 16px; height: 16px; }
+.unit { color: #6b6b66; font-size: 13px; }
+.many { display: inline-flex; gap: 6px; margin: 0 14px 6px 0; font-size: 14px; }
+.help { margin: 6px 0 0; font-size: 12px; color: #6b6b66; max-width: 680px; }
+.help.section { padding: 0 20px; }
+.save { padding-top: 12px; }
+.save button, form.add button, button[data-market] {
+  font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; background: ${BLUE}; color: #fff; border: 1px solid ${BLUE}; border-radius: 2px; }
+button.plain { background: #fff !important; color: #4a4a46 !important; border-color: #c9c9c4 !important; }
+.market-head { padding: 16px 20px 0; border-top: 1px solid #e3e3df; }
+.market-head h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; }
+.warning { margin: 0 0 12px; font-size: 13px; padding: 10px 12px; border-left: 3px solid ${ORANGE}; background: #fdf6ee; max-width: 760px; }
+form.add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.offer { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center;
+  padding: 12px 20px; border-top: 1px solid #f1f1ee; }
+.offer .what { flex: 1 1 260px; }
+.offer .actions { display: flex; gap: 8px; align-items: center; }
+.market a { color: ${BLUE}; text-decoration: none; }
+.sources, .problems { margin: 4px 20px 16px; padding-left: 18px; font-size: 13px; color: #6b6b66; }
+.pad { padding: 0 20px; }
 @media (max-width: 640px) {
   .log li { grid-template-columns: 48px 1fr; }
   .log li .voice, .log li .line, .log li .tag { grid-column: 2; }

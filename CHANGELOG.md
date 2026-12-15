@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.0
+
+### Added
+- **Her settings on her page.** Every setting from Configure, in the same sections, with the same explanations, saved per section. Configure still works too.
+- **Module marketplace.** Her page → Modules → Marketplace lists modules from GitHub repositories: a default list (anyone can add theirs by pull request) and any repository you add by its name. Install, update (only when you choose) and remove from the page. Administrators only, with a clear warning: a module is code that runs with full access to Home Assistant.
+- **Your own modules** in `/config/glados_modules/`: a folder with two files, loaded at start with its own switch. A broken one is left out and shown on her page with the reason, never stopping her. How to write and share one: docs/ADDONS.md.
+
+
 ## 0.37.0
 
 ### Added

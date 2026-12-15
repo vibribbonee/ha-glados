@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .modules import is_module
 from .addon import _ADDER, Addon, _registry, addon_enabled, async_set_addon_enabled, registered_addons
 from .const import DOMAIN
 
@@ -33,7 +34,7 @@ async def async_setup_entry(
     def add_switch(addon: Addon) -> None:
         if addon.domain not in made:
             made.add(addon.domain)
-            async_add_entities([AddonSwitch(entry, addon)])
+            async_add_entities([AddonSwitch(entry, addon, is_module(hass, addon.domain))])
 
     for addon in registered_addons(hass, include_off=True):
         add_switch(addon)
@@ -95,11 +96,10 @@ class AddonSwitch(SwitchEntity):
     _attr_icon = "mdi:puzzle"
     _attr_should_poll = False
 
-    def __init__(self, entry: ConfigEntry, addon: Addon) -> None:
+    def __init__(self, entry: ConfigEntry, addon: Addon, module: bool = False) -> None:
         self._domain = addon.domain
         self._attr_unique_id = f"{entry.entry_id}_addon_{addon.domain}"
-        from .modules import MODULE_KEYS
-        self._attr_name = f"{'Module' if addon.domain in MODULE_KEYS else 'Add-on'} {addon.name}"
+        self._attr_name = f"{'Module' if module else 'Add-on'} {addon.name}"
         self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}}
 
     @property

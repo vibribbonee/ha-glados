@@ -11,10 +11,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import logging
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.util.hass_dict import HassKey
 
 from ..addon import Addon, async_register_addon
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -53,17 +57,33 @@ def _parcels() -> Module:
 
 
 MODULES: list[Callable[[], Module]] = [_trains, _parcels]
-MODULE_KEYS = ("trains", "parcels")  # their switches say "Module", not "Add-on"
+MODULE_KEYS = ("trains", "parcels")  # built in; their switches say "Module", not "Add-on"
+_LOCAL: HassKey[list[Module]] = HassKey("glados_local_module_list")
 
 
-def all_modules() -> list[Module]:
-    return [make() for make in MODULES]
+def all_modules(hass: HomeAssistant | None = None) -> list[Module]:
+    """The built-in modules, and with hass, the ones loaded from /config/glados_modules."""
+    return [make() for make in MODULES] + (list(hass.data.get(_LOCAL, [])) if hass else [])
 
 
-@callback
-def async_setup_modules(hass: HomeAssistant) -> CALLBACK_TYPE:
-    """Register every module whose integration is here. Returns the undo for unload."""
-    undo = [async_register_addon(hass, m.addon(hass)) for m in all_modules() if m.available(hass)]
+def is_module(hass: HomeAssistant, key: str) -> bool:
+    return key in MODULE_KEYS or any(m.key == key for m in hass.data.get(_LOCAL, []))
+
+
+async def async_setup_modules(hass: HomeAssistant) -> CALLBACK_TYPE:
+    """Register every module whose integration is here, built in or local. Returns the
+    undo for unload. A module that fails is left out (and listed as broken)."""
+    from .local import ERRORS, async_load
+
+    hass.data[_LOCAL] = await async_load(hass, set(MODULE_KEYS))
+    undo = []
+    for module in all_modules(hass):
+        try:
+            if module.available(hass):
+                undo.append(async_register_addon(hass, module.addon(hass)))
+        except Exception as err:  # noqa: BLE001 - a module never stops her
+            _LOGGER.exception("GLaDOS module %s failed to start", module.key)
+            hass.data.setdefault(ERRORS, {})[module.key] = f"failed to start: {err}"
 
     @callback
     def remove() -> None:

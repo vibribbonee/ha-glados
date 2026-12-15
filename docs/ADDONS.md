@@ -1,17 +1,17 @@
 # Modules and add-ons
 
-GLaDOS works on her own: she needs a chat agent and nothing else. Features that read
-another integration (trains, parcels, a vacuum, a doorbell) come in two kinds:
+GLaDOS works on her own: she needs a chat agent and nothing else. Anything more (trains,
+parcels, a letterbox, a 3D printer, your own odd idea) comes as a module. There are three
+kinds, all with the same interface:
 
-| | Built-in module | Add-on |
-|---|---|---|
-| Where it lives | `custom_components/glados/modules/`, in this repository | Its own integration and repository |
-| How you get it | Comes with GLaDOS; used only when what it reads is in the house | Installed through HACS next to GLaDOS |
-| Settings | Under **Configure → Modules** | Its own integration's settings |
-| For | Anything most households could use | Anything personal, niche, or someone else's |
+| | Built-in module | Your own / marketplace module | Add-on |
+|---|---|---|---|
+| Where it lives | `custom_components/glados/modules/` | `/config/glados_modules/<name>/` | Its own integration |
+| How you get it | Comes with GLaDOS | Write it, or install it on her page from a GitHub repository | Through HACS |
+| For | What most households could use | Anything at all | A module that needs its own integration (config flow, entities) |
 
-Both use the same interface (below), so a module can move out into an add-on, or an
-add-on move in as a module, without changing anything else.
+Most people want the middle one: no HACS repository, no pull request to GLaDOS, full
+freedom.
 
 ## For everyone in the house: on, off, add, remove
 
@@ -20,13 +20,98 @@ add-on move in as a module, without changing anything else.
   same switches are on her page in the sidebar, under **Modules**. Off means she leaves
   out its tools, its instructions, its briefing lines and its background job; nothing
   else changes. The choice survives restarts.
-- **Add a module:** nothing to do. Install the integration it reads (a railway or a
-  parcel-tracking integration, say) and restart GLaDOS; the module appears by itself,
-  and her page lists it as available.
-- **Remove a module:** switch it off. Removing the integration it reads also makes it
-  go away.
+- **Built-in modules:** nothing to do. Install the integration it reads (a railway or a
+  parcel-tracking integration, say) and restart GLaDOS; the module appears by itself.
+- **From the marketplace:** her page → **Modules** → **Marketplace**. It lists the
+  modules in the default list and in any GitHub repository you add there. **Install**
+  downloads that version and restarts GLaDOS; **Update** appears when a newer release is
+  out (nothing updates by itself); **Remove** deletes it. Only administrators see this.
+  A module is code that runs with full access to Home Assistant: install only from
+  people you trust, and look at its source first.
+- **A broken module** (it fails to load, or throws on start) is left out and shown on
+  her page with the reason. She and the other modules carry on.
 - **Add or remove an add-on:** install or uninstall it in HACS, then add or delete its
   integration under Settings → Devices & services.
+
+## Writing your own module
+
+A folder in `/config/glados_modules/`, named like `letterbox` (a-z, 0-9, _):
+
+```
+/config/glados_modules/letterbox/
+    glados_module.json
+    __init__.py
+```
+
+`glados_module.json`:
+
+```json
+{
+  "name": "Letterbox",
+  "what": "Says when there is post.",
+  "version": "1.0.0",
+  "requirements": []
+}
+```
+
+`requirements` are Python packages, installed like an integration's.
+
+`__init__.py`:
+
+```python
+from homeassistant.helpers import llm
+import probatio as p
+from custom_components.glados.addon import Addon, GladosTool
+
+
+def letterbox(hass):
+    """Found by itself: a door or opening sensor with 'letterbox' or 'mail' in its name."""
+    return [s for s in hass.states.async_all("binary_sensor")
+            if any(w in (s.name or "").lower() for w in ("letterbox", "mail"))]
+
+
+class Post(GladosTool):
+    name = "post"
+    description = "Whether post came today: 'any post?'."
+    parameters = p.Schema({})
+
+    async def run(self, hass, args, llm_context):
+        return llm.ToolResult(data={"opened_today": [s.name for s in letterbox(hass) if s.state == "on"]})
+
+
+def available(hass):          # optional: offered only when this is True
+    return bool(letterbox(hass))
+
+
+def addon(hass):
+    return Addon(domain="letterbox", name="Letterbox", tools=lambda data: [Post(data)],
+                 prompt=lambda hass: "For post, use the post tool.")
+```
+
+Restart GLaDOS (reload her under Devices & services) and it's there, with a switch.
+Everything an `Addon` can hold (tools, instructions, briefing lines, a background job,
+words to speak through her) is under "Writing an add-on" below.
+
+### Sharing it: publishing to the marketplace
+
+1. Put it in a public GitHub repository, in a `glados_modules/` folder. One repository
+   can hold any number of modules:
+   ```
+   your-repo/
+       glados_modules/
+           letterbox/
+               glados_module.json
+               __init__.py
+           printer3d/
+               ...
+   ```
+2. Make a GitHub release (a tag like `v1.0.0`). Her page offers the newest release;
+   without releases it offers the newest commit. Bump `version` in
+   `glados_module.json` with each release.
+3. Anyone can now add your repository on her page by its name (`you/your-repo`).
+4. To be in everyone's list: a pull request adding your repository to `modules.json`
+   in this repository. Look at the code you're asking people to run: it is read before
+   it is listed.
 
 ## Writing a built-in module
 

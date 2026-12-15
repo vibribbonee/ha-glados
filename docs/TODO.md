@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.37.0)
+## Status (version 0.38.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -19,7 +19,7 @@ Announcer reporting it), device health pushes, the bed sensor falling back to th
 the household diary and remarks, things left open, airing by the weather, batteries,
 thirsty plants, learned habits (on entry, at a time, after the phone's charger), patience
 with ignored remarks, other characters, language and units of any household, an empty
-bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave and return times per weekday, her page in the sidebar, modules (trains, parcels), quiet during a call, plants by kind, "tell Sam …" with the answer brought back, the warm-up offer before someone is back.
+bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave and return times per weekday, her page in the sidebar, modules (trains, parcels), quiet during a call, plants by kind, "tell Sam …" with the answer brought back, the warm-up offer before someone is back, her settings on her page, the module marketplace and your own modules.
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
@@ -36,8 +36,10 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
   the house, a TV going off), learned the same way and asked once.
 
 - **More modules:** 3D printer moved out of core, pets (a tag's last room, the last walk), focus timer, buses.
-- **Her page, next:** a list of known add-ons with an "Open in HACS" button (anyone can
-  propose one by pull request); her settings on the page.
+- **Recipes:** no-code modules made on her page ("when the washer's power drops, say it
+in the kitchen"), shared by copy and paste.
+- **First marketplace modules:** move ideas (3D printer, pets, focus timer, buses) into
+  a public modules repository and list it in `modules.json`.
 
 ## Known limits
 

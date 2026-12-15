@@ -153,13 +153,15 @@ The separate GLaDOS trains add-on is no longer needed; remove it to use the modu
 
 ## Her page
 
-Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), and the modules and add-ons with their switches. Off with **Her page in the sidebar**.
+Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), the modules and add-ons with their switches, the module marketplace, and all her settings (the same as Configure, grouped the same way). Off with **Her page in the sidebar**.
 
 ## Add-ons
 
 Other integrations can extend her too, through the add-on interface:
 
-Switching modules and add-ons on and off, and writing your own: [docs/ADDONS.md](docs/ADDONS.md).
+**Marketplace:** her page → Modules → Marketplace installs modules other people wrote,
+from any GitHub repository. Write your own in `/config/glados_modules/`, and share it
+by putting it on GitHub. How: [docs/ADDONS.md](docs/ADDONS.md).
 
 ## Development
 

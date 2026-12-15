@@ -7,7 +7,9 @@ component in frontend/glados-panel.js that asks three websocket commands:
   people (where, their usual leave and return, last week's sleep), the habits she
   learned, the modules and add-ons, today in the house, and whether her brain is up;
 - glados/module: switch a module or add-on on or off (the same as its switch);
-- glados/habit: a learned habit done by herself, stopped, or forgotten.
+- glados/habit: a learned habit done by herself, stopped, or forgotten;
+- glados/market, market_source, market_install, market_remove: the module marketplace
+  (modules/market.py). Installing or removing restarts GLaDOS to load the change.
 
 The look is a test facility's: white, thin grey rules, numbered chambers, one orange
 and one blue accent. Our own drawing and words; nothing from the games.
@@ -91,6 +93,9 @@ def _register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_overview)
     websocket_api.async_register_command(hass, ws_module)
     websocket_api.async_register_command(hass, ws_habit)
+    for command in (ws_market, ws_market_source, ws_market_install, ws_market_remove,
+                    ws_settings, ws_settings_save):
+        websocket_api.async_register_command(hass, command)
 
 
 def overview(hass: HomeAssistant) -> dict[str, Any]:
@@ -133,11 +138,20 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
     from .modules import all_modules
     modules = []
     built_in = set()
-    for module in all_modules():
+    from .modules.local import ERRORS, LOADED
+    errors, local = hass.data.get(ERRORS, {}), hass.data.get(LOADED, {})
+    for module in all_modules(hass):
         built_in.add(module.key)
         modules.append({"domain": module.key, "name": module.name, "what": module.what,
-                        "kind": "module", "available": module.available(hass),
-                        "on": addon_enabled(hass, module.key)})
+                        "kind": "installed" if module.key in local else "module",
+                        "available": module.available(hass), "on": addon_enabled(hass, module.key),
+                        "version": str((local.get(module.key) or {}).get("version") or ""),
+                        "broken": errors.get(module.key, "")})
+    for key, problem in errors.items():
+        if key not in built_in:
+            modules.append({"domain": key, "name": key, "what": "", "kind": "installed",
+                            "available": False, "on": False, "version": "", "broken": problem})
+            built_in.add(key)
     for addon in registered_addons(hass, include_off=True):
         if addon.domain not in built_in:
             modules.append({"domain": addon.domain, "name": addon.name, "what": "", "kind": "add-on",
@@ -191,3 +205,144 @@ def ws_habit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     else:
         learning.set_auto(entity_id, action == "auto")
     connection.send_result(msg["id"], {"habits": learning.overview()})
+
+
+def _restart_glados(hass: HomeAssistant) -> None:
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+async def _market_reply(hass: HomeAssistant, connection, msg_id: int, work) -> None:
+    from .modules.market import MarketError
+    try:
+        connection.send_result(msg_id, await work())
+    except MarketError as err:
+        connection.send_error(msg_id, "market", str(err))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/market", vol.Optional("refresh", default=False): bool})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_market(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    from .modules.market import async_catalog
+    data = glados_data(hass)
+    await _market_reply(hass, connection, msg["id"], lambda: async_catalog(hass, data.memory, msg["refresh"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/market_source", vol.Required("repo"): str,
+                                  vol.Required("add"): bool})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_market_source(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    from .modules.market import add_source, async_catalog, remove_source
+    data = glados_data(hass)
+
+    async def work():
+        (add_source if msg["add"] else remove_source)(data.memory, msg["repo"])
+        return await async_catalog(hass, data.memory, refresh=True)
+
+    await _market_reply(hass, connection, msg["id"], work)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/market_install", vol.Required("repo"): str,
+                                  vol.Required("key"): str, vol.Required("ref"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_market_install(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    from .modules.market import async_install
+
+    async def work():
+        source = await async_install(hass, msg["repo"], msg["key"], msg["ref"])
+        _restart_glados(hass)
+        return {"installed": msg["key"], **source}
+
+    await _market_reply(hass, connection, msg["id"], work)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/market_remove", vol.Required("key"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_market_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    from .modules.market import async_remove
+
+    async def work():
+        await async_remove(hass, msg["key"])
+        _restart_glados(hass)
+        return {"removed": msg["key"]}
+
+    await _market_reply(hass, connection, msg["id"], work)
+
+
+# Her settings on the page: the same list as Configure, saved the same way ------------
+
+def _texts() -> dict[str, Any]:
+    return json.loads((Path(__file__).parent / "translations" / "en.json").read_text(encoding="utf-8"))
+
+
+def settings_form(hass: HomeAssistant) -> dict[str, Any]:
+    """Each section of her settings: its fields with their selector, value and words."""
+    from .config_flow import SECTIONS, _fields, _section_values, pipeline_names, shown_degrees, tts_voices
+    data = glados_data(hass)
+    entry = next(iter(hass.config_entries.async_entries(DOMAIN)), None)
+    if data is None or entry is None:
+        return {"loaded": False}
+    texts = _texts()
+    words = texts["options"]["step"]["init"]["sections"]
+    choices = texts.get("selector", {})
+    current = shown_degrees({**data.options})
+    voices, pipelines = tts_voices(hass), pipeline_names(hass)
+    sections = []
+    for name, fields in SECTIONS.items():
+        schema = _fields(fields, current, voices, pipelines).schema
+        own = words.get(name, {})
+        values = _section_values(fields, current)
+        items = []
+        for marker, sel in schema.items():
+            key = str(marker.schema)
+            shape = sel.serialize()["selector"]
+            kind, config = next(iter(shape.items()))
+            config = dict(config or {})
+            if kind == "select" and (labels := choices.get(config.get("translation_key", ""), {}).get("options")):
+                config["options"] = [{"value": o, "label": labels.get(o, o)} if isinstance(o, str) else o
+                                     for o in config.get("options", [])]
+            items.append({"key": key, "required": isinstance(marker, vol.Required), "kind": kind,
+                          "config": config, "value": values.get(key),
+                          "label": own.get("data", {}).get(key, key),
+                          "help": own.get("data_description", {}).get(key, "")})
+        sections.append({"name": name, "title": own.get("name", name.title()),
+                         "help": own.get("description", ""), "fields": items})
+    return {"loaded": True, "sections": sections}
+
+
+def save_section(hass: HomeAssistant, name: str, values: dict[str, Any]) -> None:
+    """Check one section like Configure does, and store it; GLaDOS reloads with it."""
+    from .config_flow import SECTIONS, _fields, clean_options, shown_degrees, stored_degrees
+    entry = next(iter(hass.config_entries.async_entries(DOMAIN)), None)
+    data = glados_data(hass)
+    if entry is None or data is None or name not in SECTIONS:
+        raise vol.Invalid("unknown section")
+    fields = SECTIONS[name]
+    sent = {k: v for k, v in values.items() if v not in (None, "", [])}
+    checked = _fields(fields, shown_degrees({**data.options}))(sent)
+    hass.config_entries.async_update_entry(
+        entry, options=clean_options(stored_degrees({name: checked}), {**entry.options}))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/settings"})
+@websocket_api.require_admin
+@callback
+def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    connection.send_result(msg["id"], settings_form(hass))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/settings_save", vol.Required("section"): str,
+                                  vol.Required("values"): dict})
+@websocket_api.require_admin
+@callback
+def ws_settings_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    try:
+        save_section(hass, msg["section"], msg["values"])
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    connection.send_result(msg["id"], {"saved": msg["section"]})

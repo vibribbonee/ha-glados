@@ -324,7 +324,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_labels))
-    entry.async_on_unload(async_setup_modules(hass))
+    entry.async_on_unload(await async_setup_modules(hass))
     if await async_setup_panel(hass, options):
         entry.async_on_unload(lambda: async_remove_panel(hass))
     entry.async_on_unload(async_start_addons(hass, entry.runtime_data))
