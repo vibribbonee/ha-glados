@@ -53,6 +53,7 @@ def _parcels() -> Module:
 
 
 MODULES: list[Callable[[], Module]] = [_trains, _parcels]
+MODULE_KEYS = ("trains", "parcels")  # their switches say "Module", not "Add-on"
 
 
 def all_modules() -> list[Module]:

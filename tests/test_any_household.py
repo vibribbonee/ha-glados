@@ -457,3 +457,75 @@ async def test_parcels_module(home: Home) -> None:
     assert isinstance(result, llm.ToolResult) and result.data["out_for_delivery_today"] == 2
     assert {"name": "postnl parcel shoes", "state": "In transit", "window": "14:00-16:00"} in [
         {**s, "name": s["name"].lower()} for s in result.data["sensors"]]
+
+
+async def test_tell_someone_and_hear_back(home: Home) -> None:
+    """From the office: 'tell nico dinner's ready'. Asked in the bedroom; the yes comes back."""
+    from homeassistant.helpers import device_registry as dr, llm
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.glados.llm_api import TellSomeone
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    data = entry.runtime_data
+    source = MockConfigEntry(domain="test2")
+    source.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    office = devices.async_get_or_create(config_entry_id=source.entry_id, identifiers={("t", "office")})
+    devices.async_update_device(office.id, area_id=home.office)
+    asked, said = [], []
+
+    async def ask(ctx, question, yes, no, **kw):
+        asked.append((ctx.area, question))
+        return "yes"
+
+    async def announce(req, context=None):
+        said.append(req)
+        return {"spoken": True}
+
+    data.announcer.async_ask, data.announcer.async_announce = ask, announce
+    ctx = llm.LLMContext(platform="t", context=Context(), language="en", assistant="c", device_id=office.id)
+    hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
+    tool = TellSomeone(data)
+    result = await tool.run(hass, {"person": "nico", "message": "Dinner is ready. Are you coming?",
+                                   "question": True}, ctx)
+    await hass.async_block_till_done()
+    assert result.data["room"] == "Bedroom" and asked == [(home.bedroom, "Dinner is ready. Are you coming?")]
+    assert said and said[0].satellite == "assist_satellite.office_puck" and said[0].facts == "Nico says yes."
+    # Out of the house: their phone.
+    pushed = async_mock_service(hass, "notify", "send_message")
+    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    result = await tool.run(hass, {"person": "nico", "message": "Dinner is ready.", "question": False}, ctx)
+    assert result.data["sent_to"] == "their phone" and pushed
+
+
+async def test_warm_up_before_you_are_back(home: Home, freezer) -> None:
+    """Usually home at six; a cold house at quarter past five: one question with a button."""
+    from custom_components.glados.rhythm import BACK, Rhythm
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    rhythm = Rhythm(hass, entry.runtime_data)
+    rhythm.start()
+    memory = entry.runtime_data.memory
+    day = NOW.replace(hour=17, minute=15) + timedelta(weeks=4)
+    memory.set(BACK.format("nico"), json.dumps(
+        {(day - timedelta(weeks=w)).date().isoformat(): 18 * 60 for w in (1, 2, 3)}))
+    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    hass.states.async_set("climate.living", "off", {"hvac_modes": ["off", "heat"], "current_temperature": 15,
+                                                    "friendly_name": "Living room heating"})
+    pushed = async_mock_service(hass, "notify", "mobile_app_pixel_9a")
+    from unittest.mock import patch
+    with patch("custom_components.glados.rhythm.app_phones", return_value=["mobile_app_pixel_9a"]):
+        freezer.move_to(day)
+        await rhythm.async_tick()
+        assert len(pushed) == 1 and "usually home around 18:00" in pushed[0].data["message"]
+        await rhythm.async_tick()
+        assert len(pushed) == 1  # once
+    modes = async_mock_service(hass, "climate", "set_hvac_mode")
+    temps = async_mock_service(hass, "climate", "set_temperature")
+    hass.bus.async_fire("mobile_app_notification_action", {"action": pushed[0].data["data"]["tag"]})
+    await hass.async_block_till_done()
+    assert modes[0].data["entity_id"] == "climate.living" and temps[0].data["temperature"] == 20.0
+    # Warm enough already: no question.
+    hass.states.async_set("climate.living", "heat", {"hvac_modes": ["off", "heat"], "current_temperature": 20,
+                                                     "temperature": 20})
+    assert rhythm._cold(Person("person.nico", "nico", "not_home")) is None

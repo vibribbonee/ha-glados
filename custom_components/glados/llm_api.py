@@ -32,7 +32,8 @@ from homeassistant.util import dt as dt_util
 from .audio import audible_player, find_player
 from .addon import addon_prompts, addon_tools
 from .tools_more import more_tools
-from .announce import blocked_reason
+from .announce import AnnounceRequest, blocked_reason
+from .setpieces import Own
 from .briefing import async_briefing
 from .departures import still_on
 from .house import house_state
@@ -44,6 +45,7 @@ from .const import (
     DOMAIN,
     LABEL_GLADOS,
     MORNING_ENDS_HOUR,
+    VOICE_GLADOS,
 )
 from .dates import days_away, parse_time, resolve_date, resolve_moment, spoken_date
 from .people import (
@@ -57,6 +59,7 @@ from .people import (
     own_list,
     people_in_area,
     person_area,
+    phones,
     resolve_person,
     routine_minutes,
 )
@@ -646,6 +649,68 @@ class Broadcast(GladosTool):
         return llm.ToolResult(data={"said_in": sent, "skipped": skipped, "message": message})
 
 
+class TellSomeone(GladosTool):
+    name = "tell_someone"
+    title = "Tell someone"
+    description = (
+        "'Tell Sam dinner's ready', 'ask Alex if they want tea', 'call Sam down': says the "
+        "message in the room where that person is, and when it is a yes-or-no question, "
+        "listens for their answer and brings it back to this room by itself a little later. "
+        "Write the message as you would say it to them, ending with the question when there "
+        "is one. Someone out gets it on their phone. Report what it returns: who, where, and "
+        "that their answer will follow; never make up the answer."
+    )
+    parameters = p.Schema({
+        p.Required("person", description="Who to tell: their name."): str,
+        p.Required("message", description="What to say to them, in your voice."): str,
+        p.Optional("question", default=True, description="True when it asks for a yes or no."): bool,
+    })
+
+    async def run(self, hass, args, llm_context):
+        person = resolve_person(hass, args["person"])
+        if person is None:
+            return _error(f"Nobody here is called {args['person']}.")
+        message = clean_for_speech(args["message"])
+        if not person.home:
+            targets = phones(hass, person)
+            if not targets:
+                return _error(f"{person.name.capitalize()} is out and has no phone she can reach.")
+            await hass.services.async_call(
+                "notify", "send_message", {"entity_id": targets, "title": "From home", "message": message},
+                blocking=True, context=llm_context.context)
+            return llm.ToolResult(data={"person": person.name, "where": "out", "sent_to": "their phone"})
+        area = person_area(hass, person)
+        here = _here(hass, llm_context)
+        if area is None:
+            return _error(f"I don't know which room {person.name} is in. Use broadcast to say it everywhere.")
+        if area == here:
+            return _error(f"{person.name.capitalize()} is in this room. Say it yourself.")
+        ctx = describe(hass, area, None)
+        room = area_name(hass, area)
+        if reason := blocked_reason(ctx, ignore_schedule=True, anywhere=False):
+            return _error(f"Not now in the {room}: {reason}.")
+        announcer = self.data.announcer
+        if not args.get("question", True) or not ctx.ask_satellite:
+            await announcer.async_announce(AnnounceRequest(
+                facts=Own(message), voice=VOICE_GLADOS, area=area, ignore_schedule=True))
+            return llm.ToolResult(data={"person": person.name, "room": room, "said": message})
+        back = describe(hass, here, None).satellite if here else ""
+
+        async def ask_and_report() -> None:
+            answer = await announcer.async_ask(ctx, message, "I'll pass that on.", "I'll pass that on.")
+            if not back:
+                return
+            name = person.name.capitalize()
+            line = {"yes": f"{name} says yes.", "no": f"{name} says no."}.get(
+                answer or "", f"No answer from {name} in the {room}.")
+            await announcer.async_announce(AnnounceRequest(
+                facts=Own(line), voice=VOICE_GLADOS, satellite=back, ignore_schedule=True))
+
+        hass.async_create_background_task(ask_and_report(), "glados tell someone")
+        return llm.ToolResult(data={"person": person.name, "room": room, "asked": message,
+                                    "answer": "follows here when they reply"})
+
+
 class LeavingCheck(GladosTool):
     name = "leaving_check"
     title = "Leaving check"
@@ -895,7 +960,7 @@ class RepeatLast(GladosTool):
 
 
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
-         SetAlarm, StopAlarm, Broadcast, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
+         SetAlarm, StopAlarm, Broadcast, TellSomeone, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
          RepeatLast)
 
 

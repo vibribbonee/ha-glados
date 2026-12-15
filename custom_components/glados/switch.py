@@ -98,7 +98,8 @@ class AddonSwitch(SwitchEntity):
     def __init__(self, entry: ConfigEntry, addon: Addon) -> None:
         self._domain = addon.domain
         self._attr_unique_id = f"{entry.entry_id}_addon_{addon.domain}"
-        self._attr_name = f"Add-on {addon.name}"
+        from .modules import MODULE_KEYS
+        self._attr_name = f"{'Module' if addon.domain in MODULE_KEYS else 'Add-on'} {addon.name}"
         self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}}
 
     @property

@@ -10,7 +10,11 @@ The return home is learned the same way (the first after noon, after two hours o
 She uses it when someone asks where a housemate is ("usually back around six"), and
 notices when you are later than usual.
 
-Only spoken, never pushed: a guess shouldn't buzz a phone. If they keep not leaving
+On a cold day, 45 minutes before someone is usually back to a cold house (or to their
+own cold room while others are home), their phone gets one question: warm it up? Only
+the button switches the heating on; she never does it by herself.
+
+Leave reminders are only spoken, never pushed: a guess shouldn't buzz a phone. If they keep not leaving
 when she said (a day off, a new job), it rests, longer each time, and it learns the new
 time by itself.
 """
@@ -28,11 +32,14 @@ from homeassistant.util import dt as dt_util
 
 from . import patience
 from .announce import AnnounceRequest
-from .const import CONF_LEAVE_HEADS_UP, CONF_RHYTHM, VOICE_ANNOUNCER
+from .const import CONF_LEAVE_HEADS_UP, CONF_RHYTHM, CONF_WARM_UP, VOICE_ANNOUNCER
 from .context import holiday_calendars
-from .people import Person, leave_time, people_home, person_area, real_people
+from .ownership import own_room
+from .people import (Person, app_phones, leave_time, people_home, person_area, preferred_temperature,
+                     real_people)
+from .registry import area_of
 from .rooms import describe
-from .units import clock, spoken_degrees
+from .units import clock, from_celsius, spoken_degrees, to_celsius
 
 if TYPE_CHECKING:
     from . import GladosData
@@ -42,6 +49,11 @@ BACK = "back {}"  # memory, per person: {"YYYY-MM-DD": minutes after midnight of
 BACK_FROM = 12
 OUT_AT_LEAST = timedelta(hours=2)
 LATE = timedelta(minutes=45)
+WARM_BEFORE = timedelta(minutes=45)
+WARM_KEY = "warm offer {}"  # memory, per person: {"tag", "climates", "target", "until"}
+WARM_ACTION = "glados-warm-{}"
+DEFAULT_WARM = 20.0  # Celsius, without a preferred temperature on their profile
+COLDER_BY = 1.5
 KEEP = 70  # days
 MORNING = range(5, 13)  # first departures between 05:00 and 13:00
 WEEKS = 4  # look at the last four of the same weekday
@@ -87,7 +99,98 @@ class Rhythm:
 
     @callback
     def start(self) -> CALLBACK_TYPE:
-        return self.hass.bus.async_listen("state_changed", self._changed)
+        stops = [self.hass.bus.async_listen("state_changed", self._changed),
+                 self.hass.bus.async_listen("mobile_app_notification_action", self._button)]
+
+        @callback
+        def stop() -> None:
+            for step in stops:
+                step()
+
+        return stop
+
+    # Warm before they are back ---------------------------------------------------------
+
+    def _cold(self, person: Person) -> tuple[list[str], float] | None:
+        """The heating to offer for this person, and the target, when it is cold."""
+        want = preferred_temperature(self.hass, person) or DEFAULT_WARM
+        others_home = bool(people_home(self.hass))
+        room = own_room(self.hass, self.data.memory, person)
+        if others_home and room is None:
+            return None  # the house is lived in; their room is unknown
+        climates = [s for s in self.hass.states.async_all("climate")
+                    if "heat" in (s.attributes.get("hvac_modes") or ["heat"])
+                    and (room is None or area_of(self.hass, s.entity_id) == room)]
+        if not climates:
+            return None
+        if room is not None and (t := describe(self.hass, room, None).temperature) is not None:
+            temps = [t]
+        else:
+            temps = [to_celsius(s.attributes.get("current_temperature"), self.hass.config.units.temperature_unit)
+                     for s in climates]
+            temps = [t for t in temps if t is not None]
+        if not temps or min(temps) > want - COLDER_BY:
+            return None
+        off = [s.entity_id for s in climates if s.state == "off"
+               or (to_celsius(s.attributes.get("temperature"), self.hass.config.units.temperature_unit) or 0) < want - 1]
+        return (off, want) if off else None
+
+    async def _offer_warmth(self, person: Person, now: datetime) -> dict[str, Any] | None:
+        if person.home or not self.data.options.get(CONF_WARM_UP, True):
+            return None
+        back = usual_return(self.data.memory, person, now)
+        if back is None:
+            return None
+        at = now.replace(hour=back.hour, minute=back.minute, second=0, microsecond=0)
+        key = WARM_KEY.format(person.slug)
+        raw = self.data.memory.get(key)
+        if raw:
+            offer = json.loads(raw)
+            if not offer.get("pressed") and now > dt_util.parse_datetime(offer["until"]) \
+                    and not offer.get("noted"):
+                patience.ignored(self.data.memory, f"warm {person.slug}", now)
+                self.data.memory.set(key, json.dumps({**offer, "noted": True}))
+            if offer["tag"].endswith(now.date().isoformat()):
+                return None
+        if not (at - WARM_BEFORE <= now < at - WARM_BEFORE + timedelta(minutes=5)):
+            return None
+        if patience.resting(self.data.memory, f"warm {person.slug}", now):
+            return None
+        cold = self._cold(person)
+        services = app_phones(self.hass, person)
+        if cold is None or not services:
+            return None
+        climates, want = cold
+        tag = WARM_ACTION.format(f"{person.slug}-{now.date().isoformat()}")
+        self.data.memory.set(key, json.dumps({"tag": tag, "climates": climates, "target": want,
+                                              "until": at.isoformat()}))
+        names = ", ".join(self.hass.states.get(c).name for c in climates)
+        message = (f"You're usually home around {clock(at)}. It is cold in there. Shall I warm it up? "
+                   f"({names})")
+        for service in services:
+            await self.hass.services.async_call("notify", service, {
+                "title": "Warm the house?", "message": message,
+                "data": {"tag": tag, "actions": [{"action": tag, "title": "Warm it up"}]}}, blocking=True)
+        return {"spoken": False, "pushed": True, "speech": message}
+
+    async def _button(self, event: Event) -> None:
+        action = str(event.data.get("action") or "")
+        if not action.startswith(WARM_ACTION.format("")):
+            return
+        for person in real_people(self.hass):
+            key = WARM_KEY.format(person.slug)
+            offer = json.loads(self.data.memory.get(key) or "null")
+            if not offer or offer["tag"] != action or offer.get("pressed"):
+                continue
+            self.data.memory.set(key, json.dumps({**offer, "pressed": True}))
+            patience.heeded(self.data.memory, f"warm {person.slug}")
+            target = from_celsius(offer["target"])
+            for climate in offer["climates"]:
+                await self.hass.services.async_call(
+                    "climate", "set_hvac_mode", {"entity_id": climate, "hvac_mode": "heat"}, blocking=True)
+                await self.hass.services.async_call(
+                    "climate", "set_temperature", {"entity_id": climate, "temperature": round(target, 1)},
+                    blocking=True)
 
     @callback
     def _changed(self, event: Event) -> None:
@@ -127,12 +230,15 @@ class Rhythm:
     async def async_tick(self, now: datetime | None = None) -> list[dict[str, Any]]:
         now = dt_util.now()
         self._note(now)
-        if not self.data.options.get(CONF_RHYTHM, True) or self._holiday():
+        if self._holiday():
             return []
+        said: list[dict[str, Any]] = []
+        for person in real_people(self.hass):
+            if offered := await self._offer_warmth(person, now):
+                said.append(offered)
         heads_up = timedelta(minutes=int(self.data.options.get(CONF_LEAVE_HEADS_UP, 15) or 0) or 15)
-        said = []
         home = people_home(self.hass)
-        for person in home:
+        for person in home if self.data.options.get(CONF_RHYTHM, True) else []:
             usual = usual_leave(self.data.memory, person, now)
             if usual is None or person.state != STATE_HOME:
                 continue

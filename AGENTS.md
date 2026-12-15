@@ -56,7 +56,11 @@ Start here, in this order:
   `departures.py`, `safety.py`, `character.py`, `welcome.py`, `events.py`, `ducking.py`,
   `volume.py`, `find.py`, … Each starts with a docstring saying what it does and why.
 - `setpieces.py`: every fixed line, in pools that are worked through before repeating.
-- Add-ons (other integrations extending her) use the interface in `docs/ADDONS.md`.
+- `modules/`: built-in modules, features that read another integration (trains,
+  parcels), each used only when that integration is there. `panel.py` and
+  `frontend/glados-panel.js`: her page in the sidebar.
+- Modules and add-ons (other integrations extending her) use the interface in
+  `docs/ADDONS.md`, which also says how to write one.
 
 ## Workflow
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.37.0
+
+### Added
+- **"Tell Sam dinner's ready."** She says it in the room Sam is in, and when it's a question ("are you coming?") she listens for the yes or no and brings the answer back to the room you asked from. Someone who's out gets it on their phone. Never where someone sleeps or on Do Not Disturb.
+- **Warm up before you're back.** On a cold day, 45 minutes before you usually come home, your phone asks whether to warm up the house (or your own room, when others are home). Only the button switches the heating on. Ignore it and she asks less often. Setting: Offer to warm up before you're back.
+
+### Changed
+- Module switches are named "Module …" (add-ons keep "Add-on …").
+- How to switch modules and add-ons on and off, and how to write a module, is now documented in docs/ADDONS.md.
+
+
 ## 0.36.0
 
 ### Added

@@ -159,7 +159,7 @@ Administrators get a GLaDOS page in the sidebar: what she said and what she held
 
 Other integrations can extend her too, through the add-on interface:
 
-Writing one: [docs/ADDONS.md](docs/ADDONS.md).
+Switching modules and add-ons on and off, and writing your own: [docs/ADDONS.md](docs/ADDONS.md).
 
 ## Development
 

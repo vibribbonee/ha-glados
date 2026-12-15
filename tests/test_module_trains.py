@@ -274,3 +274,8 @@ async def test_the_old_add_on_wins(house) -> None:
     MockConfigEntry(domain="glados_trains").add_to_hass(hass)
     await _addon(hass)
     assert "next_train" not in {t.name for t in (await _api(hass)).tools}
+
+
+def test_every_module_is_named_a_module() -> None:
+    from custom_components.glados.modules import MODULE_KEYS, all_modules
+    assert {m.key for m in all_modules()} == set(MODULE_KEYS)
