@@ -45,6 +45,9 @@ from .const import (
     CONF_HOUSEHOLD,
     CONF_LANGUAGE,
     CONF_PANEL,
+    CONF_TRAIN_HEADS_UP,
+    CONF_TRAIN_SENSORS,
+    CONF_TRAIN_WALK,
     CONF_OPENINGS,
     CONF_BATTERIES,
     CONF_LEARN,
@@ -288,6 +291,12 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_KEEP_CHARGED, False, selector.EntitySelector(selector.EntitySelectorConfig(
             domain="sensor", device_class="battery", multiple=True)), list),
         (CONF_CHARGE_BELOW, True, _number(5, 95, 5, "%"), int),
+    ],
+    "modules": [
+        (CONF_TRAIN_SENSORS, False, selector.EntitySelector(selector.EntitySelectorConfig(
+            domain="sensor", device_class="timestamp", multiple=True)), list),
+        (CONF_TRAIN_WALK, True, _number(0, 120, 1, "min"), int),
+        (CONF_TRAIN_HEADS_UP, True, _number(0, 120, 1, "min"), int),
     ],
 }
 # Kept in Celsius; shown and asked for in what the home uses.

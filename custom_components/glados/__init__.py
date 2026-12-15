@@ -38,6 +38,8 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers import llm
 
 from .addon import async_start_addons
+from .modules import async_setup_modules
+from .panel import async_remove_panel, async_setup_panel
 from .air import AirWatch
 from .appliances import Appliances
 from .alarms import AlarmClock
@@ -320,6 +322,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_labels))
+    entry.async_on_unload(async_setup_modules(hass))
+    if await async_setup_panel(hass, options):
+        entry.async_on_unload(lambda: async_remove_panel(hass))
     entry.async_on_unload(async_start_addons(hass, entry.runtime_data))
 
     def data() -> GladosData:

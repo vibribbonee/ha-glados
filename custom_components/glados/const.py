@@ -106,6 +106,9 @@ CONF_OPENINGS = "open_doors"  # a fridge, an outside door, rain or heat coming i
 CONF_BATTERIES = "low_batteries"  # a push, twice at most per battery
 CONF_PLANTS = "plants"  # thirsty plants
 CONF_LEARN = "learn_habits"  # offer what someone always does, then ask to take it over
+CONF_TRAIN_SENSORS = "departure_sensors"  # trains module: picked by hand; empty: found
+CONF_TRAIN_WALK = "walk_minutes"  # trains module: from home to the station
+CONF_TRAIN_HEADS_UP = "heads_up_minutes"  # trains module: before leaving home; 0: none
 CONF_PANEL = "panel"  # her page in the sidebar, for administrators
 CONF_TALK_BACK = "talk_back"  # listen for an answer after such a remark
 CONF_APPLIANCES = "appliance_notices"  # "the washing machine is done"
@@ -190,6 +193,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_TALKATIVE: "normal",
     CONF_TALK_BACK: False,
     CONF_PANEL: True,
+    CONF_TRAIN_SENSORS: [],
+    CONF_TRAIN_WALK: 15,
+    CONF_TRAIN_HEADS_UP: 30,
     CONF_OPENINGS: True,
     CONF_BATTERIES: True,
     CONF_LEARN: True,

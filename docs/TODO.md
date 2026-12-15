@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.34.0)
+## Status (version 0.35.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -19,7 +19,7 @@ Announcer reporting it), device health pushes, the bed sensor falling back to th
 the household diary and remarks, things left open, airing by the weather, batteries,
 thirsty plants, learned habits (on entry, at a time, after the phone's charger), patience
 with ignored remarks, other characters, language and units of any household, an empty
-bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave and return times per weekday.
+bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave and return times per weekday, her page in the sidebar, modules (trains moved in).
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
@@ -41,11 +41,9 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
   her quiet; resume after.
 - **Calling someone:** "tell Sam dinner's ready": she asks them whether they're coming and
   tells the caller the answer.
-- **Modules inside GLaDOS** (`ROADMAP.md`): trains moves in first; parcels, 3D printer,
-  pets (a tag's last room, the last walk), focus timer.
-- **Her panel:** a sidebar page with what she said and why she stayed quiet, sleep logs,
-  people, settings and a module store; an original test-facility look (no Aperture
-  assets).
+- **More modules:** parcels (where it is, the delivery window), 3D printer moved out of
+  core, pets (a tag's last room, the last walk), focus timer, buses.
+- **Her page, next:** her settings on the page, a list of add-ons to install.
 
 ## Known limits
 

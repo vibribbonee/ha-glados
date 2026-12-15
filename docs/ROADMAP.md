@@ -23,10 +23,10 @@ What GLaDOS should do next, in order. Every item works for any number of rooms, 
 
 ## Modules
 
-Features that read another integration (trains, parcels, a 3D printer) become **modules inside GLaDOS**, not separate downloads: one install, a Modules section in her settings, each module offered only when its integration is there, with its own settings page. They only read other integrations' entities, so bundling them costs a home without them nothing. The add-on interface (docs/ADDONS.md) stays for third-party add-ons; GLaDOS trains moves in as the first module.
+Features that read another integration live in `custom_components/glados/modules/` (0.35.0): one install, a Modules section in her settings, each module used only when its integration is there, with its own switch. A module is an add-on that ships with her (same interface, docs/ADDONS.md), so moving one in or out changes nothing else.
 
 
-- [x] **Trains** (GLaDOS trains add-on for now; to become a module): next train, reminders, replacement buses in the briefing.
+- [x] **Trains** (a module since 0.35.0): next train, reminders, replacement buses in the briefing.
 - [ ] **Buses** in the trains add-on (bus departure sensors).
 - [ ] **Parcels**: PostNL, DHL, Vinted Go. Where it is, the delivery window.
 - [ ] **3D printer**: moved out of core. Bed cooled, collect your print; pause at a layer; idle.
@@ -38,10 +38,10 @@ Features that read another integration (trains, parcels, a 3D printer) become **
 
 ## Her panel
 
-A GLaDOS panel in the Home Assistant sidebar, after modules:
+Done in 0.35.0: activity with the reasons she held back, rooms, residents (rhythm and sleep), habits with buttons, modules with switches. Still to add:
 
-- What she said, and why she stayed quiet; the sleep log per person; people; her settings.
-- A module store: the built-in modules, switched on and set up there, and a list of third-party add-ons. Those are installed through HACS, never downloaded by GLaDOS herself: HACS already handles downloads, updates and trust.
+- Her settings on the page itself.
+- A list of known third-party add-ons to install. Those are installed through HACS, never downloaded by GLaDOS herself: HACS already handles downloads, updates and trust.
 - The look: a clinical test-facility feel (white, thin grey rules, signage-style pictograms, numbered "chamber" headers, one orange and one blue accent), with our own pictograms and wording. No Aperture name or logo, no game art, icons, sounds or fonts: those are Valve's.
 
 ## Done recently

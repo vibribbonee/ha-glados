@@ -140,13 +140,23 @@ Someone who moves in gets theirs straight away. Existing helpers keep working an
 | `glados.remember` / `glados.recall` | Her memory, with the time each thing was stored |
 | `glados.clean_text` | Make any text safe for the voice |
 
+## Modules
+
+GLaDOS needs only a chat agent. Features that read another integration come built in as **modules**, used only when that integration is there, set under **Configure → Modules**, each with its own switch:
+
+| Module | Needs | Adds |
+|---|---|---|
+| Trains | Train departure sensors (the Dutch Railways integration works best; found by themselves) | Which train to catch, a heads-up, and when to leave, with live delays; replacement buses in the briefing |
+
+The separate GLaDOS trains add-on is no longer needed; remove it to use the module.
+
+## Her page
+
+Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), and the modules and add-ons with their switches. Off with **Her page in the sidebar**.
+
 ## Add-ons
 
-GLaDOS needs only a chat agent. Features that depend on another integration are separate add-ons you install next to her:
-
-| Add-on | Needs | Adds |
-|---|---|---|
-| [GLaDOS trains](https://github.com/vibribbonee/ha-glados-trains) [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=vibribbonee&repository=ha-glados-trains&category=integration) | Train departure sensors (NS works best) | Which train to catch, a heads-up, and when to leave, with live delays |
+Other integrations can extend her too, through the add-on interface:
 
 Writing one: [docs/ADDONS.md](docs/ADDONS.md).
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.0
+
+### Added
+- **Her page in the sidebar** (for administrators). Five tabs:
+  - **Activity:** what she said, and what she held back and why ("someone is asleep", "quiet mode").
+  - **Rooms:** who is in each, temperature, CO2, open windows, whether she may speak there.
+  - **Residents:** where everyone is, when they usually leave and come back, last week's sleep.
+  - **Habits:** what she learned, with buttons to let her do it, stop, or forget.
+  - **Modules:** switch each on or off.
+
+  The look is a clean test-facility board, drawn by us. Setting: Her page in the sidebar.
+- **Modules, built in.** Features that read another integration now ship inside GLaDOS, each used only when that integration is there, with its settings in a new Modules section and its own switch. **Trains** is the first: which train to catch, the heads-up and "leave now" with live delays, replacement buses in the briefing. It finds railway departure sensors by itself. If you have the separate GLaDOS trains add-on, remove it to use the module; while the add-on is installed, the module stays off so nothing is said twice.
+
+
 ## 0.34.0
 
 ### Added
