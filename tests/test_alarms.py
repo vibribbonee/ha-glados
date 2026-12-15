@@ -38,7 +38,7 @@ async def _backup_case(home: Home, freezer, after: str | None) -> list:
     clock = await _clock(home.hass)
     calls = async_mock_service(home.hass, "assist_satellite", "announce")
     home.hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
-    clock.add(ALARM, home.bedroom, "nico", backup_after=timedelta(minutes=10), phone_sensor=PHONE)
+    clock.add(ALARM, home.bedroom, "morgan", backup_after=timedelta(minutes=10), phone_sensor=PHONE)
     if after is not None:
         _phone(home.hass, ALARM.isoformat())
         await clock.async_tick()  # the phone showed it: confirmed
@@ -70,7 +70,7 @@ async def test_room_alarm_repeats_until_awake(home: Home, freezer) -> None:
     clock = await _clock(home.hass)
     calls = async_mock_service(home.hass, "assist_satellite", "announce")
     home.hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
-    clock.add(ALARM, home.bedroom, "nico")
+    clock.add(ALARM, home.bedroom, "morgan")
     freezer.move_to(ALARM)
     said = await clock.async_tick()
     assert said[0]["spoken"]  # past the sleep rules: it is an alarm

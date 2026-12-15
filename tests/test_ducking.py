@@ -72,7 +72,7 @@ async def test_off_at_zero(home: Home, freezer) -> None:
 
 
 async def test_stale_setting_is_dropped(home: Home) -> None:
-    entry, _ = await setup(home.hass, {"visitors": ["person.nico"]})
+    entry, _ = await setup(home.hass, {"visitors": ["person.morgan"]})
     assert "visitors" not in entry.options
 
 

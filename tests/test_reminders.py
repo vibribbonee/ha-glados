@@ -26,14 +26,14 @@ async def _reminders(home: Home, items: list[dict]) -> tuple[Reminders, dict]:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    hass.states.async_set("todo.nico_s_list", str(len(items)), {"friendly_name": "Nico's list"})
+    hass.states.async_set("todo.morgan_s_list", str(len(items)), {"friendly_name": "Morgan's list"})
     calls = {
         "say": async_mock_service(hass, "assist_satellite", "announce"),
         "phone": async_mock_service(hass, "notify", "send_message"),
         "done": async_mock_service(hass, "todo", "update_item"),
     }
     async_mock_service(hass, "todo", "get_items", supports_response=SupportsResponse.ONLY,
-                       response={"todo.nico_s_list": {"items": items}})
+                       response={"todo.morgan_s_list": {"items": items}})
     return Reminders(hass, entry.runtime_data), calls
 
 
@@ -59,7 +59,7 @@ async def test_other_todos_stay_open(home: Home) -> None:
 
 
 async def test_away_goes_to_the_phone(home: Home) -> None:
-    home.hass.states.async_set("person.nico", "not_home", home.hass.states.get("person.nico").attributes)
+    home.hass.states.async_set("person.morgan", "not_home", home.hass.states.get("person.morgan").attributes)
     rem, calls = await _reminders(home, [_item()])
     await rem.async_tick()
     assert not calls["say"]

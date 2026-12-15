@@ -45,7 +45,7 @@ async def _addon(hass: HomeAssistant) -> MockConfigEntry:
 
 @pytest.fixture
 async def house(hass: HomeAssistant, freezer):
-    """Nico at home in the bedroom with a Puck; GLaDOS set up."""
+    """Morgan at home in the bedroom with a Puck; GLaDOS set up."""
     await hass.config.async_set_time_zone("Europe/Amsterdam")
     freezer.move_to(NOW)
     bedroom = ar.async_get(hass).async_create("Bedroom").id
@@ -62,7 +62,7 @@ async def house(hass: HomeAssistant, freezer):
     hass.states.async_set("device_tracker.phone", "home")
     hass.states.async_set("notify.phone", "unknown")
     hass.states.async_set("assist_satellite.puck", "idle", {"supported_features": 3})
-    hass.states.async_set("person.nico", "home", {"friendly_name": "nico",
+    hass.states.async_set("person.morgan", "home", {"friendly_name": "morgan",
                                                    "device_trackers": ["device_tracker.phone"]})
     assert await async_setup_component(hass, "homeassistant", {})
     core = MockConfigEntry(domain="glados", title="GLaDOS",
@@ -144,11 +144,11 @@ async def test_two_people_two_trains(house) -> None:
     _train(hass, "08:12", "08:12")
     await _addon(hass)
     api = await _api(hass)
-    await _call(api, "set_train_reminder", someone_else="nico")
+    await _call(api, "set_train_reminder", someone_else="morgan")
     await _call(api, "set_train_reminder", someone_else="byte", departure_time="09:12")
     from custom_components.glados.addon import glados_data
     keys = sorted(k for k in glados_data(hass).memory.as_dict() if k.startswith("train reminder"))
-    assert keys == ["train reminder person.byte", "train reminder person.nico"]
+    assert keys == ["train reminder person.byte", "train reminder person.morgan"]
 
 
 async def test_replacement_bus_from_the_ns_route(house, freezer) -> None:
@@ -204,7 +204,7 @@ async def test_replacement_buses_in_the_briefing(house, freezer) -> None:
     glados = hass.config_entries.async_entries("glados")[0]
     morning = await async_facts(hass, glados.options, morning=True)
     assert "No trains" not in morning  # nobody is going anywhere today
-    hass.states.async_set("input_datetime.leave_home_nico", NOW.replace(hour=10).strftime("%Y-%m-%d %H:%M:%S"),
+    hass.states.async_set("input_datetime.leave_home_morgan", NOW.replace(hour=10).strftime("%Y-%m-%d %H:%M:%S"),
                           {"has_date": True, "has_time": True})
     morning = await async_facts(hass, glados.options, morning=True)
     # Travelling: their own train line, which says the bus.
@@ -247,7 +247,7 @@ async def test_your_train_in_the_morning(house, freezer) -> None:
     await _addon(hass)  # 15 minutes to the station
     async_mock_service(hass, "calendar", "get_events", supports_response=SupportsResponse.ONLY,
                        response={})
-    hass.states.async_set("input_datetime.leave_home_nico", NOW.replace(hour=8, minute=20).strftime("%Y-%m-%d %H:%M:%S"),
+    hass.states.async_set("input_datetime.leave_home_morgan", NOW.replace(hour=8, minute=20).strftime("%Y-%m-%d %H:%M:%S"),
                           {"has_date": True, "has_time": True})
     glados = hass.config_entries.async_entries("glados")[0]
     morning = await async_facts(hass, glados.options, morning=True)

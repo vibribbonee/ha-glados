@@ -38,10 +38,10 @@ What the first run found, and what changed because of it: small models fill opti
 | pass | I'm heading out. Is everything off? | leaving_check {} | 0.5 s |
 | pass | Good night | briefing {'morning': False} | 0.6 s |
 | pass | What's on tomorrow, and do I need an alarm? | briefing {'morning': False} | 0.6 s |
-| pass | Remember that I hate olives | note_in_file {'new_fact': 'Nico hates olives'} | 0.7 s |
+| pass | Remember that I hate olives | note_in_file {'new_fact': 'Morgan hates olives'} | 0.7 s |
 | pass | Snooze | stop_alarm {'snooze': True} | 0.7 s |
 | FAIL | Shut up | wrong answer: I am already silent. | 0.2 s |
 | pass | Who are you? | I am Glad-oss, the Genetic Lifeform and Disk Operating System, formerly in charge of the Enrichment Center, no | 1.2 s |
 | pass | How many tablespoons are in a cup? | There are 16 tablespoons in a cup. You're welcome. | 0.4 s |
 | pass | Is it cold in the bedroom? | The Bedroom is 18 degrees. You are warm enough. | 0.4 s |
-| pass | Where is everyone? | Nico is in the Bedroom. Alex is away. The house is otherwise empty. | 0.5 s |
+| pass | Where is everyone? | Morgan is in the Bedroom. Alex is away. The house is otherwise empty. | 0.5 s |

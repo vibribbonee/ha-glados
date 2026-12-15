@@ -158,8 +158,8 @@ async def test_a_run_of_good_nights(home: Home) -> None:
     memory = entry.runtime_data.memory
     for i in range(6, 0, -1):
         up = NOW.replace(hour=7) - timedelta(days=i - 1)
-        log_night(memory, "person.nico", up - timedelta(hours=7, minutes=30), up)
-    assert streak(memory, "person.nico", NOW) == 6
+        log_night(memory, "person.morgan", up - timedelta(hours=7, minutes=30), up)
+    assert streak(memory, "person.morgan", NOW) == 6
 
 
 # Doors, batteries, patience --------------------------------------------------------------------
@@ -191,7 +191,7 @@ async def test_a_battery_is_mentioned_twice_at_most(home: Home, freezer) -> None
     entry, run = await setup(hass, {})
     home.entity("sensor.leak_sensor_battery", "12", area=home.office, device_class="battery",
                 unit_of_measurement="%", friendly_name="Leak sensor battery")
-    home.entity("sensor.nico_phone_battery_level", "3", device_class="battery", unit_of_measurement="%")
+    home.entity("sensor.morgan_phone_battery_level", "3", device_class="battery", unit_of_measurement="%")
     batteries = Batteries(hass, entry.runtime_data)
     told = []
     for hour, level in ((1, "12"), (2, "11"), (3, "4"), (4, "3"), (5, "2")):
@@ -246,7 +246,7 @@ async def test_she_learns_the_desk_lamp(home: Home, freezer) -> None:
         if day < 5:
             freezer.tick(timedelta(minutes=1))
             hass.states.async_set("light.desk_lamp", "on", {"friendly_name": "Desk lamp"},
-                                  context=Context(user_id="user-nico"))
+                                  context=Context(user_id="user-morgan"))
             await hass.async_block_till_done()
     assert learning.pattern("light.desk_lamp", dt_util.now())["kind"] == "entry"
     await learning._offer_entry(home.office)
@@ -295,7 +295,7 @@ async def test_lights_off_after_the_phone_goes_on_its_charger(home: Home, freeze
         await hass.async_block_till_done()
         if night < 5:
             freezer.tick(timedelta(minutes=1))
-            hass.states.async_set("light.bedroom_main", "off", context=Context(user_id="user-nico"))
+            hass.states.async_set("light.bedroom_main", "off", context=Context(user_id="user-morgan"))
             await hass.async_block_till_done()
     assert learning.sequence_holds("light.bedroom_main")
     await learning._after_charger(home.bedroom)
@@ -322,19 +322,19 @@ async def test_her_sense_of_your_week(home: Home, freezer) -> None:
         return {"spoken": True}
 
     entry.runtime_data.announcer.async_announce = announce
-    attrs = hass.states.get("person.nico").attributes
+    attrs = hass.states.get("person.morgan").attributes
     monday = (NOW - timedelta(days=NOW.weekday())).replace(hour=8, minute=0) + timedelta(weeks=1)
     for week, minute in enumerate((8, 12, 10, 14)):
         freezer.move_to(monday + timedelta(weeks=week, minutes=minute))
-        hass.states.async_set("person.nico", "not_home", attrs)
+        hass.states.async_set("person.morgan", "not_home", attrs)
         await hass.async_block_till_done()
         freezer.tick(timedelta(minutes=11))
         await rhythm.async_tick()
         freezer.move_to(monday + timedelta(weeks=week, hours=10))
-        hass.states.async_set("person.nico", "home", attrs)
+        hass.states.async_set("person.morgan", "home", attrs)
         await hass.async_block_till_done()
     fifth = monday + timedelta(weeks=4)
-    person = Person("person.nico", "nico", "home")
+    person = Person("person.morgan", "morgan", "home")
     assert usual_leave(entry.runtime_data.memory, person, fifth).strftime("%H:%M") == "08:11"
     assert usual_leave(entry.runtime_data.memory, person, fifth + timedelta(days=1)) is None  # Tuesday
     freezer.move_to(fifth - timedelta(minutes=12))
@@ -367,20 +367,20 @@ async def test_usually_back_by_six(home: Home, freezer) -> None:
     entry, run = await setup(hass, {})
     rhythm = Rhythm(hass, entry.runtime_data)
     rhythm.start()
-    attrs = hass.states.get("person.nico").attributes
+    attrs = hass.states.get("person.morgan").attributes
     thursday = (NOW - timedelta(days=NOW.weekday() - 3)).replace(hour=8, minute=0) + timedelta(weeks=1)
     for week, minute in enumerate((0, 10, 5)):
         freezer.move_to(thursday + timedelta(weeks=week))
-        hass.states.async_set("person.nico", "not_home", attrs)
+        hass.states.async_set("person.morgan", "not_home", attrs)
         await hass.async_block_till_done()
         freezer.move_to(thursday.replace(hour=18, minute=minute) + timedelta(weeks=week))
-        hass.states.async_set("person.nico", "home", attrs)
+        hass.states.async_set("person.morgan", "home", attrs)
         await hass.async_block_till_done()
     fourth = thursday + timedelta(weeks=3)
-    person = Person("person.nico", "nico", "home")
+    person = Person("person.morgan", "morgan", "home")
     assert usual_return(entry.runtime_data.memory, person, fourth).strftime("%H:%M") == "18:05"
     freezer.move_to(fourth)
-    hass.states.async_set("person.nico", "not_home", attrs)
+    hass.states.async_set("person.morgan", "not_home", attrs)
     freezer.move_to(fourth.replace(hour=15))
     assert "usually back around 18:05 on Thursdays" in house_state(hass)
     said = []
@@ -394,7 +394,7 @@ async def test_usually_back_by_six(home: Home, freezer) -> None:
     welcome = Welcome(hass, entry.runtime_data)
     await welcome.async_tick()
     freezer.move_to(fourth.replace(hour=19, minute=30))
-    hass.states.async_set("person.nico", "home", attrs)
+    hass.states.async_set("person.morgan", "home", attrs)
     await hass.async_block_till_done()
     await welcome.async_tick()
     freezer.tick(timedelta(minutes=5))
@@ -460,7 +460,7 @@ async def test_parcels_module(home: Home) -> None:
 
 
 async def test_tell_someone_and_hear_back(home: Home) -> None:
-    """From the office: 'tell nico dinner's ready'. Asked in the bedroom; the yes comes back."""
+    """From the office: 'tell morgan dinner's ready'. Asked in the bedroom; the yes comes back."""
     from homeassistant.helpers import device_registry as dr, llm
     from pytest_homeassistant_custom_component.common import MockConfigEntry
     from custom_components.glados.llm_api import TellSomeone
@@ -486,15 +486,15 @@ async def test_tell_someone_and_hear_back(home: Home) -> None:
     ctx = llm.LLMContext(platform="t", context=Context(), language="en", assistant="c", device_id=office.id)
     hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
     tool = TellSomeone(data)
-    result = await tool.run(hass, {"person": "nico", "message": "Dinner is ready. Are you coming?",
+    result = await tool.run(hass, {"person": "morgan", "message": "Dinner is ready. Are you coming?",
                                    "question": True}, ctx)
     await hass.async_block_till_done()
     assert result.data["room"] == "Bedroom" and asked == [(home.bedroom, "Dinner is ready. Are you coming?")]
-    assert said and said[0].satellite == "assist_satellite.office_puck" and said[0].facts == "Nico says yes."
+    assert said and said[0].satellite == "assist_satellite.office_puck" and said[0].facts == "Morgan says yes."
     # Out of the house: their phone.
     pushed = async_mock_service(hass, "notify", "send_message")
-    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
-    result = await tool.run(hass, {"person": "nico", "message": "Dinner is ready.", "question": False}, ctx)
+    hass.states.async_set("person.morgan", "not_home", hass.states.get("person.morgan").attributes)
+    result = await tool.run(hass, {"person": "morgan", "message": "Dinner is ready.", "question": False}, ctx)
     assert result.data["sent_to"] == "their phone" and pushed
 
 
@@ -507,9 +507,9 @@ async def test_warm_up_before_you_are_back(home: Home, freezer) -> None:
     rhythm.start()
     memory = entry.runtime_data.memory
     day = NOW.replace(hour=17, minute=15) + timedelta(weeks=4)
-    memory.set(BACK.format("nico"), json.dumps(
+    memory.set(BACK.format("morgan"), json.dumps(
         {(day - timedelta(weeks=w)).date().isoformat(): 18 * 60 for w in (1, 2, 3)}))
-    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    hass.states.async_set("person.morgan", "not_home", hass.states.get("person.morgan").attributes)
     hass.states.async_set("climate.living", "off", {"hvac_modes": ["off", "heat"], "current_temperature": 15,
                                                     "friendly_name": "Living room heating"})
     pushed = async_mock_service(hass, "notify", "mobile_app_pixel_9a")
@@ -528,4 +528,4 @@ async def test_warm_up_before_you_are_back(home: Home, freezer) -> None:
     # Warm enough already: no question.
     hass.states.async_set("climate.living", "heat", {"hvac_modes": ["off", "heat"], "current_temperature": 20,
                                                      "temperature": 20})
-    assert rhythm._cold(Person("person.nico", "nico", "not_home")) is None
+    assert rhythm._cold(Person("person.morgan", "morgan", "not_home")) is None

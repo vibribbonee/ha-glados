@@ -116,7 +116,7 @@ CONF_APPLIANCES = "appliance_notices"  # "the washing machine is done"
 CONF_WELCOME = "welcome_home"  # coming home: what you missed
 CONF_MORNING = "morning_greeting"  # wake-up greeting, birthday, how long they slept
 CONF_BIRTHDAY_SONG = "birthday_song"  # media id, played before the birthday line
-CONF_BIRTHDAY_NAMES = "birthday_names"  # "nico: Robin, Nico; alex: Lex"
+CONF_BIRTHDAY_NAMES = "birthday_names"  # "morgan: Robin, Morgan; alex: Lex"
 CONF_MORNING_GLADOS = "glados_mornings"  # matters | always | never
 CONF_EVENT_LEAD = "event_heads_up_minutes"  # before a calendar event; 0: only its own
 CONF_EVENT_TRAVEL = "event_travel_minutes"  # more for an event elsewhere
@@ -245,7 +245,7 @@ BEDROOM_NAME_PATTERN = r"bed|slaap"
 LEAVE_HELPER_PREFIX = "input_datetime.leave_home_"
 ROUTINE_HELPER_PREFIX = "input_number.morning_routine_"
 ROUTINE_DEFAULT_HELPER = "input_number.morning_routine_minutes"
-# A person's own to-do list: todo.<person object id>_s_list ("Nico's list")
+# A person's own to-do list: todo.<person object id>_s_list ("Morgan's list")
 OWN_LIST_TEMPLATE = "todo.{slug}_s_list"
 SHARED_LIST = "todo.to_do"
 

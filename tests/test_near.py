@@ -15,7 +15,7 @@ from .sim import setup
 
 
 async def _on_the_stairs(home: Home, freezer, **options):
-    """Bermuda just flipped Nico to the Office; nothing there sees anyone."""
+    """Bermuda just flipped Morgan to the Office; nothing there sees anyone."""
     hass = home.hass
     freezer.move_to(NOW)
     entry, _ = await setup(hass, options)
@@ -23,7 +23,7 @@ async def _on_the_stairs(home: Home, freezer, **options):
     for s in hass.states.async_all("binary_sensor"):
         if s.attributes.get("device_class") in ("occupancy", "presence", "motion"):
             hass.states.async_set(s.entity_id, "off", s.attributes)
-    hass.states.async_set("sensor.nico_phone_area", "Office")
+    hass.states.async_set("sensor.morgan_phone_area", "Office")
     return entry, said
 
 
@@ -51,11 +51,11 @@ async def test_a_presence_sensor_is_sure_at_once(home: Home, freezer) -> None:
 async def test_too_far_from_the_scanner(home: Home, freezer) -> None:
     hass = home.hass
     entry, said = await _on_the_stairs(home, freezer, near_metres=3)
-    device = er.async_get(hass).async_get("sensor.nico_phone_area").device_id
-    home.entity("sensor.nico_phone_distance", "7.5", device=device)
+    device = er.async_get(hass).async_get("sensor.morgan_phone_area").device_id
+    home.entity("sensor.morgan_phone_distance", "7.5", device=device)
     freezer.tick(timedelta(minutes=5))
     assert not (await _say(entry, home.office))["spoken"]
-    hass.states.async_set("sensor.nico_phone_distance", "1.2")
+    hass.states.async_set("sensor.morgan_phone_distance", "1.2")
     assert (await _say(entry, home.office))["spoken"]
 
 

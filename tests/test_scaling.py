@@ -39,10 +39,10 @@ def _person(hass: HomeAssistant, entity_id: str):
 async def test_everyone_gets_a_leave_time_and_routine(home: Home) -> None:
     hass = home.hass
     await _setup(hass)
-    nico = _person(hass, "person.nico")
-    helper = leave_helper(hass, nico)
+    morgan = _person(hass, "person.morgan")
+    helper = leave_helper(hass, morgan)
     assert helper.startswith("datetime.")  # no input_datetime made by hand
-    assert routine_minutes(hass, nico) == 40  # GLaDOS's own number, from the default
+    assert routine_minutes(hass, morgan) == 40  # GLaDOS's own number, from the default
 
     ctx = llm.LLMContext(platform="t", context=Context(), language="en",
                          assistant="conversation", device_id=None)
@@ -51,28 +51,28 @@ async def test_everyone_gets_a_leave_time_and_routine(home: Home) -> None:
         tool_name="set_leave_time", tool_args={"time": "8:15", "day": "monday"}))
     await hass.async_block_till_done()
     assert result.data["leave"] == "08:15" and result.data["get_up_by"] == "07:35"
-    assert leave_time(hass, nico).strftime("%A %H:%M") == "Monday 08:15"
+    assert leave_time(hass, morgan).strftime("%A %H:%M") == "Monday 08:15"
 
 
 async def test_own_helpers_still_win(home: Home) -> None:
     hass = home.hass
     await _setup(hass)
-    hass.states.async_set("input_datetime.leave_home_nico", "2000-01-01 00:00:00")
-    hass.states.async_set("input_number.morning_routine_nico", "25")
-    nico = _person(hass, "person.nico")
-    assert leave_helper(hass, nico) == "input_datetime.leave_home_nico"
-    assert routine_minutes(hass, nico) == 25
+    hass.states.async_set("input_datetime.leave_home_morgan", "2000-01-01 00:00:00")
+    hass.states.async_set("input_number.morning_routine_morgan", "25")
+    morgan = _person(hass, "person.morgan")
+    assert leave_helper(hass, morgan) == "input_datetime.leave_home_morgan"
+    assert routine_minutes(hass, morgan) == 25
 
 
 async def test_room_without_bermuda(home: Home) -> None:
     hass = home.hass
-    hass.states.async_set("sensor.nico_phone_area", "unknown")
-    nico = _person(hass, "person.nico")
-    # Only Nico home, only the bedroom shows presence: he is there.
-    assert person_area(hass, nico) == home.bedroom
+    hass.states.async_set("sensor.morgan_phone_area", "unknown")
+    morgan = _person(hass, "person.morgan")
+    # Only Morgan home, only the bedroom shows presence: he is there.
+    assert person_area(hass, morgan) == home.bedroom
     # A second person home: no longer certain.
     hass.states.async_set("person.alex", "home", {"friendly_name": "alex", "user_id": "user-alex"})
-    assert person_area(hass, nico) is None
+    assert person_area(hass, morgan) is None
 
 
 async def test_bedroom_by_label_in_any_language(home: Home) -> None:
@@ -88,7 +88,7 @@ async def test_only_real_occupants(home: Home) -> None:
     hass = home.hass
     hass.states.async_set("person.tablet", "home", {"friendly_name": "Tablet"})
     names = {p.name for p in real_people(hass)}
-    assert "Tablet" not in names and "nico" in names
+    assert "Tablet" not in names and "morgan" in names
 
 
 async def test_someone_moves_in(home: Home) -> None:

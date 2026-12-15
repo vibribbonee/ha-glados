@@ -22,7 +22,7 @@ async def test_the_overview(home: Home) -> None:
     assert seen["loaded"] and seen["history"] and seen["history"][0]["time"]
     assert [r["name"] for r in seen["rooms"]] == ["Bedroom", "Office"]
     assert seen["rooms"][0]["temperature"] == "18°C"
-    assert {p["name"] for p in seen["people"]} == {"nico"}
+    assert {p["name"] for p in seen["people"]} == {"morgan"}
     assert any(m["domain"] == "trains" and not m["available"] for m in seen["modules"])
     assert not seen["brain_down"]
 

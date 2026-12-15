@@ -28,7 +28,7 @@ async def _mornings(home: Home, events: list[dict] | None = None) -> tuple[Morni
     entry = MockConfigEntry(domain=DOMAIN, title="GLaDOS",
                             options={"chat_agent": "conversation.x",
                                      "announcer_voice": "tts.piper:announcer",
-                                     "birthday_names": "nico: Robin"})
+                                     "birthday_names": "morgan: Robin"})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -38,14 +38,14 @@ async def _mornings(home: Home, events: list[dict] | None = None) -> tuple[Morni
     return Mornings(hass, entry.runtime_data), async_mock_service(hass, "assist_satellite", "announce")
 
 
-def _nico(hass: HomeAssistant):
-    return next(p for p in all_people(hass) if p.entity_id == "person.nico")
+def _morgan(hass: HomeAssistant):
+    return next(p for p in all_people(hass) if p.entity_id == "person.morgan")
 
 
 def test_birthday_names(hass: HomeAssistant) -> None:
     from custom_components.glados.people import Person
-    nico = Person("person.nico", "Nico", "home")
-    assert birthday_names("nico: Robin, Nicholas; alex: Lex", nico) == ["nicholas", "nico", "robin"]
+    morgan = Person("person.morgan", "Morgan", "home")
+    assert birthday_names("morgan: Robin, Nicholas; alex: Lex", morgan) == ["morgan", "nicholas", "robin"]
 
 
 async def test_alarm_then_out_of_bed_then_greeting(home: Home, freezer) -> None:
@@ -83,8 +83,8 @@ async def test_birthday(home: Home) -> None:
         {"start": "2026-11-27", "end": "2026-11-28", "summary": "Robin's birthday"},
         {"start": "2026-11-27T13:00:00+01:00", "end": "2026-11-27T14:00:00+01:00", "summary": "Lunch"},
     ])
-    result = await mornings.async_greet(_nico(home.hass))
-    assert result["birthday"] and result["speech"].startswith("Happy birthday, Nico.")
+    result = await mornings.async_greet(_morgan(home.hass))
+    assert result["birthday"] and result["speech"].startswith("Happy birthday, Morgan.")
     assert "Your first commitment today is Lunch at 13:00. Try to be on time." in result["speech"]
 
 
@@ -107,14 +107,14 @@ async def test_quiet_in_bed_in_the_dark(home: Home) -> None:
     hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
     hass.states.async_set("light.bedroom_main", "off")
     hass.states.async_set("sun.sun", "below_horizon")
-    assert await mornings.async_greet(_nico(hass)) is None and not said
+    assert await mornings.async_greet(_morgan(hass)) is None and not said
 
 
 async def test_greet_on_a_chosen_speaker(home: Home) -> None:
     mornings, said = await _mornings(home, [
         {"start": "2026-11-27", "end": "2026-11-28", "summary": "Robin's birthday"}])
     mornings.data.options = {**mornings.data.options, "birthday_song": "media-source://song.mp3"}
-    result = await mornings.async_greet(_nico(home.hass), satellite="assist_satellite.office_puck")
+    result = await mornings.async_greet(_morgan(home.hass), satellite="assist_satellite.office_puck")
     assert result["birthday"]
     assert {c.data["entity_id"] for c in said} == {"assist_satellite.office_puck"}
     assert said[0].data["media_id"] == "media-source://song.mp3"  # the song first
@@ -132,11 +132,11 @@ async def test_a_watch_on_its_pad_is_not_going_to_bed(home: Home, freezer) -> No
     home.entity("sensor.galaxy_watch_charger_type", "wireless", device=watch)  # all evening
     home.entity("sensor.pixel_9a_charger_type", "ac", device=phone)
     mornings._note_sleep(dt_util.now())
-    assert mornings.data.memory.get("asleep person.nico") is None
+    assert mornings.data.memory.get("asleep person.morgan") is None
     freezer.move_to(NOW.replace(hour=23, minute=59) + timedelta(minutes=133))  # 02:12
     hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
     mornings._note_sleep(dt_util.now())
-    assert mornings.slept_minutes(_nico(hass), dt_util.now() + timedelta(hours=7)) == 420
+    assert mornings.slept_minutes(_morgan(hass), dt_util.now() + timedelta(hours=7)) == 420
 
 
 
@@ -144,9 +144,9 @@ async def test_birthday_from_the_profile_with_age_and_a_notice_for_others(home: 
     from .sim import add_person
     hass = home.hass
     mornings, said = await _mornings(home)
-    attrs = dict(hass.states.get("person.nico").attributes)
-    hass.states.async_set("person.nico", "home", {**attrs, "birthday": "2002-11-27"})
-    result = await mornings.async_greet(_nico(hass))
+    attrs = dict(hass.states.get("person.morgan").attributes)
+    hass.states.async_set("person.morgan", "home", {**attrs, "birthday": "2002-11-27"})
+    result = await mornings.async_greet(_morgan(hass))
     assert result["birthday"]
     assert "24 " in result["speech"]
     # Kim wakes up: the Announcer tells him first.
@@ -157,7 +157,7 @@ async def test_birthday_from_the_profile_with_age_and_a_notice_for_others(home: 
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
         await mornings.async_greet(person)
     texts = " ".join(str(c.data) for c in said)
-    assert "Nico%27s%20birthday" in texts or "Nico has completed" in texts or "Nico%20has%20completed" in texts
+    assert "Morgan%27s%20birthday" in texts or "Morgan has completed" in texts or "Morgan%20has%20completed" in texts
 
 
 
@@ -171,10 +171,10 @@ def test_glados_only_when_it_matters() -> None:
 
 def test_a_reply_that_reads_the_notes_back_is_cut() -> None:
     from custom_components.glados.voice import strip_recited
-    facts = "Notes. Time: Sunday 18:52. Room: Bedroom, occupied 21 min. File: Nico hates mushrooms."
+    facts = "Notes. Time: Sunday 18:52. Room: Bedroom, occupied 21 min. File: Morgan hates mushrooms."
     line = "Room: Bedroom, occupied 21 min. Still hiding from mushrooms, I see."
     assert strip_recited(line, facts) == "Still hiding from mushrooms, I see."
-    assert strip_recited("File: Nico hates mushrooms.", facts) == ""
+    assert strip_recited("File: Morgan hates mushrooms.", facts) == ""
 
 
 async def test_sunrise_light_and_an_alarm_turned_off_early(home: Home, freezer) -> None:
@@ -260,9 +260,9 @@ async def test_two_greetings_at_once_become_one(home: Home) -> None:
         return await real(*args, **kwargs)
     mornings.data.announcer.async_announce = waiting
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="")):
-        first = asyncio.ensure_future(mornings.async_greet(_nico(hass)))
+        first = asyncio.ensure_future(mornings.async_greet(_morgan(hass)))
         await asyncio.sleep(0)
-        second = await mornings.async_greet(_nico(hass))  # another copy, same moment
+        second = await mornings.async_greet(_morgan(hass))  # another copy, same moment
         slow.set()
         await first
     assert second is None
@@ -271,7 +271,7 @@ async def test_two_greetings_at_once_become_one(home: Home) -> None:
 
 
 async def test_only_people_at_home_get_up_with_the_sleeper(home: Home, freezer) -> None:
-    """A wall tablet's person, a guest and someone away never share Nico's bed."""
+    """A wall tablet's person, a guest and someone away never share Morgan's bed."""
     hass = home.hass
     hass.states.async_set("person.tablet", "unknown", {"friendly_name": "tablet", "user_id": "u-tab"})
     hass.states.async_set("person.guest", "unknown", {"friendly_name": "guest"})
@@ -292,7 +292,7 @@ async def test_only_people_at_home_get_up_with_the_sleeper(home: Home, freezer) 
         said_now += await mornings.async_tick()
         freezer.tick(timedelta(minutes=3))
         said_now += await mornings.async_tick()
-    assert [g["person"] for g in said_now if g.get("spoken")] == ["person.nico"]
+    assert [g["person"] for g in said_now if g.get("spoken")] == ["person.morgan"]
 
 
 def _sam_in_the_bedroom(home: Home) -> None:
@@ -345,10 +345,10 @@ async def test_a_shared_bedroom_gets_one_report(home: Home, freezer) -> None:
             greetings += [g for g in await mornings.async_tick() if g.get("spoken")]
             freezer.tick(timedelta(seconds=30))
     assert len(greetings) == 1
-    assert sorted(greetings[0]["people"]) == ["person.nico", "person.sam"]
+    assert sorted(greetings[0]["people"]) == ["person.morgan", "person.sam"]
     [report] = [h for h in _heard(said) if "Good morning" in h]
-    assert "message=Good morning, Nico and Sam." in report
-    assert "Nico, your suspension lasted 8 hours" in report
+    assert "message=Good morning, Morgan and Sam." in report
+    assert "Morgan, your suspension lasted 8 hours" in report
     assert "Sam, your suspension lasted 8 hours" in report
     assert report.count("The time is") == 1
 
@@ -367,13 +367,13 @@ async def test_a_later_riser_hears_only_their_night(home: Home, freezer) -> None
         for _ in range(4):
             greetings += [g for g in await mornings.async_tick() if g.get("spoken")]
             freezer.tick(timedelta(seconds=30))
-        assert [g["people"] for g in greetings] == [["person.nico"]]
+        assert [g["people"] for g in greetings] == [["person.morgan"]]
         freezer.tick(timedelta(minutes=10))
         hass.states.async_set("sensor.sam_phone_charger_type", "none")
         for _ in range(6):
             greetings += [g for g in await mornings.async_tick() if g.get("spoken")]
             freezer.tick(timedelta(seconds=30))
-    assert [g["people"] for g in greetings] == [["person.nico"], ["person.sam"]]
+    assert [g["people"] for g in greetings] == [["person.morgan"], ["person.sam"]]
     first, second = [h for h in _heard(said) if "Good morning" in h]
     assert "The time is" in first
     assert "suspension lasted 8 hours" in second and "The time is" not in second
@@ -395,8 +395,8 @@ async def test_a_bed_sensor_dropping_off_at_night_is_not_getting_up(home: Home, 
         assert await mornings.async_tick() == []
         freezer.move_to(WAKE - timedelta(hours=1))
         assert await mornings.async_tick() == []
-        assert mornings.data.memory.get("up person.nico") is None
-        assert mornings.data.memory.get("lying person.nico") == "yes"
+        assert mornings.data.memory.get("up person.morgan") is None
+        assert mornings.data.memory.get("lying person.morgan") == "yes"
         freezer.move_to(WAKE)
         hass.states.async_set("light.bedroom_main", "on")
         said = await mornings.async_tick()

@@ -531,7 +531,7 @@ def _duration(minutes: int) -> str:
 
 
 def and_list(names: list[str]) -> str:
-    """'Nico', 'Nico and Sam', 'Nico, Sam and Alex'."""
+    """'Morgan', 'Morgan and Sam', 'Morgan, Sam and Alex'."""
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 

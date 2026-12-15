@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.1
+
+### Changed
+- **Settings on her page use Home Assistant's own pickers:** search and pick entities (only the kind that fits: battery sensors, conversation agents, people), the media browser for sounds, and the language, time and voice pickers, the same as in Configure. If the page can't load them, it shows simple fields instead.
+- Open sections on the Settings tab stay open while you work.
+- Examples in the settings and docs use neutral names.
+
+
 ## 0.38.0
 
 ### Added
@@ -508,7 +516,7 @@ Everything per person, for homes with more than one.
 - (Replaced in 0.9.7 by **Not people** and **Stays sometimes**.)
 
 ### Better to live with
-- **"Add it to my calendar"** goes to the speaker's own calendar: one whose name or id has their name in it ("Kim's calendar", `calendar.nico`). Otherwise the `glados`-labelled one.
+- **"Add it to my calendar"** goes to the speaker's own calendar: one whose name or id has their name in it ("Kim's calendar", `calendar.morgan`). Otherwise the `glados`-labelled one.
 
 ## 0.9.5
 
@@ -557,7 +565,7 @@ Everything since 0.7.0 in one release.
 - **Add-ons.** GLaDOS works on her own; anything that needs another integration becomes an add-on: its own integration and repository, with `glados` as a dependency. Add-ons register tools, lines for her instructions and background jobs through `custom_components.glados.addon`, and speak through her announcer, quiet rules and voices. See [docs/ADDONS.md](docs/ADDONS.md).
 - **Leave-time reminders in the integration.** For each person with a `leave_home_<person>` helper, while they are home: a heads-up before (**Leave heads-up**, 15 minutes, with the outside temperature), then "leave now" at the time, by the Announcer in their room, with one GLaDOS remark. New: "leave now" also says what is still on (`glados_left_on`) and which windows and doors are open. Asleep or on Do Not Disturb: their phone. A minute missed during a restart is caught up, up to five minutes late.
 
-- **Mornings in the integration.** Between 20:00 and 05:00, a phone going on a wireless charger notes when someone fell asleep. A morning alarm (a phone's next alarm, or an alarm clock's alarm-ringing sensor) fades on the lights labelled `glados_wakeup` while it's dark, sets a leave time (alarm plus their morning routine) if none is set for today, and once they're out of bed she greets them: the Announcer's "you have been in suspension for 7 hours and 33 minutes", then GLaDOS with the morning briefing. No alarm: the first time a light labelled `glados` goes on in their room. On their birthday: the **Birthday song**, then a fixed birthday line with their first commitment. Once per person per day. Settings: **Morning greeting**, **Birthday song**, **Birthday names** (such as `nico: Robin`). `glados.greet` tests it, `pretend_birthday` too.
+- **Mornings in the integration.** Between 20:00 and 05:00, a phone going on a wireless charger notes when someone fell asleep. A morning alarm (a phone's next alarm, or an alarm clock's alarm-ringing sensor) fades on the lights labelled `glados_wakeup` while it's dark, sets a leave time (alarm plus their morning routine) if none is set for today, and once they're out of bed she greets them: the Announcer's "you have been in suspension for 7 hours and 33 minutes", then GLaDOS with the morning briefing. No alarm: the first time a light labelled `glados` goes on in their room. On their birthday: the **Birthday song**, then a fixed birthday line with their first commitment. Once per person per day. Settings: **Morning greeting**, **Birthday song**, **Birthday names** (such as `morgan: Robin`). `glados.greet` tests it, `pretend_birthday` too.
 - **Bedtime per person.** Each person's bedtime is their next morning alarm minus the **Sleep goal** (8 hours); without an alarm, the **Usual bedtime** if set. Last call is the alarm minus the **Minimum sleep** (6 hours). In their own room: an hour before (bedtime plus the one thing that matters for tomorrow, from the briefing), at bedtime, and the Announcer's last call when the lights are still on. Never for someone in bed or in the dark. New sensors per person: **Bedtime <name>** and **Last call <name>**, for dashboards.
 - **Her own initiative,** a new settings section. **Comfort offers:** someone settled in a room that's too cold (16) or warm (25) with its heater or cooler off: she asks out loud whether to switch it on and listens for yes or no; a no holds for the day, a yes for three hours, and she sometimes "misspeaks" about neurotoxin. **Facility notices:** rare and true (move after three hours in one room; a coat in the cold), at most one every three days, plus once a night an hour past someone's bedtime with the lights on. **Idle remark:** once a day, one unprompted remark about something real in the room. Questions and replies are fixed set pieces; the idle remark stays improvised so it's fresh.
 - **Welcome home.** Back after at least an hour away: the Announcer says how long you were gone, the reminders that came due while you were out, and what is still on or open, then one GLaDOS remark. A quick trip gets nothing. Setting: **Welcome home**.

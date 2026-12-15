@@ -253,7 +253,7 @@
               "morning_greeting": "After a morning alarm, once they are out of bed, or the first time a light goes on in their room: the Announcer's morning report (how long they were in suspension, the time, today's appointments, the weather, anything that changes plans). Lights labelled glados_wakeup fade on while it is dark. Turn off if an automation already does this.",
               "glados_mornings": "GLaDOS doesn't do mornings. When it matters: one remark after the report, only about something worth it (a short night, an appointment, rain, a delivery, replacement buses). Always: a remark every morning. Never: the Announcer alone.",
               "birthday_song": "A sound played before the birthday greeting: pick it from your media. Empty: no song.",
-              "birthday_names": "Other names a person's birthday appears under in the calendar, as person: names; such as nico: Robin, Nico; alex: Lex. Their own name always counts.",
+              "birthday_names": "Other names a person's birthday appears under in the calendar, as person: names; such as morgan: Robin, Morgan; alex: Lex. Their own name always counts.",
               "bedtime_nudges": "Per person, in their room: an hour before bedtime, at bedtime, and the Announcer's last call when the lights are still on. Bedtime is their next morning alarm minus the sleep goal. Turn off if an automation already says these.",
               "sleep_goal_hours": "Hours of sleep before a morning alarm: sets bedtime. Each person's own Sleep goal entity overrides it.",
               "minimum_sleep_hours": "Hours of sleep below which it is last call.",

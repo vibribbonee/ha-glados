@@ -17,7 +17,7 @@ async def test_finds_the_room_people_are_in(home: Home) -> None:
     ctx = describe(home.hass, None, SCHEDULE)
     assert ctx.area == home.bedroom
     assert ctx.area_name == "Bedroom"
-    assert ctx.people == ["nico"]
+    assert ctx.people == ["morgan"]
     assert ctx.occupied and ctx.anyone_home and ctx.may_speak
     assert ctx.co2 == 1240
     assert ctx.temperature == 17.9
@@ -95,7 +95,7 @@ async def test_glados_label_picks_the_sensor(home: Home) -> None:
 
 
 async def test_no_one_home_falls_back_to_presence(home: Home) -> None:
-    home.hass.states.async_set("person.nico", "not_home", {"friendly_name": "nico"})
+    home.hass.states.async_set("person.morgan", "not_home", {"friendly_name": "morgan"})
     ctx = describe(home.hass, None, SCHEDULE)
     assert ctx.area == home.bedroom
     assert ctx.people == []

@@ -61,7 +61,7 @@ class Home:
 
 @pytest.fixture
 async def home(hass: HomeAssistant, freezer) -> Home:
-    """Nico in the bedroom, with a phone, a Puck and the usual sensors."""
+    """Morgan in the bedroom, with a phone, a Puck and the usual sensors."""
     await hass.config.async_set_time_zone("Europe/Amsterdam")
     freezer.move_to(NOW)
 
@@ -77,7 +77,7 @@ async def home(hass: HomeAssistant, freezer) -> Home:
     source.add_to_hass(hass)
     devices = dr.async_get(hass)
     bermuda = devices.async_get_or_create(
-        config_entry_id=source.entry_id, identifiers={("test", "bermuda_nico")}, name="Nico phone"
+        config_entry_id=source.entry_id, identifiers={("test", "bermuda_morgan")}, name="Morgan phone"
     ).id
     phone = devices.async_get_or_create(
         config_entry_id=source.entry_id, identifiers={("test", "pixel")}, name="Pixel 9a"
@@ -87,17 +87,17 @@ async def home(hass: HomeAssistant, freezer) -> Home:
     ).id
 
     h = Home(hass, bedroom, office)
-    h.entity("device_tracker.bermuda_nico", "home", device=bermuda)
-    h.entity("sensor.nico_phone_area", "Bedroom", device=bermuda)
+    h.entity("device_tracker.bermuda_morgan", "home", device=bermuda)
+    h.entity("sensor.morgan_phone_area", "Bedroom", device=bermuda)
     h.entity("device_tracker.pixel_9a", "home", device=phone)
     h.entity("sensor.pixel_9a_next_alarm", "unavailable", device=phone, device_class="timestamp")
     h.entity("notify.pixel_9a", "unknown", device=phone)
     h.entity("device_tracker.galaxy_watch", "home", device=watch)
     h.entity("notify.galaxy_watch", "unknown", device=watch)
     hass.states.async_set(
-        "person.nico", "home",
-        {"friendly_name": "nico", "user_id": "user-nico",
-         "device_trackers": ["device_tracker.bermuda_nico", "device_tracker.pixel_9a",
+        "person.morgan", "home",
+        {"friendly_name": "morgan", "user_id": "user-morgan",
+         "device_trackers": ["device_tracker.bermuda_morgan", "device_tracker.pixel_9a",
                              "device_tracker.galaxy_watch"]},
     )
     hass.states.async_set("person.alex", "not_home", {"friendly_name": "alex", "device_trackers": []})

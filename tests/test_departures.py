@@ -26,7 +26,7 @@ async def _departures(home: Home) -> tuple[Departures, list, list]:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    hass.states.async_set("input_datetime.leave_home_nico", LEAVE.strftime("%Y-%m-%d %H:%M:%S"),
+    hass.states.async_set("input_datetime.leave_home_morgan", LEAVE.strftime("%Y-%m-%d %H:%M:%S"),
                           {"has_date": True, "has_time": True})
     return (Departures(hass, entry.runtime_data),
             async_mock_service(hass, "assist_satellite", "announce"),
@@ -59,6 +59,6 @@ async def test_asleep_goes_to_the_phone(home: Home, freezer) -> None:
 
 async def test_nothing_when_away_or_cleared(home: Home, freezer) -> None:
     dep, said, phone = await _departures(home)
-    home.hass.states.async_set("input_datetime.leave_home_nico", "2000-01-01 00:00:00")
+    home.hass.states.async_set("input_datetime.leave_home_morgan", "2000-01-01 00:00:00")
     freezer.move_to(LEAVE)
     assert await dep.async_tick() == []

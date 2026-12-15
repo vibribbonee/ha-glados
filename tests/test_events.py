@@ -71,7 +71,7 @@ async def test_someone_elses_calendar_goes_to_them(home: Home, freezer) -> None:
     events, said, pushed = await _events(home, {"calendar.kim_s_calendar": [
         {"summary": "Gym", "start": _at(15), "end": _at(75)}]})
     [result] = await events.async_tick()
-    assert not said  # not said to Nico
+    assert not said  # not said to Morgan
     assert pushed and pushed[0].data["entity_id"] == ["notify.kim_phone"]
     assert dt_util.now() == NOW
 
@@ -94,7 +94,7 @@ async def test_tomorrow_at_bedtime(home: Home, freezer) -> None:
         {"summary": "Doctor", "start": tomorrow.replace(hour=10).isoformat(), "end": tomorrow.replace(hour=11).isoformat()},
         {"summary": "Standup, no reminder", "start": tomorrow.replace(hour=9).isoformat(), "end": tomorrow.replace(hour=9, minute=15).isoformat()},
     ]})
-    nico = next(p for p in all_people(hass) if p.entity_id == "person.nico")
+    morgan = next(p for p in all_people(hass) if p.entity_id == "person.morgan")
     entry = hass.config_entries.async_entries("glados")[0]
-    assert await tomorrow_line(hass, entry.options, nico) == "Tomorrow: Doctor at 10:00."
-    assert await tomorrow_line(hass, {**entry.options, "tomorrow_at_bedtime": False}, nico) == ""
+    assert await tomorrow_line(hass, entry.options, morgan) == "Tomorrow: Doctor at 10:00."
+    assert await tomorrow_line(hass, {**entry.options, "tomorrow_at_bedtime": False}, morgan) == ""

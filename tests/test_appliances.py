@@ -54,7 +54,7 @@ async def test_nobody_home_goes_to_the_phone(home: Home, freezer) -> None:
     hass = home.hass
     freezer.move_to(NOW)
     _washer(home)
-    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    hass.states.async_set("person.morgan", "not_home", hass.states.get("person.morgan").attributes)
     entry, run = await setup(hass, {})
     await run_between(hass, freezer, run, NOW, NOW + timedelta(minutes=40), {
         NOW + timedelta(minutes=1): _watts(home, 450),

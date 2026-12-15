@@ -8,7 +8,7 @@ from .conftest import NOW, Home
 from .sim import run_between, setup
 
 DAY = NOW.replace(hour=6, minute=0)
-NICO = "assist_satellite.puck_3"
+MORGAN = "assist_satellite.puck_3"
 
 
 def _asleep(home: Home) -> None:
@@ -35,7 +35,7 @@ async def test_weekend_without_an_alarm(home: Home, freezer, caplog) -> None:
     })
     assert "the other features carry on" not in caplog.text
     from urllib.parse import unquote
-    greetings = [t for t in run.texts(NICO) if "Good morning" in unquote(t)]
+    greetings = [t for t in run.texts(MORGAN) if "Good morning" in unquote(t)]
     assert len(greetings) == 1, run.texts()  # once, at the first light, not again at 10:31
 
 
@@ -48,26 +48,26 @@ async def test_birthday_morning(home: Home, freezer, caplog) -> None:
     entry, run = await setup(hass, {"birthday_song": "media-source://media_source/local/hum.mp3"},
                              events=[{"start": DAY.date().isoformat(),
                                       "end": (DAY + timedelta(days=1)).date().isoformat(),
-                                      "summary": "Nico's birthday"}])
+                                      "summary": "Morgan's birthday"}])
     await run_between(hass, freezer, run, DAY, DAY.replace(hour=9), {
         DAY.replace(hour=7, minute=5): _up(home)})
     assert "the other features carry on" not in caplog.text
-    assert run.count("hum.mp3", NICO) == 1
-    assert run.count("Happy birthday, Nico.", NICO) == 1
-    assert run.count("suspension", NICO) == 0  # the birthday replaces the usual greeting
+    assert run.count("hum.mp3", MORGAN) == 1
+    assert run.count("Happy birthday, Morgan.", MORGAN) == 1
+    assert run.count("suspension", MORGAN) == 0  # the birthday replaces the usual greeting
 
 
 async def test_a_day_in_quiet_mode(home: Home, freezer, caplog) -> None:
     hass = home.hass
     freezer.move_to(DAY)
     entry, run = await setup(hass, {"co2_alerts": "announcer"}, todos=[
-        {"list": "todo.nico_s_list", "uid": "n1", "summary": "Stretch",
+        {"list": "todo.morgan_s_list", "uid": "n1", "summary": "Stretch",
          "due": DAY.replace(hour=10).isoformat(), "status": "needs_action",
          "description": "Reminder set by voice"}])
     from custom_components.glados.switch import FOREVER
     entry.runtime_data.announcer.set_quiet(FOREVER)
     clock = entry.runtime_data.alarms
-    clock.add(DAY.replace(hour=11), home.bedroom, "nico", label="oven", wake=False)
+    clock.add(DAY.replace(hour=11), home.bedroom, "morgan", label="oven", wake=False)
     hass.states.async_set("sensor.bedroom_co2", "1700", {"device_class": "carbon_dioxide"})
     await run_between(hass, freezer, run, DAY, DAY.replace(hour=12))
     assert "the other features carry on" not in caplog.text

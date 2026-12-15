@@ -1,7 +1,7 @@
 """What GLaDOS remembers: one value and the time it was stored, per key.
 
 Replaces the to-do list the scripts use as memory. Keys look like
-"air bedroom", "comfort bedroom" or "greeted person.nico".
+"air bedroom", "comfort bedroom" or "greeted person.morgan".
 """
 
 from __future__ import annotations

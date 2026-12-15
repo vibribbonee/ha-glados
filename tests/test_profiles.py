@@ -13,7 +13,7 @@ from .conftest import NOW, Home
 from .sim import setup
 
 PROFILE = {
-    "preferred_name": "Robin", "nicknames": ["Nico", "Robbie"], "pronouns": "he/him",
+    "preferred_name": "Robin", "nicknames": ["Morgan", "Robbie"], "pronouns": "he/him",
     "pronoun_subject": "he", "pronoun_object": "him", "pronoun_possessive": "his",
     "pronoun_possessive_pronoun": "his", "pronoun_reflexive": "himself",
     "diet": ["vegetarian"], "allergies": ["peanuts"], "wake_time": "08:00:00",
@@ -21,30 +21,30 @@ PROFILE = {
 }
 
 
-def _nico(hass):
-    return next(p for p in all_people(hass) if p.entity_id == "person.nico")
+def _morgan(hass):
+    return next(p for p in all_people(hass) if p.entity_id == "person.morgan")
 
 
 async def test_without_a_profile_nothing_changes(home: Home) -> None:
     hass = home.hass
-    nico = _nico(hass)
-    assert nico.name.lower() == "nico" and pronoun(nico) == "them"
-    assert phones(hass, nico) == ["notify.pixel_9a"]
+    morgan = _morgan(hass)
+    assert morgan.name.lower() == "morgan" and pronoun(morgan) == "them"
+    assert phones(hass, morgan) == ["notify.pixel_9a"]
 
 
 async def test_with_a_profile(home: Home, freezer) -> None:
     hass = home.hass
     freezer.move_to(NOW)
-    attrs = dict(hass.states.get("person.nico").attributes)
-    hass.states.async_set("person.nico", "home", {**attrs, **PROFILE})
+    attrs = dict(hass.states.get("person.morgan").attributes)
+    hass.states.async_set("person.morgan", "home", {**attrs, **PROFILE})
     hass.states.async_set("notify.telegram_robin", "unknown")
     entry, _ = await setup(hass, {"sleep_goal_hours": 8, "usual_bedtime": "00:30:00"})
-    nico = _nico(hass)
-    assert nico.name == "Robin" and pronoun(nico) == "him"
-    assert resolve_person(hass, "robbie") == nico and resolve_person(hass, "nico") == nico
-    assert phones(hass, nico)[0] == "notify.telegram_robin"
+    morgan = _morgan(hass)
+    assert morgan.name == "Robin" and pronoun(morgan) == "him"
+    assert resolve_person(hass, "robbie") == morgan and resolve_person(hass, "morgan") == morgan
+    assert phones(hass, morgan)[0] == "notify.telegram_robin"
     # No phone alarm: bedtime counts back from the profile's wake time.
-    bt = bedtime_for(hass, entry.options, nico)
+    bt = bedtime_for(hass, entry.options, morgan)
     assert bt.target.strftime("%H:%M") == "00:00"
     import random
     lines = {birthday_notice(["Robin"], rng=random.Random(i), them="him") for i in range(20)}
@@ -69,16 +69,16 @@ async def test_a_renamed_person_keeps_their_memories(home: Home) -> None:
     hass = home.hass
     entry, _ = await setup(hass, {})
     memory = entry.runtime_data.memory
-    memory.set("sleep log person.nico", "[]")
+    memory.set("sleep log person.morgan", "[]")
     reg = er.async_get(hass)
-    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.nico")
-    attrs = dict(hass.states.get("person.nico").attributes)
-    hass.states.async_remove("person.nico")
+    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.morgan")
+    attrs = dict(hass.states.get("person.morgan").attributes)
+    hass.states.async_remove("person.morgan")
     hass.states.async_set("person.robin", "home", attrs)
     hass.bus.async_fire(er.EVENT_ENTITY_REGISTRY_UPDATED, {
-        "action": "update", "entity_id": "person.robin", "old_entity_id": "person.nico",
-        "changes": {"entity_id": "person.nico"}})
+        "action": "update", "entity_id": "person.robin", "old_entity_id": "person.morgan",
+        "changes": {"entity_id": "person.morgan"}})
     await hass.async_block_till_done()
     assert memory.get("sleep log person.robin") == "[]"
-    assert memory.get("sleep log person.nico") is None
+    assert memory.get("sleep log person.morgan") is None
     assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.robin")

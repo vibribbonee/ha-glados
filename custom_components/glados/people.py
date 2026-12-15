@@ -58,7 +58,7 @@ class Person:
 
     @property
     def slug(self) -> str:
-        """The object id, such as "nico" for person.nico."""
+        """The object id, such as "morgan" for person.morgan."""
         return self.entity_id.split(".", 1)[1]
 
     @property

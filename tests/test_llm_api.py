@@ -48,7 +48,7 @@ async def test_reminder(home: Home) -> None:
     calls = async_mock_service(home.hass, "todo", "add_item")
     result = await _call(api, "set_reminder", what="call the dentist", time="15:00", day="tomorrow")
     assert result.data == {
-        "reminder": "call the dentist", "for": "nico", "time": "15:00",
+        "reminder": "call the dentist", "for": "morgan", "time": "15:00",
         "date": "Saturday 28 November", "day": "tomorrow", "list": "to do",
     }
     assert calls[0].data["due_datetime"] == "2026-11-28 15:00:00"
@@ -62,17 +62,17 @@ async def test_reminder(home: Home) -> None:
 
 
 async def test_leave_time(home: Home) -> None:
-    home.hass.states.async_set("input_datetime.leave_home_nico", CLEARED)
-    home.hass.states.async_set("input_number.morning_routine_nico", "40")
+    home.hass.states.async_set("input_datetime.leave_home_morgan", CLEARED)
+    home.hass.states.async_set("input_number.morning_routine_morgan", "40")
     api = await _api(home.hass)
     calls = async_mock_service(home.hass, "input_datetime", "set_datetime")
     result = await _call(api, "set_leave_time", time="7:45", day="monday")
     assert result.data == {
-        "person": "nico", "leave": "07:45", "date": "Monday 30 November", "day": "in 3 days",
+        "person": "morgan", "leave": "07:45", "date": "Monday 30 November", "day": "in 3 days",
         "reminders": "07:30 and 07:45", "get_up_by": "07:05", "routine_minutes": 40,
     }
     assert calls[0].data == {
-        "entity_id": "input_datetime.leave_home_nico", "datetime": "2026-11-30 07:45:00"
+        "entity_id": "input_datetime.leave_home_morgan", "datetime": "2026-11-30 07:45:00"
     }
     await _call(api, "set_leave_time", clear=True)
     assert calls[-1].data["datetime"] == CLEARED
@@ -114,12 +114,12 @@ async def test_calendar(home: Home) -> None:
 async def test_permanent_file(home: Home) -> None:
     api = await _api(home.hass)
     assert "still empty" in api.api_prompt and "Friday 27 November" in api.api_prompt
-    assert (await _call(api, "note_in_file", new_fact="Nico hates mushrooms")).data == {
-        "noted": "Nico hates mushrooms"
+    assert (await _call(api, "note_in_file", new_fact="Morgan hates mushrooms")).data == {
+        "noted": "Morgan hates mushrooms"
     }
     ctx = llm.LLMContext(platform="t", context=None, language="en", assistant="c", device_id=None)
     again = await llm.async_get_api(home.hass, DOMAIN, ctx)
-    assert "Nico hates mushrooms" in again.api_prompt
+    assert "Morgan hates mushrooms" in again.api_prompt
 
 
 async def test_volume_follows_the_sound(home: Home) -> None:
@@ -158,7 +158,7 @@ async def test_set_alarm(home: Home) -> None:
     clock = home.hass.config_entries.async_entries(DOMAIN)[0].runtime_data.alarms
     calls = async_mock_service(home.hass, "notify", "mobile_app_pixel_9a")
 
-    # Morning: the phone, with a backup in the room Nico is in.
+    # Morning: the phone, with a backup in the room Morgan is in.
     result = await _call(api, "set_alarm", time="7:30", label="Dentist")
     assert result.data["alarm"] == "07:30" and result.data["day"] == "tomorrow"
     assert "backup in the Bedroom" in result.data["rings"]

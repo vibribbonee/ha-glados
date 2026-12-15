@@ -116,8 +116,8 @@ async def test_left_on_with_a_switch_off_button(home: Home, freezer) -> None:
     reg = dr.async_get(hass)
     phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
     reg.async_update_device(phone, new_identifiers={("mobile_app", "pixel")})
-    attrs = hass.states.get("person.nico").attributes
-    hass.states.async_set("person.nico", "not_home", attrs)
+    attrs = hass.states.get("person.morgan").attributes
+    hass.states.async_set("person.morgan", "not_home", attrs)
     for s in hass.states.async_all("binary_sensor"):  # nobody seen anywhere
         if s.attributes.get("device_class") in ("occupancy", "presence"):
             hass.states.async_set(s.entity_id, "off", s.attributes)

@@ -8,6 +8,32 @@ const BLUE = "#2f8fd8";
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Home Assistant's own form (searchable entity pickers, the media browser, areas,
+// languages, times) is loaded by its config pages. A custom page asks for it the same
+// way; when it can't, the plain fields below are used instead.
+function loadHaForm() {
+  if (customElements.get("ha-form") && customElements.get("ha-selector")) return Promise.resolve(true);
+  const late = new Promise((done) => setTimeout(() => done(false), 6000));
+  return Promise.race([fetchHaForm(), late]);
+}
+
+async function fetchHaForm() {
+  try {
+    await customElements.whenDefined("partial-panel-resolver");
+    const resolver = document.createElement("partial-panel-resolver");
+    resolver.hass = { panels: [{ url_path: "tmp", component_name: "config" }] };
+    resolver._updateRoutes();
+    await resolver.routerOptions.routes.tmp.load();
+    await customElements.whenDefined("ha-panel-config");
+    const config = document.createElement("ha-panel-config");
+    await config.routerOptions.routes.automation.load();
+    await customElements.whenDefined("ha-form");
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
 const REASONS = {
   "quiet mode": "quiet mode was on",
   "": "",
@@ -76,8 +102,36 @@ class GladosPanel extends HTMLElement {
   }
 
   async _loadSettings() {
-    this._settings = await this._call({ type: "glados/settings" }, "");
+    const [settings, haForm] = await Promise.all([this._call({ type: "glados/settings" }, ""), loadHaForm()]);
+    this._settings = settings;
+    this._haForm = haForm;
+    this._formData = {};
+    for (const sec of settings?.sections || []) this._formData[sec.name] = { ...sec.data };
     this._render();
+  }
+
+  _mountForms() {
+    if (!this._haForm || !this._settings) return;
+    const choices = this._settings.choices || {};
+    for (const slot of this.shadowRoot.querySelectorAll("[data-haform]")) {
+      const sec = this._settings.sections.find((s) => s.name === slot.dataset.haform);
+      const labels = Object.fromEntries(sec.fields.map((f) => [f.key, f]));
+      const form = document.createElement("ha-form");
+      form.hass = this._hass;
+      form.schema = sec.schema;
+      form.data = this._formData[sec.name];
+      form.computeLabel = (item) => labels[item.name]?.label || item.name;
+      form.computeHelper = (item) => labels[item.name]?.help || "";
+      form.localizeValue = (key) => {
+        const [selector, , value] = key.split(".");
+        return choices[selector]?.options?.[value] || value;
+      };
+      form.addEventListener("value-changed", (ev) => {
+        this._formData[sec.name] = ev.detail.value;
+        form.data = ev.detail.value;
+      });
+      slot.replaceWith(form);
+    }
   }
 
   async _loadMarket(refresh = false) {
@@ -89,8 +143,11 @@ class GladosPanel extends HTMLElement {
   async _saveSection(form) {
     const name = form.dataset.section;
     const section = this._settings.sections.find((s) => s.name === name);
-    const values = {};
+    let values = {};
+    if (this._haForm) values = { ...this._formData[name] };
+    else
     for (const field of section.fields) {
+      if (this._haForm) break;
       const el = form.querySelector(`[name="${CSS.escape(field.key)}"]`);
       const many = form.querySelectorAll(`[data-many="${CSS.escape(field.key)}"]:checked`);
       if (field.kind === "boolean") values[field.key] = !!(el && el.checked);
@@ -105,6 +162,7 @@ class GladosPanel extends HTMLElement {
       "Saved. She restarts for a moment to use it.");
     this._render();
     if (saved) setTimeout(() => this._loadSettings(), 4000);
+
   }
 
   async _market_do(action, el) {
@@ -180,9 +238,9 @@ class GladosPanel extends HTMLElement {
     if (!s) return `<p class="empty">Loading her settings.</p>`;
     if (!s.loaded) return `<p class="empty">GLaDOS is not loaded.</p>`;
     return s.sections
-      .map((sec, i) => `<details ${i === 0 ? "open" : ""}><summary><span class="num">${String(i + 1).padStart(2, "0")}</span>${esc(sec.title)}</summary>
+      .map((sec, i) => `<details data-open="${esc(sec.name)}" ${(this._open ? this._open.has(sec.name) : i === 0) ? "open" : ""}><summary><span class="num">${String(i + 1).padStart(2, "0")}</span>${esc(sec.title)}</summary>
         ${sec.help ? `<p class="help section">${esc(sec.help)}</p>` : ""}
-        <form data-section="${esc(sec.name)}">${sec.fields.map((f) => this._field(f)).join("")}
+        <form data-section="${esc(sec.name)}">${this._haForm ? `<div data-haform="${esc(sec.name)}"></div>` : sec.fields.map((f) => this._field(f)).join("")}
         <div class="save"><button type="submit" ${this._busy ? "disabled" : ""}>Save ${esc(sec.title)}</button></div></form></details>`)
       .join("");
   }
@@ -377,6 +435,14 @@ class GladosPanel extends HTMLElement {
         if (this._tab === "settings" && !this._settings) this._loadSettings();
         if (this._tab === "modules" && !this._market) this._loadMarket();
         this._render();
+      })
+    );
+    this._mountForms();
+    this.shadowRoot.querySelectorAll("details[data-open]").forEach((el) =>
+      el.addEventListener("toggle", () => {
+        this._open = this._open || new Set(this._settings.sections.slice(0, 1).map((s) => s.name));
+        if (el.open) this._open.add(el.dataset.open);
+        else this._open.delete(el.dataset.open);
       })
     );
     this.shadowRoot.querySelectorAll("form[data-section]").forEach((form) =>

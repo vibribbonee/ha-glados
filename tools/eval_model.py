@@ -29,9 +29,9 @@ import probatio  # noqa: E402
 from custom_components.glados.llm_api import TOOLS  # noqa: E402
 from custom_components.glados.prompts import PERSONA  # noqa: E402
 
-HOUSE = """Today is Saturday 28 November, 21:10. Use these tools for reminders, leave times, the calendar and the permanent file. Dates and times come back already worked out: say them as given and never calculate one yourself. Report only what a tool returned; if it failed, say so. When told to be quiet, stop or shut up, answer in at most three words. Never end a reply with a question or an offer of more help. Their permanent file, everything you know about them: Nico hates mushrooms.
+HOUSE = """Today is Saturday 28 November, 21:10. Use these tools for reminders, leave times, the calendar and the permanent file. Dates and times come back already worked out: say them as given and never calculate one yourself. Report only what a tool returned; if it failed, say so. When told to be quiet, stop or shut up, answer in at most three words. Never end a reply with a question or an offer of more help. Their permanent file, everything you know about them: Morgan hates mushrooms.
 Live house at 21:10:
-- Nico: home, in the Bedroom; next alarm tomorrow at 07:30
+- Morgan: home, in the Bedroom; next alarm tomorrow at 07:30
 - Alex: away
 - Bedroom: 18 degrees, CO2 720 parts per million
 - Outside: partly cloudy, 2 degrees, wind 24 kilometres per hour
@@ -52,7 +52,7 @@ DEVICE_TOOLS = [
 # (request, expected tool or None, check on the arguments or the reply)
 CASES = [
     ("Remind me in 20 minutes to take the laundry out", "set_reminder",
-     lambda a: str(a.get("in_minutes")) == "20" and a.get("someone_else") in (None, "", "Nico", "nico")),
+     lambda a: str(a.get("in_minutes")) == "20" and a.get("someone_else") in (None, "", "Morgan", "morgan")),
     ("Remind Alex at 6 to feed the cat", "set_reminder", lambda a: "alex" in str(a.get("someone_else", "")).lower()),
     ("Remind me tomorrow at 3 in the afternoon to call the dentist", "set_reminder",
      lambda a: "15" in str(a.get("time", "")) and "tomorrow" in str(a.get("day", "")).lower()),
@@ -61,7 +61,7 @@ CASES = [
      and not a.get("someone_else")),
     ("I have to leave at 7:45 on Monday", "set_leave_time",
      lambda a: "7:45" in str(a.get("time", "")) and "monday" in str(a.get("day", "")).lower()
-     and a.get("someone_else") in (None, "", "Nico", "nico")),  # never someone who was not named
+     and a.get("someone_else") in (None, "", "Morgan", "morgan")),  # never someone who was not named
     ("Put the dentist on Tuesday at 14:30", "add_to_calendar",
      lambda a: "tuesday" in str(a.get("day", "")).lower() and "14:30" in str(a.get("time", ""))),
     ("What's on this week?", "upcoming_events", lambda a: True),
@@ -104,7 +104,7 @@ def tool_specs() -> list[dict]:
 
 
 def ask(url: str, model: str, text: str, tools: list[dict]) -> tuple[dict, float]:
-    system = PERSONA.format(where=" in Utrecht", people="The occupants are Alex and Nico. ",
+    system = PERSONA.format(where=" in Utrecht", people="The occupants are Alex and Morgan. ",
                             now="Saturday 28 November, 21:10") + "\n\n" + HOUSE
     body = {"model": model, "stream": False, "think": False, "tools": tools,
             "options": {"num_predict": 300, "num_ctx": 12288},

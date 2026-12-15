@@ -59,18 +59,18 @@ async def test_phone_that_will_not_last(home: Home, freezer) -> None:
     freezer.tick(timedelta(minutes=3))  # off the charger, not a flicker
     facts = await async_facts(hass, OPTIONS)
     assert "Nothing timed on the calendars tomorrow." in facts
-    assert "Nico has no alarm set, and none is needed." in facts
-    assert "Nico's phone is at 44 percent and not charging." in facts
+    assert "Morgan has no alarm set, and none is needed." in facts
+    assert "Morgan's phone is at 44 percent and not charging." in facts
 
 
 async def test_morning_leave_time(home: Home) -> None:
     hass = home.hass
     _calendar(hass, [])
-    hass.states.async_set("input_datetime.leave_home_nico", "2026-11-27 13:15:00",
+    hass.states.async_set("input_datetime.leave_home_morgan", "2026-11-27 13:15:00",
                           {"has_date": True, "has_time": True})
     facts = await async_facts(hass, OPTIONS, morning=True)
     assert facts.startswith("Today is Friday 27 November.")
-    assert "Nico leaves home today at 13:15, so up by 12:40." in facts
+    assert "Morgan leaves home today at 13:15, so up by 12:40." in facts
     assert "alarm" not in facts  # alarms are for bedtime
 
 

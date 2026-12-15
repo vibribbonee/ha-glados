@@ -25,6 +25,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
+from homeassistant.helpers import config_validation as cv
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
@@ -279,6 +280,16 @@ def _texts() -> dict[str, Any]:
     return json.loads((Path(__file__).parent / "translations" / "en.json").read_text(encoding="utf-8"))
 
 
+def _form(schema: vol.Schema) -> list[dict[str, Any]]:
+    """The schema as Home Assistant's frontend form wants it, the way flows send it."""
+    try:
+        import probatio
+        return probatio.to_field_list(schema, custom_serializer=cv.custom_serializer)
+    except (ImportError, AttributeError):  # older Home Assistant
+        import voluptuous_serialize
+        return voluptuous_serialize.convert(schema, custom_serializer=cv.custom_serializer)
+
+
 def settings_form(hass: HomeAssistant) -> dict[str, Any]:
     """Each section of her settings: its fields with their selector, value and words."""
     from .config_flow import SECTIONS, _fields, _section_values, pipeline_names, shown_degrees, tts_voices
@@ -309,9 +320,15 @@ def settings_form(hass: HomeAssistant) -> dict[str, Any]:
                           "config": config, "value": values.get(key),
                           "label": own.get("data", {}).get(key, key),
                           "help": own.get("data_description", {}).get(key, "")})
+        # The same form Configure shows: Home Assistant's own pickers draw it.
+        form = _form(vol.Schema(schema))
+        for field in form:
+            if field.get("name") in values:
+                field.pop("default", None)
         sections.append({"name": name, "title": own.get("name", name.title()),
-                         "help": own.get("description", ""), "fields": items})
-    return {"loaded": True, "sections": sections}
+                         "help": own.get("description", ""), "fields": items, "schema": form,
+                         "data": {k: v for k, v in values.items()}})
+    return {"loaded": True, "sections": sections, "choices": choices}
 
 
 def save_section(hass: HomeAssistant, name: str, values: dict[str, Any]) -> None:

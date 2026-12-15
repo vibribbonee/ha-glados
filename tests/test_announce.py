@@ -81,9 +81,9 @@ async def test_glados_voice_rewrites_and_chimes_in(home: Home) -> None:
         "custom_components.glados.announce.async_say",
         AsyncMock(side_effect=["Oh. You're here.", "How thrilling."]),
     ) as say:
-        result = await announcer.async_announce(AnnounceRequest(facts="Nico is home."))
+        result = await announcer.async_announce(AnnounceRequest(facts="Morgan is home."))
         assert result["speech"] == "Oh. You're here."
-        assert "The person in the room is nico." in say.call_args.kwargs["task"]
+        assert "The person in the room is morgan." in say.call_args.kwargs["task"]
         await announcer.async_announce(
             AnnounceRequest(facts="Warning.", voice="announcer", glados_after="Agree.")
         )

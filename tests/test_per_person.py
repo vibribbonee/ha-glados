@@ -27,19 +27,19 @@ async def test_each_person_their_own_bedtime(home: Home, freezer) -> None:
     entry, _ = await setup(hass, {"usual_bedtime": "23:00:00", "sleep_goal_hours": 8})
     reg = er.async_get(hass)
     goal = reg.async_get_entity_id("number", "glados", f"sleep_goal_{kim}")
-    usual = reg.async_get_entity_id("time", "glados", "usual_bedtime_person.nico")
+    usual = reg.async_get_entity_id("time", "glados", "usual_bedtime_person.morgan")
     assert goal and usual
     await hass.services.async_call("number", "set_value", {"entity_id": goal, "value": 9.5},
                                    blocking=True)
-    nico, kim_p = _person(hass, "person.nico"), _person(hass, kim)
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "23:00"
+    morgan, kim_p = _person(hass, "person.morgan"), _person(hass, kim)
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "23:00"
     assert bedtime_for(hass, entry.options, kim_p).bedtime.strftime("%H:%M") == "21:30"
 
-    # No alarm: the usual bedtime, Nico's own over the house's.
+    # No alarm: the usual bedtime, Morgan's own over the house's.
     hass.states.async_set("sensor.pixel_9a_next_alarm", "unavailable", {"device_class": "timestamp"})
     await hass.services.async_call("time", "set_value", {"entity_id": usual, "time": "00:45:00"},
                                    blocking=True)
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "00:45"
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "00:45"
 
 
 async def test_my_calendar_is_the_speakers(home: Home) -> None:
@@ -49,7 +49,7 @@ async def test_my_calendar_is_the_speakers(home: Home) -> None:
     hass.states.async_set("calendar.kim", "off", {"friendly_name": "Kim's calendar", **feats})
     kim = add_person(home, "kim", "Office")
     assert writable_calendars(hass, _person(hass, kim))[0] == "calendar.kim"
-    assert writable_calendars(hass, _person(hass, "person.nico"))[0] != "calendar.kim"
+    assert writable_calendars(hass, _person(hass, "person.morgan"))[0] != "calendar.kim"
 
 
 async def test_not_people(home: Home) -> None:
@@ -63,8 +63,8 @@ async def test_not_people(home: Home) -> None:
     hass.config_entries.async_update_entry(entry, options={
         **entry.options, "not_people": ["person.tablet"]})
     await hass.async_block_till_done()
-    assert {p.entity_id for p in real_people(hass)} == {"person.nico", "person.alex"}
-    assert "The occupants are Alex and Nico." in persona(hass)
+    assert {p.entity_id for p in real_people(hass)} == {"person.morgan", "person.alex"}
+    assert "The occupants are Alex and Morgan." in persona(hass)
     assert "- Alex: away" in house_state(hass)
     assert "Tablet" not in house_state(hass)
 
@@ -88,4 +88,4 @@ async def test_entities_of_someone_who_left_go(home: Home) -> None:
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.guest") is None
-    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.nico")
+    assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.morgan")

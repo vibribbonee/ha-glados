@@ -88,7 +88,7 @@ test_announcement:
 who:
   fields:
     person:
-      example: nico
+      example: morgan
       selector:
         text:
 remember:
@@ -125,7 +125,7 @@ briefing:
 greet:
   fields:
     person:
-      example: nico
+      example: morgan
       selector:
         text:
     area:

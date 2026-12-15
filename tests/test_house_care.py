@@ -70,8 +70,8 @@ async def test_away_shutdown(home: Home, freezer) -> None:
     off = async_mock_service(hass, "homeassistant", "turn_off")
     pushed = async_mock_service(hass, "notify", "send_message")
     safety = Safety(hass, entry.runtime_data)
-    attrs = hass.states.get("person.nico").attributes
-    hass.states.async_set("person.nico", "not_home", attrs)
+    attrs = hass.states.get("person.morgan").attributes
+    hass.states.async_set("person.morgan", "not_home", attrs)
     for s in hass.states.async_all("binary_sensor"):
         if s.attributes.get("device_class") in ("occupancy", "presence"):
             hass.states.async_set(s.entity_id, "off", s.attributes)
@@ -98,19 +98,19 @@ async def test_welcome_light_in_the_dark(home: Home, freezer) -> None:
                 supported_color_modes=["color_temp"])
     lit = async_mock_service(hass, "light", "turn_on")
     light = WelcomeLight(hass, entry.runtime_data)
-    attrs = hass.states.get("person.nico").attributes
+    attrs = hass.states.get("person.morgan").attributes
     await light.async_tick()
-    hass.states.async_set("person.nico", "not_home", attrs)
+    hass.states.async_set("person.morgan", "not_home", attrs)
     await light.async_tick()
     freezer.tick(timedelta(minutes=30))
     hass.states.async_set("sun.sun", "above_horizon")
-    hass.states.async_set("person.nico", "home", attrs)
+    hass.states.async_set("person.morgan", "home", attrs)
     assert await light.async_tick() == []  # daylight
-    hass.states.async_set("person.nico", "not_home", attrs)
+    hass.states.async_set("person.morgan", "not_home", attrs)
     await light.async_tick()
     freezer.tick(timedelta(minutes=30))
     hass.states.async_set("sun.sun", "below_horizon")
-    hass.states.async_set("person.nico", "home", attrs)
+    hass.states.async_set("person.morgan", "home", attrs)
     [done] = await light.async_tick()
     assert done["welcome_light"] == ["light.hall"]
     assert lit[-1].data == {"entity_id": "light.hall", "brightness_pct": 30,
@@ -157,11 +157,11 @@ async def test_welcome_light_waits_for_the_room(home: Home, freezer) -> None:
     hass.states.async_set("sun.sun", "below_horizon")
     lit = async_mock_service(hass, "light", "turn_on")
     light = WelcomeLight(hass, entry.runtime_data)
-    attrs = hass.states.get("person.nico").attributes
-    hass.states.async_set("person.nico", "not_home", attrs)
+    attrs = hass.states.get("person.morgan").attributes
+    hass.states.async_set("person.morgan", "not_home", attrs)
     await light.async_tick()
     freezer.tick(timedelta(minutes=30))
-    hass.states.async_set("person.nico", "home", attrs)
+    hass.states.async_set("person.morgan", "home", attrs)
     assert await light.async_tick() == [] and not lit  # still at the door
     hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
     [done] = await light.async_tick()
@@ -171,10 +171,10 @@ async def test_welcome_light_waits_for_the_room(home: Home, freezer) -> None:
     # Next time the main light is already on: left alone.
     lit.clear()
     hass.states.async_set("binary_sensor.bedroom_presence", "off", {"device_class": "presence"})
-    hass.states.async_set("person.nico", "not_home", attrs)
+    hass.states.async_set("person.morgan", "not_home", attrs)
     await light.async_tick()
     freezer.tick(timedelta(minutes=30))
-    hass.states.async_set("person.nico", "home", attrs)
+    hass.states.async_set("person.morgan", "home", attrs)
     hass.states.async_set("light.bedroom_main", "on")
     hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
     assert await light.async_tick() == [] and not lit
@@ -216,7 +216,7 @@ async def test_away_shutdown_in_two_steps(home: Home, freezer) -> None:
     off = async_mock_service(hass, "homeassistant", "turn_off")
     async_mock_service(hass, "notify", "send_message")
     safety = Safety(hass, entry.runtime_data)
-    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    hass.states.async_set("person.morgan", "not_home", hass.states.get("person.morgan").attributes)
     for s in hass.states.async_all("binary_sensor"):
         if s.attributes.get("device_class") in ("occupancy", "presence"):
             hass.states.async_set(s.entity_id, "off", s.attributes)
@@ -244,14 +244,14 @@ async def test_an_empty_bedroom_while_its_owner_is_out(home: Home, freezer) -> N
     off = async_mock_service(hass, "climate", "set_hvac_mode")
     pushed = async_mock_service(hass, "notify", "send_message")
     safety = Safety(hass, entry.runtime_data)
-    for night in range(3):  # three nights in the bedroom: it's nico's
+    for night in range(3):  # three nights in the bedroom: it's morgan's
         freezer.move_to(NOW.replace(hour=3) + timedelta(days=night))
         await safety.async_rooms_left(dt_util.now())
     freezer.move_to(NOW.replace(hour=10) + timedelta(days=3))
     home.entity("climate.bedroom_heater", "heat", area=home.bedroom)
     hass.states.async_set("person.alex", "home", {"friendly_name": "alex", "user_id": "user-alex"})
-    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
-    hass.states.async_set("sensor.nico_phone_area", "unknown")
+    hass.states.async_set("person.morgan", "not_home", hass.states.get("person.morgan").attributes)
+    hass.states.async_set("sensor.morgan_phone_area", "unknown")
     hass.states.async_set("binary_sensor.bedroom_presence", "off", {"device_class": "presence"})
     hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
     freezer.tick(timedelta(minutes=20))
@@ -270,7 +270,7 @@ async def test_no_owner_known_nothing_switched(home: Home, freezer) -> None:
     off = async_mock_service(hass, "climate", "set_hvac_mode")
     home.entity("climate.bedroom_heater", "heat", area=home.bedroom)
     hass.states.async_set("person.alex", "home", {"friendly_name": "alex", "user_id": "user-alex"})
-    hass.states.async_set("person.nico", "not_home", hass.states.get("person.nico").attributes)
+    hass.states.async_set("person.morgan", "not_home", hass.states.get("person.morgan").attributes)
     hass.states.async_set("binary_sensor.bedroom_presence", "off", {"device_class": "presence"})
     freezer.tick(timedelta(hours=2))
     assert await Safety(hass, entry.runtime_data).async_rooms_left(dt_util.now()) == [] and not off

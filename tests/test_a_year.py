@@ -70,7 +70,7 @@ def sun(day: date) -> tuple[float, float]:
 
 
 class Life:
-    """What Nico (and Alex) do on a given day."""
+    """What Morgan (and Alex) do on a given day."""
 
     def __init__(self, rng: random.Random) -> None:
         self.rng = rng
@@ -106,8 +106,8 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
     hass: HomeAssistant = home.hass
     rng = random.Random(42)
     freezer.move_to(START)
-    hass.states.async_set("person.nico", "home", {
-        **hass.states.get("person.nico").attributes, "birthday": BIRTHDAY.isoformat()})
+    hass.states.async_set("person.morgan", "home", {
+        **hass.states.get("person.morgan").attributes, "birthday": BIRTHDAY.isoformat()})
     add_person(home, "alex", "Office")
     phone = er.async_get(hass).async_get("device_tracker.pixel_9a").device_id
     home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
@@ -139,7 +139,7 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
                            "summary": HOLIDAYS[d]})
         if (d.month, d.day) == (BIRTHDAY.month, BIRTHDAY.day):
             events.append({"start": d.isoformat(), "end": (d + timedelta(days=1)).isoformat(),
-                           "summary": "Nico's birthday"})
+                           "summary": "Morgan's birthday"})
         if d.weekday() < 5 and rng.random() < 0.08:
             h = rng.choice([9, 11, 14, 16, 19])
             events.append({"start": at(d, h).isoformat(), "end": at(d, h + 1).isoformat(),
@@ -216,9 +216,9 @@ async def test_a_year(home: Home, freezer, caplog) -> None:  # noqa: C901 - a ye
                 hass.states.async_set("sun.sun", "above_horizon" if rise <= (h % 24) < setting else "below_horizon")
                 temp, cond = weather[d]
                 hass.states.async_set("weather.home", cond, {"temperature": temp})
-                attrs = hass.states.get("person.nico").attributes
-                hass.states.async_set("person.nico", "not_home" if away else "home", attrs)
-                hass.states.async_set("sensor.nico_phone_area", "" if away else "Bedroom")
+                attrs = hass.states.get("person.morgan").attributes
+                hass.states.async_set("person.morgan", "not_home" if away else "home", attrs)
+                hass.states.async_set("sensor.morgan_phone_area", "" if away else "Bedroom")
                 hass.states.async_set("binary_sensor.bedroom_presence", "off" if away else "on",
                                       {"device_class": "presence"})
                 # Alex: up 10:00 to 02:00, mostly in the office.

@@ -32,13 +32,13 @@ async def _bedtimes(home: Home, **options) -> tuple[Bedtimes, list]:
     return Bedtimes(hass, entry.runtime_data), async_mock_service(hass, "assist_satellite", "announce")
 
 
-def _nico(hass: HomeAssistant):
-    return next(p for p in all_people(hass) if p.entity_id == "person.nico")
+def _morgan(hass: HomeAssistant):
+    return next(p for p in all_people(hass) if p.entity_id == "person.morgan")
 
 
 async def test_from_the_morning_alarm(home: Home) -> None:
     await _bedtimes(home)
-    bt = bedtime_for(home.hass, {"sleep_goal_hours": 8, "minimum_sleep_hours": 6}, _nico(home.hass))
+    bt = bedtime_for(home.hass, {"sleep_goal_hours": 8, "minimum_sleep_hours": 6}, _morgan(home.hass))
     assert bt.bedtime == ALARM - timedelta(hours=8)  # 23:30
     assert bt.last_call == ALARM - timedelta(hours=6)  # 01:30
 
@@ -77,10 +77,10 @@ async def test_no_last_call_in_the_dark_or_in_bed(home: Home, freezer) -> None:
 async def test_usual_bedtime_without_an_alarm(home: Home) -> None:
     await _bedtimes(home)
     home.hass.states.async_set("sensor.pixel_9a_next_alarm", "unavailable")
-    bt = bedtime_for(home.hass, {"usual_bedtime": "00:15"}, _nico(home.hass))
+    bt = bedtime_for(home.hass, {"usual_bedtime": "00:15"}, _morgan(home.hass))
     assert bt.bedtime == (NOW + timedelta(days=1)).replace(hour=0, minute=15)
     assert bt.last_call is None
-    assert bedtime_for(home.hass, {}, _nico(home.hass)).bedtime is None
+    assert bedtime_for(home.hass, {}, _morgan(home.hass)).bedtime is None
 
 
 async def test_bedtime_sensors(home: Home) -> None:
@@ -89,4 +89,4 @@ async def test_bedtime_sensors(home: Home) -> None:
     from homeassistant.helpers import entity_registry as er
     ids = [e.entity_id for e in er.async_get(home.hass).entities.values()
            if e.platform == DOMAIN and e.domain == "sensor"]
-    assert any("bedtime_nico" in i for i in ids) and any("last_call_nico" in i for i in ids)
+    assert any("bedtime_morgan" in i for i in ids) and any("last_call_morgan" in i for i in ids)

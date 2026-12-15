@@ -31,17 +31,17 @@ async def test_a_two_am_habit_walks_back_15_minutes(home: Home, freezer) -> None
     hass.states.async_set("sensor.pixel_9a_next_alarm", alarm.isoformat(), {"device_class": "timestamp"})
     entry, _ = await setup(hass, {"sleep_goal_hours": 8, "minimum_sleep_hours": 5})
     memory = entry.runtime_data.memory
-    nico = _person(hass, "person.nico")
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "23:30"  # no log yet
+    morgan = _person(hass, "person.morgan")
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "23:30"  # no log yet
 
-    _nights(memory, "person.nico", 2, 0)  # down at 02:00, five nights
-    bt = bedtime_for(hass, entry.options, nico)
+    _nights(memory, "person.morgan", 2, 0)  # down at 02:00, five nights
+    bt = bedtime_for(hass, entry.options, morgan)
     assert bt.target.strftime("%H:%M") == "23:30"
     assert bt.bedtime.strftime("%H:%M") == "01:45"  # one step earlier than the habit
 
-    memory.forget("sleep log person.nico")
-    _nights(memory, "person.nico", 1, 45, count=7)  # kept it for a week
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "01:30"
+    memory.forget("sleep log person.morgan")
+    _nights(memory, "person.morgan", 1, 45, count=7)  # kept it for a week
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "01:30"
 
 
 async def test_never_before_the_real_bedtime_nor_past_last_call(home: Home, freezer) -> None:
@@ -51,14 +51,14 @@ async def test_never_before_the_real_bedtime_nor_past_last_call(home: Home, free
     hass.states.async_set("sensor.pixel_9a_next_alarm", alarm.isoformat(), {"device_class": "timestamp"})
     entry, _ = await setup(hass, {"sleep_goal_hours": 8, "minimum_sleep_hours": 6})
     memory = entry.runtime_data.memory
-    nico = _person(hass, "person.nico")
-    _nights(memory, "person.nico", 23, 0)  # already early: the real bedtime it is
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "23:30"
-    memory.forget("sleep log person.nico")
-    _nights(memory, "person.nico", 3, 0, count=7)  # very late: capped at last call 01:30
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "01:30"
+    morgan = _person(hass, "person.morgan")
+    _nights(memory, "person.morgan", 23, 0)  # already early: the real bedtime it is
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "23:30"
+    memory.forget("sleep log person.morgan")
+    _nights(memory, "person.morgan", 3, 0, count=7)  # very late: capped at last call 01:30
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "01:30"
     hass.config_entries.async_update_entry(entry, options={**entry.options, "bedtime_steps": False})
-    assert bedtime_for(hass, entry.options, nico).bedtime.strftime("%H:%M") == "23:30"
+    assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "23:30"
 
 
 async def test_each_person_their_own_log(home: Home, freezer) -> None:
@@ -67,9 +67,9 @@ async def test_each_person_their_own_log(home: Home, freezer) -> None:
     kim = add_person(home, "kim", "Office")
     entry, _ = await setup(hass, {"usual_bedtime": "23:00:00"})
     memory = entry.runtime_data.memory
-    _nights(memory, "person.nico", 2, 0)
+    _nights(memory, "person.morgan", 2, 0)
     _nights(memory, kim, 23, 0, sleep_hours=8)
-    assert bedtime_for(hass, entry.options, _person(hass, "person.nico")).bedtime.strftime("%H:%M") == "01:45"
+    assert bedtime_for(hass, entry.options, _person(hass, "person.morgan")).bedtime.strftime("%H:%M") == "01:45"
     assert bedtime_for(hass, entry.options, _person(hass, kim)).bedtime.strftime("%H:%M") == "23:00"
     assert week(memory, kim)["asleep"] == timedelta(hours=8)
 
@@ -83,14 +83,14 @@ async def test_the_morning_says_the_week(home: Home, freezer) -> None:
     hass.states.async_set("sensor.pixel_9a_next_alarm", alarm.isoformat(), {"device_class": "timestamp"})
     entry, _ = await setup(hass, {"sleep_goal_hours": 8})
     memory = entry.runtime_data.memory
-    _nights(memory, "person.nico", 2, 0, sleep_hours=6)
-    memory.set("asleep person.nico", "x")
-    memory._data["asleep person.nico"]["at"] = (NOW - timedelta(hours=6, minutes=30)).isoformat()
+    _nights(memory, "person.morgan", 2, 0, sleep_hours=6)
+    memory.set("asleep person.morgan", "x")
+    memory._data["asleep person.morgan"]["at"] = (NOW - timedelta(hours=6, minutes=30)).isoformat()
     hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
     from pytest_homeassistant_custom_component.common import async_mock_service
     async_mock_service(hass, "assist_satellite", "announce")
     with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Up.")):
-        result = await Mornings(hass, entry.runtime_data).async_greet(_person(hass, "person.nico"))
+        result = await Mornings(hass, entry.runtime_data).async_greet(_person(hass, "person.morgan"))
     assert "Your suspension lasted 6 hours and 30 minutes." in result["speech"]
     assert "Weekly average: 6 hours" in result["speech"]
     assert "Tonight's bedtime is 01:30. The target remains 23:30." in result["speech"]
@@ -113,8 +113,8 @@ async def test_sleep_sensor(home) -> None:
     memory = entry.runtime_data.memory
     for n in range(3):
         down = now - timedelta(days=n + 1, hours=8)
-        log_night(memory, "person.nico", down, down + timedelta(hours=7, minutes=30))
-    sensor = next(s for s in hass.states.async_all("sensor") if s.entity_id.startswith("sensor.glados_sleep_nico"))
+        log_night(memory, "person.morgan", down, down + timedelta(hours=7, minutes=30))
+    sensor = next(s for s in hass.states.async_all("sensor") if s.entity_id.startswith("sensor.glados_sleep_morgan"))
     # It refreshes every few minutes; force one now.
     from homeassistant.helpers import entity_platform
     ent = next(e for p in entity_platform.async_get_platforms(hass, DOMAIN) if p.domain == "sensor"

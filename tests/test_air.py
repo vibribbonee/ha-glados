@@ -84,7 +84,7 @@ async def test_glados_alone_carries_the_warning(home: Home) -> None:
 
 
 async def test_the_minute_check(home: Home, freezer) -> None:
-    # Bedroom at 1240 with Nico in it: one stale warning within a minute, then quiet.
+    # Bedroom at 1240 with Morgan in it: one stale warning within a minute, then quiet.
     await _watch(home.hass)
     calls = async_mock_service(home.hass, "assist_satellite", "announce")
     freezer.tick(timedelta(minutes=1, seconds=1))
@@ -133,7 +133,7 @@ async def test_window_in_an_empty_room(home: Home, freezer) -> None:
     freezer.tick(timedelta(minutes=25))
     rooms = {a: describe(home.hass, a) for a in (home.bedroom, home.office)}
     result = await watch.async_check_loose_windows(rooms)
-    # Said where Nico is, about the office, by GLaDOS herself.
+    # Said where Morgan is, about the office, by GLaDOS herself.
     assert result["spoken"] and result["area"] == home.bedroom
     assert "Office window has been open" in result["speech"] and "nobody" in result["speech"]
     assert calls[0].data["entity_id"] == "assist_satellite.puck_3"

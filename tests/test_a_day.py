@@ -53,20 +53,20 @@ async def test_a_whole_day(home: Home, freezer, caplog) -> None:
                        response={"calendar.personal": {"events": [
                            {"start": DAY.replace(hour=14).isoformat(),
                             "end": DAY.replace(hour=15).isoformat(), "summary": "Dentist"}]}})
-    hass.states.async_set("todo.nico_s_list", "1")
+    hass.states.async_set("todo.morgan_s_list", "1")
     async_mock_service(hass, "todo", "get_items", supports_response=SupportsResponse.ONLY,
-                       response={"todo.nico_s_list": {"items": [{
+                       response={"todo.morgan_s_list": {"items": [{
                            "uid": "r1", "summary": "Water the plants", "status": "needs_action",
                            "due": DAY.replace(hour=9).isoformat(),
                            "description": "Reminder set by voice"}]}})
     home.entity("switch.heater", "off", area=home.bedroom, labels={"glados_heating"},
                 friendly_name="Heater")
-    attrs = hass.states.get("person.nico").attributes
+    attrs = hass.states.get("person.morgan").attributes
     # The night: asleep on the charger, in bed, an alarm at 07:00, leaving at 13:00.
     hass.states.async_set("binary_sensor.bed_occupancy", "on", {"device_class": "occupancy"})
     hass.states.async_set("sensor.pixel_9a_next_alarm", DAY.replace(hour=7).isoformat(),
                           {"device_class": "timestamp"})
-    hass.states.async_set("input_datetime.leave_home_nico",
+    hass.states.async_set("input_datetime.leave_home_morgan",
                           DAY.replace(hour=13).strftime("%Y-%m-%d %H:%M:%S"))
 
     events = {
@@ -76,8 +76,8 @@ async def test_a_whole_day(home: Home, freezer, caplog) -> None:
             "sensor.bedroom_co2", "1600", {"device_class": "carbon_dioxide"}),
         DAY.replace(hour=11, minute=40): lambda: hass.states.async_set(
             "sensor.bedroom_co2", "700", {"device_class": "carbon_dioxide"}),
-        DAY.replace(hour=13, minute=5): lambda: hass.states.async_set("person.nico", "not_home", attrs),
-        DAY.replace(hour=17): lambda: hass.states.async_set("person.nico", "home", attrs),
+        DAY.replace(hour=13, minute=5): lambda: hass.states.async_set("person.morgan", "not_home", attrs),
+        DAY.replace(hour=17): lambda: hass.states.async_set("person.morgan", "home", attrs),
         DAY.replace(hour=19): lambda: hass.states.async_set(
             "sensor.bedroom_temperature", "14.5", {"device_class": "temperature"}),
     }

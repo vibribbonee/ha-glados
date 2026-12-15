@@ -197,7 +197,7 @@ def persona(hass: HomeAssistant, home_town: str = "", options: dict | None = Non
     """Her full character, with this home's town, people and time."""
     from .people import real_people  # people imports nothing from here
 
-    def label(p) -> str:  # "Nico (he/him)" with a profile's pronouns
+    def label(p) -> str:  # "Morgan (he/him)" with a profile's pronouns
         state = hass.states.get(p.entity_id)
         shown = state.attributes.get("pronouns") if state else None
         if not shown and p.pronouns:

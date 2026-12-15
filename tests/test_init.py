@@ -34,17 +34,17 @@ async def test_services(home: Home) -> None:
     assert (await _call(hass, "clean_text", text="It is -3°C"))["text"] == "It is minus 3 degrees"
 
     ctx = await _call(hass, "room_context")
-    assert ctx["area"] == home.bedroom and ctx["people"] == ["nico"]
+    assert ctx["area"] == home.bedroom and ctx["people"] == ["morgan"]
 
     who = await _call(hass, "who", person="")
-    assert who["name"] == "nico" and who["area"] == home.bedroom
+    assert who["name"] == "morgan" and who["area"] == home.bedroom
     assert who["phones"] == ["notify.pixel_9a"] and who["list"] == "todo.to_do"
     assert (await _call(hass, "who", person="Kim")) == {"found": False}
 
     await hass.services.async_call(
-        DOMAIN, "remember", {"key": "greeted person.nico", "value": "yes"}, blocking=True
+        DOMAIN, "remember", {"key": "greeted person.morgan", "value": "yes"}, blocking=True
     )
-    recall = await _call(hass, "recall", key="greeted person.nico")
+    recall = await _call(hass, "recall", key="greeted person.morgan")
     assert recall["value"] == "yes" and recall["today"]
 
     assert await hass.config_entries.async_unload(entry.entry_id)
