@@ -305,3 +305,54 @@ async def test_lights_off_after_the_phone_goes_on_its_charger(home: Home, freeze
     assert len(asked) == 1  # a no is remembered
     learning.set_sequence("light.bedroom_main", True, [{"entity_id": "switch.camera", "action": "on"}])
     assert [h for h in learning.overview() if h["kind"] == "after_charger"][0]["auto"]
+
+
+async def test_her_sense_of_your_week(home: Home, freezer) -> None:
+    """Out at about ten past eight on four Mondays: on the fifth, the heads-up before it."""
+    from custom_components.glados.rhythm import Rhythm, usual_leave
+    hass = home.hass
+    entry, run = await setup(hass, {})
+    rhythm = Rhythm(hass, entry.runtime_data)
+    rhythm.start()
+    said = []
+
+    async def announce(req):
+        if "usually leave" in req.facts:
+            said.append(req)
+        return {"spoken": True}
+
+    entry.runtime_data.announcer.async_announce = announce
+    attrs = hass.states.get("person.nico").attributes
+    monday = (NOW - timedelta(days=NOW.weekday())).replace(hour=8, minute=0) + timedelta(weeks=1)
+    for week, minute in enumerate((8, 12, 10, 14)):
+        freezer.move_to(monday + timedelta(weeks=week, minutes=minute))
+        hass.states.async_set("person.nico", "not_home", attrs)
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=11))
+        await rhythm.async_tick()
+        freezer.move_to(monday + timedelta(weeks=week, hours=10))
+        hass.states.async_set("person.nico", "home", attrs)
+        await hass.async_block_till_done()
+    fifth = monday + timedelta(weeks=4)
+    person = Person("person.nico", "nico", "home")
+    assert usual_leave(entry.runtime_data.memory, person, fifth).strftime("%H:%M") == "08:11"
+    assert usual_leave(entry.runtime_data.memory, person, fifth + timedelta(days=1)) is None  # Tuesday
+    freezer.move_to(fifth - timedelta(minutes=12))
+    await rhythm.async_tick()
+    assert not said
+    freezer.move_to(fifth - timedelta(minutes=3))
+    await rhythm.async_tick()
+    assert len(said) == 1 and "usually leave at 08:11" in said[0].facts
+    await rhythm.async_tick()
+    assert len(said) == 1  # once
+    # Home all morning: a day off. Next week she says it again; twice in a row, it rests.
+    for week in (0, 1):
+        freezer.move_to(fifth.replace(hour=10) + timedelta(weeks=week))
+        await rhythm.async_tick()
+        if week == 0:
+            freezer.move_to(fifth - timedelta(minutes=3) + timedelta(weeks=1))
+            await rhythm.async_tick()
+            assert len(said) == 2
+    freezer.move_to(fifth - timedelta(minutes=3) + timedelta(weeks=2))
+    await rhythm.async_tick()
+    assert len(said) == 2

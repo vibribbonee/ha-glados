@@ -50,6 +50,7 @@ from .bedtime import Bedtimes
 from .learning import Learning
 from .openings import Openings
 from .plants import Plants
+from .rhythm import Rhythm
 from .character import Character
 from .morning import Mornings
 from .ducking import Ducking
@@ -259,6 +260,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     heart.add("her own initiative", Character(hass, run).async_tick)
     run.learning = Learning(hass, run)
     heart.add("habits", run.learning.async_tick)
+    rhythm = Rhythm(hass, run)
+    heart.add("usual leave", rhythm.async_tick)
+    entry.async_on_unload(rhythm.start())
     entry.async_on_unload(run.learning.start())
     heart.add("doors", Openings(hass, run).async_tick)
     heart.add("batteries", Batteries(hass, run).async_tick)

@@ -118,6 +118,7 @@ CONF_EVENT_LEAD = "event_heads_up_minutes"  # before a calendar event; 0: only i
 CONF_EVENT_TRAVEL = "event_travel_minutes"  # more for an event elsewhere
 CONF_TOMORROW_AT_BEDTIME = "tomorrow_at_bedtime"  # tomorrow's appointments in the bedtime nudge
 CONF_LEAVE_HEADS_UP = "leave_heads_up_minutes"  # 0: only "leave now"
+CONF_RHYTHM = "usual_leave"  # a heads-up before the time someone usually leaves
 CONF_REMINDERS = "reminders"  # say due reminders (and keep the night's)
 CONF_ALARM_BACKUP = "alarm_backup_minutes"  # a phone alarm not dismissed by then rings the room
 CONF_COLD_OUTSIDE = "cold_outside_below"  # degrees: an open window counts as wasteful
@@ -175,6 +176,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_REMINDERS: True,
     CONF_BEDTIME_SENSOR: "",
     CONF_LEAVE_HEADS_UP: 15,
+    CONF_RHYTHM: True,
     CONF_MORNING: True,
     CONF_WELCOME: True,
     CONF_APPLIANCES: True,

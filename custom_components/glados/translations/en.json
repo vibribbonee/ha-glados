@@ -211,7 +211,8 @@
               "tomorrow_at_bedtime": "Tomorrow at bedtime",
               "welcome_home": "Welcome home",
               "welcome_light": "Welcome light",
-              "appliance_notices": "Appliance notices"
+              "appliance_notices": "Appliance notices",
+              "usual_leave": "Heads-up at your usual leave time"
             },
             "data_description": {
               "reminders": "To-dos with a due time on each person's own list and the shared To-do list, said in their room when due, or sent to their phone. What comes due while they sleep goes to the phone and is also said after they wake. Turn off if an automation already does this.",
@@ -223,7 +224,8 @@
               "tomorrow_at_bedtime": "The \"bedtime in an hour\" nudge names tomorrow's appointments from their own and the shared calendars. Off: only events that ask, with \"remind night before\" in their title or description.",
               "welcome_home": "Coming home after at least an hour away: how long they were gone, the reminders that came due while they were out, and what is still on or open.",
               "welcome_light": "Coming home after dark: lights labelled glados_welcome that are off go on at this brightness, warm, in the room they arrive in or else all of them. 0: off.",
-              "appliance_notices": "Label a power sensor glados_appliance (a washing machine's smart plug, say). When it has run for ten minutes and then goes idle, she says the cycle is done, with how long it took."
+              "appliance_notices": "Label a power sensor glados_appliance (a washing machine's smart plug, say). When it has run for ten minutes and then goes idle, she says the cycle is done, with how long it took.",
+              "usual_leave": "She notes when each of you leaves in the morning. Leave at about the same time on the same weekday a few weeks running, and on that day she gives the heads-up before it, without a leave time set. Spoken only, never on a holiday, and it rests if you keep staying home."
             }
           },
           "nights": {

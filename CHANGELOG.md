@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+
+### Added
+- **She knows when you usually leave.** She notes when each of you goes out in the morning. Leave at about the same time on the same weekday a few weeks running, and on that day the Announcer gives the heads-up before it, in your room, with the temperature outside, without any leave time set. Only spoken, never pushed; nothing on a holiday. A leave time you set yourself wins. Stay home when she expected you to go, twice in a row, and it rests; a new job teaches her the new time by itself. Setting: Heads-up at your usual leave time.
+
+
 ## 0.32.0
 
 ### Added

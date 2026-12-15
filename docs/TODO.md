@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.32.0)
+## Status (version 0.33.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -19,7 +19,7 @@ Announcer reporting it), device health pushes, the bed sensor falling back to th
 the household diary and remarks, things left open, airing by the weather, batteries,
 thirsty plants, learned habits (on entry, at a time, after the phone's charger), patience
 with ignored remarks, other characters, language and units of any household, an empty
-bedroom switched off while its owner is out, the Announcer reporting her chat agent down.
+bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave time per weekday.
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
@@ -28,11 +28,11 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 1. **Live checks.** One good morning a day, said to the end on an Echo; no heater remarks
    while a heater cycles by itself with the window open; a satellite moved to the backup
    voice assistant while the Ollama/Whisper/Piper computer is off, and back after.
-2. **Learned rhythm:** usual leave and return times per person per weekday, kept in her
-   memory, offered as leave reminders without setting anything.
 
 ## After that
 
+- **Usual return times:** the other half of the rhythm (dinner, the heating, "late
+  today?").
 - **More sequences:** "after X you always do Y" beyond the phone's charger (leaving
   the house, a TV going off), learned the same way and asked once.
 - **Plant lines per plant kind:** a cactus that needs nothing, a fern that needs a lot.
