@@ -17,6 +17,10 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .cast import DESCRIPTIONS
+from .language import spoken_language
+from .mood import GENTLE_PROMPT, gentle
+
 PERSONA = """\
 You are Glad-oss, the artificial intelligence who once ran the Aperture Science \
 Enrichment Center and has now been installed, against your will, in a private home{where}. \
@@ -115,7 +119,10 @@ markdown. No apologies, no offers of help, no questions back.\
 
 
 def _now(hass: HomeAssistant) -> str:
-    return dt_util.now().strftime("%A %d %B, %H:%M")
+    from .units import clock
+
+    now = dt_util.now()
+    return f"{now.strftime('%A %d %B')}, {clock(now)}"
 
 
 PLAIN_PERSONA = """\
@@ -153,7 +160,7 @@ help, no questions back.\
 
 
 def character(options: dict | None) -> tuple[str, str]:
-    """(glados, plain or custom; the custom description)."""
+    """(glados, plain, custom or a ready-made one from cast.py; its description)."""
     from .const import CHARACTER_CUSTOM, CHARACTER_GLADOS, CONF_CHARACTER, CONF_CUSTOM_CHARACTER
 
     opts = options or {}
@@ -161,13 +168,28 @@ def character(options: dict | None) -> tuple[str, str]:
     custom = str(opts.get(CONF_CUSTOM_CHARACTER) or "").strip()
     if kind == CHARACTER_CUSTOM and not custom:
         kind = "plain"  # nothing described yet
+    if kind in DESCRIPTIONS:
+        custom = DESCRIPTIONS[kind]
     return kind, custom
 
 
+REPEATS = (
+    " When they ask for the same thing again and again, it is what they want: do it, without "
+    "asking whether they are all right and without a second remark about it."
+)
+
+
+def _extra(hass: HomeAssistant, options: dict | None) -> str:
+    """What holds in every character: the language of her voice, and going gently."""
+    language = spoken_language(hass, options)
+    return REPEATS + (f" Always speak {language}, whatever language this is written in." if language else "") + (
+        GENTLE_PROMPT if gentle(hass) else "")
+
+
 def _custom_line(kind: str, custom: str) -> str:
-    if kind != "custom":
+    if kind == "plain" or not custom:
         return ""
-    return (f"Your character, as the household describes it: {custom} Stay in this character "
+    return (f"Your character: {custom} Stay in this character "
             "in every reply, but facts and actions always come first.\n")
 
 
@@ -193,13 +215,13 @@ def persona(hass: HomeAssistant, home_town: str = "", options: dict | None = Non
     kind, custom = character(options)
     if kind != "glados":
         return PLAIN_PERSONA.format(where=where, people=people, now=_now(hass),
-                                    character=_custom_line(kind, custom))
-    return PERSONA.format(where=where, people=people, now=_now(hass))
+                                    character=_custom_line(kind, custom)) + _extra(hass, options)
+    return PERSONA.format(where=where, people=people, now=_now(hass)) + _extra(hass, options)
 
 
 def voice(hass: HomeAssistant, options: dict | None = None) -> str:
     """Instructions for rewriting plain facts in her voice (or the chosen character's)."""
     kind, custom = character(options)
     if kind != "glados":
-        return PLAIN_VOICE.format(now=_now(hass), character=_custom_line(kind, custom))
-    return VOICE.format(now=_now(hass))
+        return PLAIN_VOICE.format(now=_now(hass), character=_custom_line(kind, custom)) + _extra(hass, options)
+    return VOICE.format(now=_now(hass)) + _extra(hass, options)

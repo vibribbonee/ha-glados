@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.30.0)
+## Status (version 0.31.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -15,7 +15,10 @@ the day, quiet while someone sleeps, the Announcer, Character (GLaDOS, plain, cu
 her tools (weather, search, news, media, music, find and ring, labels, alarms, calendar,
 volume, broadcast, …), the brain set-up at install, backup chat agents and the offline
 fallback, satellites moved to a working voice assistant when part of theirs is down (and the
-Announcer reporting it), device health pushes, the bed sensor falling back to the phone.
+Announcer reporting it), device health pushes, the bed sensor falling back to the phone,
+the household diary and remarks, things left open, airing by the weather, batteries,
+thirsty plants, learned habits (on entry, at a time, after the phone's charger), patience
+with ignored remarks, other characters, language and units of any household.
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
@@ -32,6 +35,10 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
    (he answers the request, but doesn't report it, or her return).
 
 ## After that
+
+- **More sequences:** "after X you always do Y" beyond the phone's charger (leaving
+  the house, a TV going off), learned the same way and asked once.
+- **Plant lines per plant kind:** a cactus that needs nothing, a fern that needs a lot.
 
 - **On a call:** a phone or VoIP call-state sensor pauses the music in that room and keeps
   her quiet; resume after.

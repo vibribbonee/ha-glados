@@ -43,8 +43,11 @@ VOICE_ANNOUNCER = "announcer"
 # Options. Every one may be empty, so any home can start with only a chat agent.
 CONF_CHAT_AGENT = "chat_agent"  # answers when you talk to her
 CONF_PERSONALITY = "personality"  # send her persona as an extra system prompt
-CONF_CHARACTER = "character"  # glados, plain or custom
+CONF_CHARACTER = "character"  # glados, ship, butler, plain or custom
 CONF_CUSTOM_CHARACTER = "custom_character"  # the custom personality, in your words
+CONF_TEASING = "teasing"  # auto, full or gentle
+CONF_LANGUAGE = "language"  # the language she speaks; empty: that of her voice
+CONF_CLOCK = "clock"  # auto, 24 or 12
 CONF_ANNOUNCER = "announcer"  # the facility Announcer reads facts; off: the main character does
 CHARACTER_GLADOS, CHARACTER_PLAIN, CHARACTER_CUSTOM = "glados", "plain", "custom"
 CONF_HOME_TOWN = "home_town"
@@ -97,6 +100,14 @@ CONF_WARM_ABOVE = "warm_above"
 CONF_SETTLED = "settled_minutes"  # in the room this long: not just passing through
 CONF_NOTICES = "facility_notices"
 CONF_IDLE = "idle_remarks"
+CONF_HOUSEHOLD = "household_remarks"  # about who is home, the seasons, the months
+CONF_TALKATIVE = "talkative"  # rare, normal or chatty
+CONF_OPENINGS = "open_doors"  # a fridge, an outside door, rain or heat coming in
+CONF_BATTERIES = "low_batteries"  # a push, twice at most per battery
+CONF_PLANTS = "plants"  # thirsty plants
+CONF_LEARN = "learn_habits"  # offer what someone always does, then ask to take it over
+CONF_PANEL = "panel"  # her page in the sidebar, for administrators
+CONF_TALK_BACK = "talk_back"  # listen for an answer after such a remark
 CONF_APPLIANCES = "appliance_notices"  # "the washing machine is done"
 CONF_WELCOME = "welcome_home"  # coming home: what you missed
 CONF_MORNING = "morning_greeting"  # wake-up greeting, birthday, how long they slept
@@ -116,6 +127,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_PERSONALITY: True,
     CONF_CHARACTER: "glados",
     CONF_CUSTOM_CHARACTER: "",
+    CONF_TEASING: "auto",
+    CONF_LANGUAGE: "",
+    CONF_CLOCK: "auto",
     CONF_ANNOUNCER: True,
     CONF_HOME_TOWN: "",
     CONF_VOICE_AGENT: "",
@@ -170,6 +184,14 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_SETTLED: 10,
     CONF_NOTICES: True,
     CONF_IDLE: True,
+    CONF_HOUSEHOLD: True,
+    CONF_TALKATIVE: "normal",
+    CONF_TALK_BACK: False,
+    CONF_PANEL: True,
+    CONF_OPENINGS: True,
+    CONF_BATTERIES: True,
+    CONF_LEARN: True,
+    CONF_PLANTS: True,
     CONF_BEDTIME: True,
     CONF_SLEEP_GOAL: 8,
     CONF_MIN_SLEEP: 6,
@@ -197,6 +219,8 @@ LABEL_BEDROOM = "glados_bedroom"  # on an area: a bedroom, whatever its name
 LABEL_APPLIANCE = "glados_appliance"  # a power sensor: say when its cycle is done
 LABEL_LEFT_ON = "glados_left_on"  # should not stay on when everyone leaves or sleeps
 LABEL_WELCOME = "glados_welcome"  # a light that goes on dim when someone comes home in the dark
+LABEL_DOOR = "glados_door"  # a door to outside, whatever its name
+LABEL_IGNORE = "glados_ignore"  # she leaves this one alone: no remarks, no learning
 LABEL_FIRE_RISK = "glados_fire_risk"  # dangerous when left on too long: a soldering iron
 
 # Device classes that mean someone is in a room

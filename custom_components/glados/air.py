@@ -44,6 +44,7 @@ from .people import people_home
 from .registry import area_name, area_of
 from .rooms import RoomContext, describe
 from .setpieces import (
+    airing_line,
     heat_leak_line,
     heat_off_line,
     CO2_STALE,
@@ -55,12 +56,15 @@ from .setpieces import (
     window_lines,
 )
 
+from .airing import advise, minutes_for
+from .units import degrees, spoken_degrees
 if TYPE_CHECKING:
     from . import GladosData
 
 CHECK_EVERY = timedelta(minutes=1)
 FRESH_BELOW = CO2_STALE - 150  # hysteresis: back to fine only well below stale
-WINDOW_AFTER = timedelta(minutes=20)
+WINDOW_AFTER, WINDOW_AT_LEAST = timedelta(minutes=20), timedelta(minutes=10)
+SHORT_BELOW = 12.0  # Celsius outside: say how long is enough
 _RANK = {"fine": 0, "stale": 1, "critical": 2}
 
 
@@ -210,7 +214,21 @@ class AirWatch:
             return None
         if (settle := memory.age(f"settle {area}")) is not None and settle < SETTLE:
             return None  # just said good morning here: the air can wait a few minutes
-        req = co2_request(style, area, room, ppm, reminder=is_reminder)
+        advice = advise(self.hass, ctx.outside if ctx else None, ctx.temperature if ctx else None)
+        out = spoken_degrees(ctx.outside) if ctx is not None and ctx.outside is not None else ""
+        if advice.why_not in ("smog", "storm"):
+            if is_reminder:
+                return None  # nothing they can do about it now
+            line = airing_line(advice.why_not, advice.minutes, out, room, ppm)
+            req = AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER, area=area)
+        else:
+            req = co2_request(style, area, room, ppm, reminder=is_reminder)
+            if out and (advice.why_not == "heat" or ctx.outside < SHORT_BELOW) and not is_reminder:
+                # In the cold, minutes do it: say how many, so it is not left open.
+                tip = airing_line("heat" if advice.why_not else "short", advice.minutes, out)
+                req.facts = type(req.facts)(f"{req.facts} {tip}")
+                if req.voice == VOICE_GLADOS:
+                    req.glados_line = req.facts
         req.chatter = is_reminder  # the first warning matters; a repeat can wait for the sleeper
         result = await self.data.announcer.async_announce(req)
         if result.get("spoken"):
@@ -224,7 +242,7 @@ class AirWatch:
         if not self._cold(ctx.outside) or not ctx.open_windows:
             return None
         announcer, glados = window_lines(
-            "fresh", style, room=area_name(self.hass, ctx.area), out=ctx.outside or 0
+            "fresh", style, room=area_name(self.hass, ctx.area), out=degrees(ctx.outside or 0)
         )
         result = await self.data.announcer.async_announce(
             _request(style, announcer, glados, ctx.area)
@@ -244,7 +262,10 @@ class AirWatch:
         state = self.hass.states.get(entity_id)
         if state is None or state.state != STATE_ON:
             return None
-        if dt_util.utcnow() - _open_since(state) < WINDOW_AFTER:
+        # Twice the time it takes to air the room: ten minutes in a frost, twenty at eight degrees.
+        outside = describe(self.hass, None).outside
+        patient = min(WINDOW_AFTER, max(WINDOW_AT_LEAST, 2 * timedelta(minutes=minutes_for(outside))))
+        if dt_util.utcnow() - _open_since(state) < patient:
             return None
         if self.data.memory.get(f"window {entity_id}") == _open_since(state).isoformat():
             return None
@@ -273,7 +294,7 @@ class AirWatch:
                 continue
             announcer, glados = window_lines(
                 "open", self.style, window=state.name, room=area_name(self.hass, ctx.area),
-                minutes=self._minutes(state), out=ctx.outside or 0,
+                minutes=self._minutes(state), out=degrees(ctx.outside or 0),
             )
             result = await self.data.announcer.async_announce(
                 _request(self.style, announcer, glados, ctx.area)
@@ -312,7 +333,8 @@ class AirWatch:
             return None
         device = self.hass.states.get(running[0])
         line = heat_leak_line(kind, _short(device.name if device else "heater"),
-                              _short(ctx.open_windows[0]), ctx.outside)
+                              _short(ctx.open_windows[0]),
+                              degrees(ctx.outside) if ctx.outside is not None else None)
         # Someone just did this, so they are awake and nearby: the speaking
         # schedule does not apply, the sleep and quiet rules do.
         return await self.data.announcer.async_announce(AnnounceRequest(
@@ -387,7 +409,7 @@ class AirWatch:
             announcer, glados = window_lines(
                 "empty", self.style, window=state.name,
                 room=area_name(self.hass, area) if area else "",
-                minutes=self._minutes(state), out=outside or 0,
+                minutes=self._minutes(state), out=degrees(outside or 0),
             )
             result = await self.data.announcer.async_announce(
                 _request(self.style, announcer, glados, None)

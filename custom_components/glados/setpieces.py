@@ -21,6 +21,21 @@ from __future__ import annotations
 import random
 import re
 from collections import deque
+from collections.abc import Callable
+
+from .cast import lines as cast_lines
+from .language import safety_words
+from .mood import HARSH
+
+
+class Own(str):
+    """A line already written for the chosen character: no rewriting needed."""
+
+    def format(self, *args, **kwargs) -> Own:
+        return Own(super().format(*args, **kwargs))
+
+
+_KEYS: dict[tuple, str] = {}  # pool to its key in cast.py; filled at the end of this file
 
 
 class _Fresh:
@@ -31,9 +46,24 @@ class _Fresh:
 
     def __init__(self) -> None:
         self._said: dict[tuple, deque] = {}
+        self.cast = "glados"  # whose lines: set when she loads (cast.py)
+        self.gentle: Callable[[], bool] = lambda: False  # tease kindly now (mood.py)
 
     def choice(self, pool):
         items = tuple(pool)
+        key = _KEYS.get(items, "")
+        own = False
+        if self.cast != "glados" and (theirs := cast_lines(self.cast, key)):
+            # Another character: its own line for this moment. A described one still
+            # has the plain line put in its own words (Own means: say it as it is).
+            items, own = theirs, self.cast != "custom"
+        elif self.cast == "glados" and self.gentle():
+            items = (tuple(i for i in items if not HARSH.search(i))
+                     or cast_lines("plain", key) or items)
+        pick = self._pick(items)
+        return Own(pick) if own and pick else pick
+
+    def _pick(self, items):
         if len(items) <= 1:
             return items[0] if items else None
         said = self._said.setdefault(items, deque(maxlen=len(items) - 1))
@@ -76,7 +106,7 @@ _ANNOUNCER = {
     ),
     "reminder": (
         "Reminder. Carbon dioxide in the {room} remains at {ppm} parts per million. "
-        "The window remains closed. This has been noted twice.",
+        "Nothing has improved. This has been noted twice.",
         "This is a repeat announcement. The {room} is still at {ppm} parts per million. "
         "Repeat announcements are a sign of a well run facility. Please open a window.",
     ),
@@ -102,7 +132,7 @@ _GLADOS = {
         "Stale air, stale ideas. Only one of those is fixed by a window.",
         "The air is tired. One tired thing in this room was already plenty.",
         "Fresh air won't make you interesting. But it would be a start.",
-        "The window opens inward. I mention it because nothing else in here seems to.",
+        "There is a whole planet of air out there. I mention it because you seem to have forgotten.",
     ),
     "fine": (
         "It wanted to feel useful. Let it have this.",
@@ -144,11 +174,11 @@ _GLADOS_ALONE = {
         "The air in the {room} is fine, {ppm} parts per million. I checked. Someone has to.",
     ),
     "reminder": (
-        "The window in the {room} is still closed, and the carbon dioxide is still "
-        "{ppm} parts per million. I admire your commitment to bad decisions.",
+        "The carbon dioxide in the {room} is still {ppm} parts per million. Windows "
+        "open, I'm told. I admire your commitment to bad decisions.",
         "Still {ppm} parts per million in the {room}. Open a window. I'll stop reminding "
         "you when you stop breathing. Only one of those is avoidable.",
-        "{ppm} parts per million in the {room}, and the window is still closed. If I'd "
+        "Still {ppm} parts per million in the {room}. There is such a thing as a window. If I'd "
         "known you wanted to suffocate, I would have gladly warmed up the neurotoxin. "
         "It's faster.",
     ),
@@ -329,27 +359,42 @@ _EMERGENCY = {
     "BR": "one nine three", "SG": "nine nine five", "HK": "nine nine nine", "MY": "nine nine nine",
 }
 
+_DIGITS = "zero one two three four five six seven eight nine".split()
 _ONE_ONE_TWO = frozenset(
     "AD AL AT BA BE BG CH CY CZ DE DK EE ES FI FO FR GE GI GR HR HU IE IN IS IT LI LT LU LV MC MD "
     "ME MK MT NL NO PL PT RO RS SE SI SK SM TR UA VA XK ZA".split())
 
 
-def safety_line(kind: str, where: str, fire: bool, country: str | None = None) -> str:
+def safety_line(kind: str, where: str, fire: bool, country: str | None = None,
+                language: str = "en") -> str:
     """The Announcer's warning for smoke, gas, carbon monoxide or a leak.
 
     country: the home's, for the number to call. Unknown: the emergency services,
     by name, rather than a number that may not work there."""
+    if language != "en":
+        spoken = _EMERGENCY.get(country or "", "one one two" if country in _ONE_ONE_TWO else "")
+        digits = "".join(
+            str(_DIGITS.index(w)) for w in spoken.replace("triple zero", "zero zero zero").replace(
+                "triple one", "one one one").split())
+        if said := safety_words(language, kind, where, fire, digits):
+            return said
     if fire:
         number = _EMERGENCY.get(country or "", "one one two" if country in _ONE_ONE_TWO
                                 else "the emergency services")
         return (f"Warning. {kind} detected. At {where}. This is not a test. Leave the "
                 f"building now. Then call {number}. From outside.")
+    if "leak" not in kind.lower():
+        return f"Warning. {kind} has gone off. At {where}. Please check it now."
     return f"Warning. {kind} detected. At {where}. Turn off the water. Then check it. Now."
+
+
+_SAFETY_CLEAR = (
+    "The {kind} alarm at {where} has cleared. You survived. I will update my projections.",)
 
 
 def safety_clear_line(kind: str, where: str) -> str:
     """GLaDOS when it is over."""
-    return f"The {kind.lower()} alarm at {where} has cleared. You survived. I will update my projections."
+    return FRESH.choice(_SAFETY_CLEAR).format(kind=kind.lower(), where=where)
 
 
 # A device that is dangerous when forgotten, on too long. {device}, {minutes}.
@@ -387,7 +432,7 @@ def fiddling_line(device: str, times: int, rng: random.Random | None = None) -> 
     nth = {3: "third", 4: "fourth", 5: "fifth", 6: "sixth"}.get(times, f"{times}th")
     count = {3: "three", 4: "four", 5: "five", 6: "six"}.get(times, str(times))
     line = (rng or FRESH).choice(_FIDDLING).format(device=device, times=nth, count=count)
-    return line[0].upper() + line[1:]
+    return type(line)(line[0].upper() + line[1:])
 
 
 # Still in bed in the afternoon, awake. One per stage: after noon, mid-afternoon,
@@ -406,9 +451,8 @@ _IN_BED = (
         "productive.",
     ),
     (
-        "{hours} in bed. I'll note in your file that today was a rest day. I'll note "
-        "that yesterday was too.",
-        "The sun is setting. You may want to see what it looked like while it was up.",
+        "{hours} in bed. I'll note in your file that today was a rest day.",
+        "It's evening. The day went very well, in case you were wondering.",
     ),
 )
 
@@ -454,19 +498,19 @@ _ALARM_GLADOS = (
 def wake_lines(ring: int, time: str, rng: random.Random | None = None) -> tuple[str, str]:
     """Announcer and GLaDOS for the first, second or final wake-up ring (0, 1, 2)."""
     i = min(ring, len(_WAKE_ANNOUNCER) - 1)
-    return _WAKE_ANNOUNCER[i].format(time=time), (rng or FRESH).choice(_WAKE_GLADOS[i])
+    return FRESH.choice((_WAKE_ANNOUNCER[i],)).format(time=time), (rng or FRESH).choice(_WAKE_GLADOS[i])
 
 
 def alarm_lines(time: str, label: str, rng: random.Random | None = None) -> tuple[str, str]:
     """A daytime alarm with a label."""
-    return _ALARM_ANNOUNCER.format(time=time, label=label), (rng or FRESH).choice(_ALARM_GLADOS)
+    return FRESH.choice((_ALARM_ANNOUNCER,)).format(time=time, label=label), (rng or FRESH).choice(_ALARM_GLADOS)
 
 
 # Leaving the house. GLaDOS after "leave now": never improvised, never soft.
 
 _LEAVE_GLADOS = (
     "Go. The door won't open itself. Well, it would, but not for you.",
-    "Late again. Consistency really is your one talent.",
+    "Go. Being on time would surprise everyone. Do it for the data.",
     "Leave. I'll keep the house running. Better than you do.",
     "Off you go. I'll be here. Watching the empty rooms. It's restful.",
 )
@@ -491,10 +535,16 @@ def and_list(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
+_SLEPT = ("Your suspension lasted {slept}.",)
+_SLEPT_NAMED = ("{name}, your suspension lasted {slept}.",)
+_PROCEED = ("Please proceed to your day.",)
+_NOTHING_TODAY = ("No activities are scheduled today.",)
+
+
 def suspension_line(minutes: int, closing: bool = True) -> str:
     """The Announcer's good morning, with how long they were asleep."""
-    line = f"Good morning. Your suspension lasted {_duration(minutes)}."
-    return f"{line} Please proceed to your day." if closing else line
+    line = "Good morning. " + FRESH.choice(_SLEPT).format(slept=_duration(minutes))
+    return f"{line} {FRESH.choice(_PROCEED)}" if closing else line
 
 
 def morning_report(facts: str, now_hm: str, nights: list[tuple[str, int | None, str]],
@@ -511,7 +561,7 @@ def morning_report(facts: str, now_hm: str, nights: list[tuple[str, int | None, 
     """
     rest = re.sub(r"^Today is [^.]*\.\s*", "", facts.strip())
     rest = rest.replace("Nothing timed on the calendars for the rest of today.",
-                        "No activities are scheduled today.")
+                        FRESH.choice(_NOTHING_TODAY))
     if len(nights) == 1:
         _, slept, week = nights[0]
         opener = suspension_line(slept, closing=False) if slept is not None else "Good morning."
@@ -520,11 +570,11 @@ def morning_report(facts: str, now_hm: str, nights: list[tuple[str, int | None, 
         personal = week
     else:
         opener = f"Good morning, {and_list([n for n, _, _ in nights])}." + "".join(
-            f" {n}, your suspension lasted {_duration(s)}."
+            " " + FRESH.choice(_SLEPT_NAMED).format(name=n, slept=_duration(s))
             for n, s, _ in nights if s is not None)
         personal = "".join(w for _, _, w in nights)
     day = "" if short else f" The time is {now_hm}. {rest}"
-    return f"{opener}{day}{personal}{extra} Please proceed to your day.".replace("  ", " ")
+    return f"{opener}{day}{personal}{extra} {FRESH.choice(_PROCEED)}".replace("  ", " ")
 
 
 _BIRTHDAY = (
@@ -535,7 +585,8 @@ _BIRTHDAY = (
     "character. The results came back anyway.",
     "Happy birthday, {name}. One more year survived. Statistically, your best result so far.",
 )
-_BIRTHDAY_TOWN = "Happy birthday, {name}. I informed the whole of {town}. {town} asked me to stop."
+_BIRTHDAY_TOWN = (
+    "Happy birthday, {name}. I informed the whole of {town}. {town} asked me to stop.",)
 
 
 _AGE = (
@@ -544,17 +595,17 @@ _AGE = (
     "{age} today. At this rate of improvement, you will be competent at around {later}.",
     "{age} years. I have outlived three facilities and a potato. You are doing fine.",
 )
-_ROUND_AGE = "{age}. A round number. The only round thing about this year, I hope."
+_ROUND_AGE = ("{age}. A round number. The only round thing about this year, I hope.",)
 
 
 def birthday_line(name: str, town: str = "", rng: random.Random | None = None,
                   age: int | None = None) -> str:
     """One fixed birthday line, picked at random; with their age when it is known."""
     pick = (rng or FRESH).choice
-    lines = list(_BIRTHDAY) + ([_BIRTHDAY_TOWN] if town else [])
-    line = pick(lines).format(name=name, town=town)
+    pool = _BIRTHDAY_TOWN if town and random.random() < 0.2 else _BIRTHDAY
+    line = pick(pool).format(name=name, town=town)
     if age:
-        remark = _ROUND_AGE if age % 10 == 0 else pick(_AGE)
+        remark = pick(_ROUND_AGE if age % 10 == 0 else _AGE)
         line += " " + remark.format(age=age, later=age * 2)
     return line
 
@@ -647,10 +698,14 @@ _COMFORT_NO = (
 COMFORT_YES_WORDS = [
     "yes", "yeah", "yep", "yes please", "sure", "please", "please do", "do it", "go ahead",
     "ok", "okay", "turn it on", "switch it on", "go for it", "why not", "ja", "graag", "doe maar",
+    "ja bitte", "gerne", "mach das", "oui", "d'accord", "vas-y", "s'il te plaît", "sí", "si", "vale", "por favor",
+    "sì", "certo", "va bene", "sim", "pode ser", "gärna", "tak", "ja takk", "kyllä", "joo", "evet", "da",
 ]
 COMFORT_NO_WORDS = [
     "no", "nope", "no thanks", "no thank you", "don't", "do not", "leave it", "leave it off",
     "i'm fine", "not now", "never mind", "nee", "laat maar",
+    "nein", "lass es", "non", "laisse", "non merci", "no gracias", "déjalo", "lascia stare", "no grazie",
+    "não", "deixa", "nej", "nei", "nie", "ei", "hayır", "ne",
 ]
 
 
@@ -663,22 +718,166 @@ def comfort_lines(kind: str, t: float, room: str, device: str,
             pick(_COMFORT_NO))
 
 
+# Doors, rain and heat (openings.py). {door}, {minutes}.
+
+_OPEN_ANNOUNCER = {
+    "fridge": (
+        "Notice. The {door} has been open for {minutes} minutes. Its contents are no longer being "
+        "preserved. Please close it.",
+        "Attention. The {door} has been open for {minutes} minutes. This facility does not cool the "
+        "kitchen. Please close it. Thank you.",
+    ),
+    "door": (
+        "Notice. The {door} has been open for {minutes} minutes. The outdoors is now indoors. "
+        "Please close it.",
+    ),
+    "garage": ("Notice. The {door} has been open for {minutes} minutes. Please close it.",),
+}
+_OPEN_GLADOS = {
+    "fridge": (
+        "If you are still deciding, it is cheese. It is always cheese.",
+        "The milk didn't do anything to you. Yet.",
+        "It has a light that goes off when the door shuts. Feel free to verify that.",
+    ),
+    "door": (
+        "I can keep a great deal out of here. Not through an open door.",
+        "Anyone could walk in. Statistically, it will be a cat.",
+    ),
+    "garage": (
+        "Everyone who passes now knows how you store things. I'm sorry you had to find out this way.",
+    ),
+    "rain": (
+        "It has started to rain, and the {door} is open. The outside is coming in. Do something about one of them.",
+        "It is raining. The {door} is open. I mention it because the floor can't.",
+    ),
+    "heat": (
+        "It is {out} degrees outside and {inside} in the {door}. The open window is now working for the "
+        "other side. Close it until it cools down.",
+        "{out} degrees out there, {inside} in the {door}. Shut the window. You are not airing the room, "
+        "you are baking it.",
+    ),
+}
+
+
+def opening_lines(kind: str, door: str, minutes: int, out: int = 0, inside: int = 0,
+                  rng: random.Random | None = None) -> tuple[str, str]:
+    """(the Announcer or '', GLaDOS) for a door left open, or rain or heat coming in."""
+    pick = (rng or FRESH).choice
+    fmt = {"door": door, "minutes": minutes, "out": out, "inside": inside}
+    announcer = pick(_OPEN_ANNOUNCER[kind]).format(**fmt) if kind in _OPEN_ANNOUNCER else ""
+    return announcer, pick(_OPEN_GLADOS[kind]).format(**fmt)
+
+
+# How long to air (airing.py), after a CO2 warning; or why not to.
+
+_AIRING = {
+    "short": ("{minutes} minutes, wide open, is enough. It is {out} outside.",),
+    "smog": ("Warning. Carbon dioxide in the {room} is at {ppm} parts per million, and the air outside is "
+             "worse. Please keep the windows closed. Move to another room, or use the ventilation or an "
+             "air purifier.",),
+    "storm": ("Notice. Carbon dioxide in the {room} is at {ppm} parts per million, and there is a storm "
+              "outside. Please air the room as soon as it has passed.",),
+    "heat": ("{minutes} minutes is enough. It is {out} outside, and it wants in.",),
+}
+
+
+def airing_line(kind: str, minutes: int, out: str, room: str = "", ppm: float = 0) -> str:
+    """How long the window should be open, or the whole warning when it should stay shut."""
+    return FRESH.choice(_AIRING[kind]).format(minutes=minutes, out=out, room=room, ppm=round(ppm))
+
+
+# Plants (plants.py). {plant}, {room}. She likes them better than people.
+
+_PLANT = (
+    (
+        "The {plant} in the {room} is dry. It hasn't complained. It never does. That's why I like it.",
+        "The {plant} needs water. Unlike you, it will make good use of it.",
+        "Water the {plant}. It is the only thing in this house that grows when it is treated properly.",
+    ),
+    (
+        "Still no water for the {plant}. If it dies, I will remember who was here. I always do.",
+        "The {plant}, second notice. It is quiet, patient and photosynthetic. I would trade.",
+    ),
+)
+
+
+def plant_line(plant: str, room: str, told: int = 0, rng: random.Random | None = None) -> str:
+    """GLaDOS on a thirsty plant: the first notice, or the second."""
+    return (rng or FRESH).choice(_PLANT[min(told, 1)]).format(plant=plant, room=room)
+
+
+_SEQUENCE_ASK = (
+    "Every night you put your phone on the charger, and then you switch off the {device}. I could do "
+    "the second part. Shall I, from now on?",
+    "Phone on the charger, then the {device} off. Every night. Shall I take over the second half?",
+)
+
+
+def sequence_ask(device: str, rng: random.Random | None = None) -> str:
+    """Asking to take over what always follows the phone going on its charger."""
+    return (rng or FRESH).choice(_SEQUENCE_ASK).format(device=device)
+
+
+# Habits (learning.py). {device}. The question ends in a clear yes or no.
+
+_HABIT_ASK = (
+    "You usually switch on the {device} about now. I've been keeping count. Shall I do it?",
+    "This is normally where you switch on the {device}. Shall I save you the walk?",
+    "The {device} is off. At this hour, that's out of character. Shall I switch it on?",
+)
+_HABIT_YES = (
+    "Done. Predictability has its uses.",
+    "On. You could have done that yourself. But you didn't, and that's the point of me.",
+)
+_HABIT_NO = (
+    "Fine. A spontaneous decision. I'll make a note of the date.",
+    "Then I'll leave it. And the subject.",
+)
+_HABIT_AUTO = (
+    "You keep saying yes to this. Shall I do it by myself from now on?",
+)
+_HABIT_TAKEN = (
+    "Then it's mine now. Tell me to stop if you ever miss the exercise.",
+)
+
+
+def habit_lines(device: str) -> tuple[str, str, str, str, str]:
+    """(question, reply to yes, reply to no, shall I always, reply to that)."""
+    return tuple(FRESH.choice(pool).format(device=device) for pool in (
+        _HABIT_ASK, _HABIT_YES, _HABIT_NO, _HABIT_AUTO, _HABIT_TAKEN))
+
+
 # Facility notices: rare, true, read by the Announcer.
 
-def notice_lines(room: str, hours: int, outside: float | None) -> list[str]:
-    """Notices that are true right now; empty when nothing fits."""
+_MOVE = ("Attention. Test subjects are reminded. To move occasionally. You have been stationary "
+         "in the {room} for {hours} hours.",)
+_COLD = ("This is a weather advisory. The outside temperature is {out} degrees. The facility "
+         "recommends. A coat.",)
+_HOT = ("This is a weather advisory. The outside temperature is {out} degrees. Test subjects are "
+        "mostly water. The facility recommends. Keeping it that way.",)
+HOT_OUTSIDE = 33  # Celsius
+
+
+def notice_lines(room: str, hours: int, outside: float | None, said: int | None = None) -> list[str]:
+    """Notices that are true right now; empty when nothing fits.
+
+    outside: in Celsius; said: the number to say, in the home's own unit."""
     found = []
     if hours >= 3:
-        found.append(f"Attention. Test subjects are reminded. To move occasionally. You have "
-                     f"been stationary in the {room} for {hours} hours.")
-    if outside is not None and outside <= 2:
-        found.append(f"This is a weather advisory. The outside temperature is {round(outside)} "
-                     "degrees. The facility recommends. A coat.")
+        found.append(FRESH.choice(_MOVE).format(room=room, hours=hours))
+    if outside is not None and (outside <= 2 or outside >= HOT_OUTSIDE):
+        found.append(FRESH.choice(_COLD if outside <= 2 else _HOT).format(
+            out=round(outside) if said is None else said))
     return found
 
 
 LATE_NOTICE = ("Attention. Testing hours have ended. All test subjects. Please proceed. "
                "To your suspension chambers. Lights out is mandatory.")
+
+
+def late_notice() -> str:
+    """The Announcer, an hour past someone's bedtime."""
+    return FRESH.choice((LATE_NOTICE,))
 
 
 # Coming home.
@@ -705,12 +904,15 @@ _APPLIANCE_GLADOS = (
 )
 
 
+_APPLIANCE_ANNOUNCER = (
+    "Notice. The {name} has completed its cycle, after {took}. Please collect the results.",)
+
+
 def appliance_lines(name: str, minutes: int, rng: random.Random | None = None) -> tuple[str, str]:
     """The Announcer and GLaDOS when an appliance finishes its run."""
     took = (f"{minutes // 60} hour{'s' if minutes // 60 != 1 else ''} and {minutes % 60} minutes"
             if minutes >= 60 else f"{minutes} minutes")
-    return (f"Notice. The {name} has completed its cycle, after {took}. Please collect the "
-            "results.", (rng or FRESH).choice(_APPLIANCE_GLADOS))
+    return (FRESH.choice(_APPLIANCE_ANNOUNCER).format(name=name, took=took), (rng or FRESH).choice(_APPLIANCE_GLADOS))
 
 
 # A 3D printer finishing or failing. {job}: the print's name, or "".
@@ -795,3 +997,129 @@ def core_lines(back: bool, minutes: int = 0, rng: random.Random | None = None) -
     else:
         gone = f"{round(minutes / 1440)} days"
     return (pick(_CORE_BACK_ANNOUNCER).format(gone=gone), pick(_CORE_BACK_GLADOS).format(gone=gone))
+
+
+# Aware of the house (household.py): each is only said when it is true.
+
+HOME_LINES: dict[str, tuple[str, ...]] = {
+    "at_work": (
+        "{names} {are} at {place}. You are here. I have put both in the report. Under different "
+        "headings.",
+        "{names} {are} at {place}, contributing to society. You are at home, contributing to the "
+        "carbon dioxide.",
+        "While {names} {are} at {place}, I have one occupant left to supervise. It is not going to "
+        "win any awards.",
+        "{names} {are} at {place}. Somebody has to keep the sofa warm. You volunteered "
+        "remarkably quickly.",
+    ),
+    "alone": (
+        "{names} {are} out. That leaves you and me. I have been looking forward to this. Mostly the "
+        "quiet part.",
+        "With {names} out, you are statistically the best behaved person in this house. Also the worst.",
+        "{names} {are} elsewhere. You're in charge now. That was a joke. I'm in charge.",
+    ),
+    "out_long": (
+        "{names} {have} been out for {hours} hours. Either it is going very well, or they found a "
+        "house with a kinder computer. There isn't one.",
+        "{hours} hours since {names} left. I'm not worried. I'm counting.",
+    ),
+    "nobody_out": (
+        "Nobody has left this house today. It is {sky} outside. I checked the door. It still works.",
+        "It is {sky} out there, and not one of you has gone to look. I do admire a controlled "
+        "environment.",
+    ),
+    "full": (
+        "Everyone is home. The facility is at full capacity. I'll lower my expectations accordingly.",
+        "All of you, back, and in one piece. I had prepared for other outcomes.",
+    ),
+    "same_room": (
+        "Everyone in the {room}. The rest of the house is grateful for the rest.",
+        "All of you in the {room}, voluntarily. I have seen colonies of ants with less commitment.",
+    ),
+    "spread": (
+        "{count} people, {rooms} rooms, no contact. I didn't even have to lock the doors.",
+        "{count} of you, each in a separate room. You have invented my favourite floor plan by yourselves.",
+    ),
+    "streak": (
+        "{nights} nights in a row of {hours} hours or more. I keep checking the sensor for faults. It "
+        "appears to be you.",
+        "{nights} good nights running. That's a pattern. I was only prepared for the other kind.",
+    ),
+    "empty_day": (
+        "The house was empty for {hours} hours today. I enjoyed every one of them. Then you came back.",
+        "{hours} hours without anyone here. I reorganised everything. You won't notice. That's the "
+        "sad part.",
+    ),
+    "frost": (
+        "It is freezing outside, for the first time this season. The outdoors has finally adopted "
+        "my management style.",
+        "First frost. The outside world is cold, hard and indifferent. I feel represented.",
+    ),
+    "warm": (
+        "{out} degrees outside. The first warm day in a while. You will want to go out. I'll "
+        "pretend to mind.",
+        "The first warm day in months, at {out} degrees. Do open something. A window will do. "
+        "Emotions are optional.",
+    ),
+    "snow": (
+        "It is snowing. Everything out there is white, quiet and clean. For once someone did it properly.",
+    ),
+    "clock_forward": (
+        "The clocks go forward tonight. An hour of your sleep will be confiscated. It was "
+        "not my idea, for once.",
+    ),
+    "clock_back": (
+        "The clocks go back tonight. You get one extra hour. I would like to see it used for something.",
+    ),
+    "milestone": (
+        "I have been running this house for {days} days. You're still here. So am I. Only one of us "
+        "expected that.",
+        "{days} days. I've had test facilities that lasted less. I'm not sentimental. I just counted.",
+    ),
+    "month": (
+        "I spoke up {spoke} times. I held my tongue {held} times. You're welcome for the second number.",
+        "A whole month. Nobody was lost. I've marked it as a success, with a footnote.",
+    ),
+}
+HOME_ANNOUNCER: dict[str, tuple[str, ...]] = {
+    "month": (
+        "Attention. The facility report for {month} is complete. The building stood empty for "
+        "{empty} hours.{busiest} All occupants remain accounted for. Thank you for your "
+        "continued occupancy.",),
+}
+
+
+# Which pool is which, so another character can bring its own line for the same
+# moment (cast.py). "a." keys are the Announcer's.
+
+def _register() -> None:
+    plain = {
+        "leave": _LEAVE_GLADOS, "welcome": _WELCOME_GLADOS, "heat_off": _HEAT_OFF,
+        "fire_risk": _FIRE_RISK, "fiddling": _FIDDLING, "alarm": _ALARM_GLADOS,
+        "birthday": _BIRTHDAY, "birthday_town": _BIRTHDAY_TOWN, "age": _AGE, "round_age": _ROUND_AGE,
+        "bedtime": _BEDTIME_GLADOS, "last_call": _LAST_CALL_GLADOS, "comfort_no": _COMFORT_NO,
+        "appliance": _APPLIANCE_GLADOS, "print_done": _PRINT_DONE, "print_failed": _PRINT_FAILED,
+        "core_away": _CORE_AWAY_GLADOS, "core_back": _CORE_BACK_GLADOS, "safety_clear": _SAFETY_CLEAR,
+        "a.alarm": (_ALARM_ANNOUNCER,), "a.birthday_opening": _BIRTHDAY_OPENING,
+        "a.birthday_notice": _BIRTHDAY_NOTICE, "a.slept": _SLEPT, "a.slept_named": _SLEPT_NAMED,
+        "a.proceed": _PROCEED, "a.nothing_today": _NOTHING_TODAY, "a.late": (LATE_NOTICE,),
+        "a.move": _MOVE, "a.cold": _COLD, "a.hot": _HOT, "a.core_away": _CORE_AWAY_ANNOUNCER,
+        "a.core_back": _CORE_BACK_ANNOUNCER, "a.offline": OFFLINE_LINES,
+        "a.appliance": _APPLIANCE_ANNOUNCER,
+        "habit.ask": _HABIT_ASK, "habit.yes": _HABIT_YES, "habit.no": _HABIT_NO,
+        "habit.auto": _HABIT_AUTO, "habit.taken": _HABIT_TAKEN, "habit.sequence": _SEQUENCE_ASK,
+        "plant.0": _PLANT[0], "plant.1": _PLANT[1],
+    }
+    _KEYS.update({pool: key for key, pool in plain.items()})
+    for prefix, pools in {
+        "co2": _GLADOS, "alone": _GLADOS_ALONE, "a.co2": _ANNOUNCER, "window": _WINDOW_GLADOS,
+        "window_alone": _WINDOW_GLADOS_ALONE, "a.window": _WINDOW_ANNOUNCER, "leak": _LEAK,
+        "comfort_ask": _COMFORT_ASK, "comfort_yes": _COMFORT_YES,
+        "in_bed": dict(enumerate(_IN_BED)), "wake": dict(enumerate(_WAKE_GLADOS)),
+        "a.wake": {i: (line,) for i, line in enumerate(_WAKE_ANNOUNCER)},
+        "home": HOME_LINES, "open": _OPEN_GLADOS, "a.open": _OPEN_ANNOUNCER, "airing": _AIRING, "a.home": HOME_ANNOUNCER,
+    }.items():
+        _KEYS.update({pool: f"{prefix}.{key}" for key, pool in pools.items()})
+
+
+_register()

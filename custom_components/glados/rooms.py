@@ -42,6 +42,7 @@ from .people import (
 )
 from .registry import area_entities, area_name, area_of, label_entities
 
+from .units import clock, state_celsius, weather_celsius
 _BED = re.compile(BED_PATTERN)
 _BEDROOM = re.compile(BEDROOM_NAME_PATTERN, re.IGNORECASE)
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
@@ -74,7 +75,7 @@ class RoomContext:
     quiet: list[str] = field(default_factory=list)
     watching: list[str] = field(default_factory=list)
     may_speak: bool = False
-    temperature: float | None = None
+    temperature: float | None = None  # Celsius, as is outside; see units.py
     co2: float | None = None
     humidity: float | None = None
     windows: list[str] = field(default_factory=list)
@@ -106,6 +107,13 @@ def _number(state: State | None) -> float | None:
         return float(state.state)
     except (TypeError, ValueError):
         return None
+
+
+def _reading(state: State | None) -> float | None:
+    """A sensor's number; a temperature in Celsius, whatever the home uses."""
+    if state is not None and _device_class(state) == "temperature":
+        return state_celsius(state)
+    return _number(state)
 
 
 def _pick_room(hass: HomeAssistant) -> str:
@@ -142,7 +150,7 @@ _ROOM_RANGE = {"temperature": (0, 40), "humidity": (1, 100), "carbon_dioxide": (
 def is_room_sensor(hass: HomeAssistant, state: State) -> bool:
     """A room's own temperature, humidity or CO2 reading, in range; not a device's insides."""
     limits = _ROOM_RANGE.get(_device_class(state))
-    value = _number(state)
+    value = _reading(state)
     if limits is None or value is None or not limits[0] <= value <= limits[1]:
         return False
     entry = er.async_get(hass).async_get(state.entity_id)
@@ -162,7 +170,7 @@ def _sensor_value(
         if not entity_id.startswith("sensor."):
             continue
         state = hass.states.get(entity_id)
-        if not state or _device_class(state) != device_class or (value := _number(state)) is None:
+        if not state or _device_class(state) != device_class or (value := _reading(state)) is None:
             continue
         if entity_id in preferred:
             labelled.append(value)
@@ -198,7 +206,7 @@ def _before_alarm(
         and dt_util.as_local(at).date() == now.date()
         and dt_util.as_local(at).hour < MORNING_ENDS_HOUR
     ]
-    return min(today).strftime("%H:%M") if today else ""
+    return clock(min(today)) if today else ""
 
 
 DARK_LUX = 15
@@ -351,10 +359,7 @@ def describe(
         key=lambda s: s.entity_id not in glados,
     )
     if weather:
-        try:
-            ctx.outside = float(weather[0].attributes.get("temperature"))
-        except (TypeError, ValueError):
-            ctx.outside = None
+        ctx.outside = weather_celsius(weather[0])
 
     # Heaters and coolers: climate devices in the room, then labelled entities
     heaters: list[str] = []

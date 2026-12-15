@@ -14,17 +14,21 @@ from homeassistant.util import dt as dt_util
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_TIME = re.compile(r"^(\d{1,2})[:.h]?(\d{2})?")
+_TIME = re.compile(r"^(\d{1,2})[:.h]?(\d{2})?(?::\d{2})?\s*(?:([ap])\.?\s?m\b)?", re.I)
 
 
 def parse_time(value: str | time | None) -> time | None:
-    """A time of day from 15:00, 15.00, 1500, 9 or a time object."""
+    """A time of day from 15:00, 15.00, 1500, 9, 3 pm, 7:30 AM or a time object."""
     if isinstance(value, time):
         return value
     match = _TIME.match((value or "").strip())
     if not match:
         return None
     hour, minute = int(match.group(1)), int(match.group(2) or 0)
+    if half := (match.group(3) or "").lower():
+        if not 1 <= hour <= 12:
+            return time(hour, minute) if hour < 24 and minute < 60 else None  # "15:00 pm"
+        hour = hour % 12 + (12 if half == "p" else 0)
     if hour > 23 or minute > 59:
         return None
     return time(hour, minute)

@@ -28,6 +28,7 @@ from .briefing import _forecast, _weather_line
 from .dates import coming_day
 from .const import CONF_SEARCH_AGENT
 from .registry import area_of, device_of
+from .units import degrees
 
 PAUSED_KEY = "paused {}"
 OFFERED_KEY = "ring offered {}"
@@ -38,7 +39,7 @@ _PLAYING = ("playing", "buffering")
 
 def _tip(f: dict[str, Any]) -> str:
     """One practical thing to wear or carry."""
-    high = float(f.get("temperature") or 10)
+    high = float(f["temperature"]) if f.get("temperature") is not None else 15.0
     condition = str(f.get("condition", ""))
     rain = float(f.get("precipitation") or 0)
     if condition.startswith("snowy"):
@@ -219,9 +220,11 @@ def _tools():
                 return _error("No forecast: there is no weather entity, or it has none.")
             line = _weather_line(f, args["day"], f.get("_wind_unit", "km/h"))
             low = f.get("templow")
-            data = {"weather": line, "tip": _tip(f), "high": round(float(f["temperature"]))}
+            data = {"weather": line, "tip": _tip(f), }
+            if f.get("temperature") is not None:
+                data["high"] = degrees(float(f["temperature"]))
             if low is not None:
-                data["low"] = round(float(low))
+                data["low"] = degrees(float(low))
             return llm.ToolResult(data=data)
 
     class SearchWeb(GladosTool):

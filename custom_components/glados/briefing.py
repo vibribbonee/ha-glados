@@ -47,6 +47,7 @@ from .people import (
     tracker_devices,
 )
 from .registry import device_entities, label_entities
+from .units import clock, weather_celsius, degrees
 from .voice import async_say
 
 _BATTERY = re.compile(r"^sensor\..*battery_level$")
@@ -78,7 +79,7 @@ class Event:
 
 
 def _hm(value: datetime) -> str:
-    return dt_util.as_local(value).strftime("%H:%M")
+    return clock(dt_util.as_local(value))
 
 
 DELIVERY_NAME = re.compile(r"deliver|parcel|package|pakket|bezorg|postnl|\b(dhl|ups|dpd|gls)\b", re.I)
@@ -147,7 +148,10 @@ async def _forecast(hass: HomeAssistant, day: date) -> dict[str, Any] | None:
         at = dt_util.parse_datetime(str(f.get("datetime", "")))
         if at and dt_util.as_local(at).date() == day:
             unit = (state := hass.states.get(pick)) and state.attributes.get("wind_speed_unit")
-            return {**f, "_wind_unit": unit or "km/h"}
+            # Celsius inside, like every temperature here.
+            return {**f, "temperature": weather_celsius(state, f.get("temperature")),
+                    "templow": weather_celsius(state, f.get("templow")) if f.get("templow") is not None
+                    else None, "_wind_unit": unit or "km/h"}
     return None
 
 
@@ -169,7 +173,7 @@ def _weather_line(f: dict[str, Any], label: str, wind_unit: str = "km/h") -> str
     """
     condition = str(f.get("condition", ""))
     high = f.get("temperature")
-    bits = [f"{round(high)} degrees"] if high is not None else []
+    bits = [f"{degrees(high)} degrees"] if high is not None else []
     rain = float(f.get("precipitation") or 0)
     if condition.startswith("snowy"):
         bits.append("snow")

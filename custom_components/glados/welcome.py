@@ -23,6 +23,7 @@ from .departures import still_on
 from .people import Person, person_area, real_people
 from .setpieces import welcome_glados
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -90,7 +91,7 @@ class Welcome:
         line = f"Welcome back, {person.name.capitalize()}. You were away for {_duration(away)}."
         missed = json.loads(memory.get(f"missed {person.entity_id}") or "[]")
         if missed:
-            items = [f"{m['what']} at {dt_util.as_local(dt_util.parse_datetime(m['at'])).strftime('%H:%M')}"
+            items = [f"{m['what']} at {clock(dt_util.as_local(dt_util.parse_datetime(m['at'])))}"
                      for m in missed]
             line += f" While you were out: {_join(items)}."
         if parcels := await deliveries_today(self.hass):

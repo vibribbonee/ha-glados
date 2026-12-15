@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.31.0
+
+### Added
+- **The house, as a whole.** She keeps a short diary of the household (who went out, how long the house was empty, how often she spoke and held back) and now and then remarks on it: one of you at work while another is still at home, two people in the same room for once, the first frost, the clocks changing, a run of good nights. A monthly report on the 1st. Setting: Household remarks (rare, normal, chatty, off).
+- **Things left open.** The fridge or freezer after a few minutes, an outside door, the garage: said in the room, at most twice per opening, then a push for the fridge. A window open when rain starts. Label a door `glados_door` to include it, or anything `glados_ignore` to leave it out.
+- **Airing that fits the weather.** In frost, five minutes is enough and she says so; when the air outside is smoky or a storm is coming she advises against it.
+- **Batteries, twice at most.** A device battery low or flat: a push in the daytime, twice per battery at most, and not for phones or things you charge.
+- **Thirsty plants.** A soil moisture sensor named after a plant (or the Plant integration) reports dry: she says so in its room, twice at most, otherwise one push in the evening. She likes plants. They don't talk back.
+- **She learns habits, and asks once.** The same light on as you enter a room, or at the same time, most days: she offers to do it, and after three times yes asks whether to do it by herself. Lights off right after the phone goes on its charger at night: she asks whether to take that over. A no is remembered. Change your mind later: "remember the lights after the charger? I'd like that after all, and switch the cameras on too." At most one question a day.
+- **She lets it go.** A remark you ignore rests for days, then weeks. Three times "no" to the blanket and she stops asking whether you're all right.
+- **Other characters:** a calm ship's computer and a polite butler, next to GLaDOS, plain and custom.
+- **Your language.** She speaks the language of your voice assistant; fixed lines are translated once and remembered. Safety alarms have their own sentences in Dutch, German, French, Spanish, Italian and Portuguese.
+- **Go easy.** "Go easy on me today" softens her for the day. On a day with a funeral or hospital visit in the calendar, or with a young child at home, she leaves out the harsh jokes by herself. Setting: Teasing.
+- **New tools:** go easy, house check (what is open, unlocked, low or dry), learned habits.
+
+### Fixed
+- **Fahrenheit homes.** Room sensors in °F were ignored, and lines said Celsius numbers. Now every temperature is read and said in your own units, and settings show °F.
+- **12-hour clocks.** Times are said as "7:30 AM" where that is usual (setting: Clock), and "remind me at 7 pm" works.
+- **Weekends that aren't Saturday and Sunday.** Friday and Monday remarks follow your country's weekend.
+- **Not every all-day event is a holiday.** A funeral no longer gets "celebration is permitted".
+- **A safety alarm no longer says "turn off the water".**
+
+
 ## 0.30.0
 
 ### Added

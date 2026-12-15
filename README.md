@@ -52,6 +52,12 @@ Under **Configure**, all optional:
 | Air and window warnings: **Announcer, then GLaDOS**, **GLaDOS alone**, or **Off** | Off |
 | CO2 reminder: minutes before she reminds you while the air stays bad | 30 minutes; 0 for no reminder |
 | Cold outside below: an open window counts as heating the street | 8 degrees |
+| Character: GLaDOS, a calm ship's computer, a polite butler, plain, or your own | GLaDOS |
+| Language | Your voice assistant's language |
+| Clock: 24-hour or 12-hour | Your country's habit |
+| Teasing: full, gentle, or auto (gentle on hard days and with a young child home) | Auto |
+| Household remarks: rare, normal, chatty, off | Normal |
+| Things left open, batteries, thirsty plants, learn habits | On |
 
 Whatever the settings, every reply is cleaned before it's spoken: no emoji, markdown or quotation marks, and units, minus signs and her name are written the way the voice should say them.
 
@@ -99,6 +105,8 @@ Nothing is hard-coded. She works it out from your areas, labels and names. Her l
 | `glados_left_on` | Should not stay on when nobody is home: listed in the "you left something on" push |
 | `glados_fire_risk` | Dangerous when forgotten (a soldering iron, a space heater): each gets its own **Fire risk limit** |
 | `glados_appliance` | A power sensor: she says when its cycle is done |
+| `glados_door` | A door she watches when left open (fridges, freezers, outside doors and garages are found anyway) |
+| `glados_ignore` | Never mention this one: no open-door, battery, plant or habit remarks |
 
 While a voice satellite listens or speaks, the speakers playing in its room go down (**Lower music to**, 10%) and come back to their own volume after, unless you changed it meanwhile.
 

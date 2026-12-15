@@ -64,6 +64,7 @@ from .registry import area_name, area_of, label_entities
 from .rooms import describe
 from .speech import clean_for_speech
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -84,7 +85,7 @@ _LEAVER = "Only when another person they name is leaving, such as Alex leaves at
 
 
 def _hm(value: datetime) -> str:
-    return value.strftime("%H:%M")
+    return clock(value)
 
 
 def _user_id(llm_context: llm.LLMContext) -> str | None:
@@ -723,6 +724,126 @@ class QuietFor(GladosTool):
         return llm.ToolResult(data={"quiet_until": _hm(until), "day": days_away(until, now)})
 
 
+class GoEasy(GladosTool):
+    name = "go_easy"
+    title = "Go easy"
+    description = (
+        "'Go easy on me', 'I'm ill', 'I had a terrible day', 'not today', 'we have bad news', 'no "
+        "jokes this week': kind and plain for a while, and no remarks of your own; warnings, "
+        "reminders and alarms go on. Use it when they ask, or when they tell you something really "
+        "sad or that they are ill. off true: 'I'm fine again', 'you can be mean again'. Answer "
+        "with one warm, short sentence, without a joke."
+    )
+    parameters = p.Schema(
+        {
+            p.Optional("days", description="For how many days, today included. Ill: 3.", default=1): p.All(
+                p.Coerce(int), p.Range(min=1, max=60)),
+            p.Optional("off", description="true to tease as usual again.", default=False): p.Boolean(),
+        }
+    )
+
+    async def run(self, hass, args, llm_context):
+        from .mood import EASY_KEY
+        if args["off"]:
+            self.data.memory.forget(EASY_KEY)
+            return llm.ToolResult(data={"gentle": False})
+        until = dt_util.start_of_local_day() + timedelta(days=args["days"], hours=5)
+        self.data.memory.set(EASY_KEY, until.isoformat())
+        return llm.ToolResult(data={"gentle_until": spoken_date(until)})
+
+
+class HouseCheck(GladosTool):
+    name = "house_check"
+    title = "Is everything all right?"
+    description = (
+        "'Is everything all right in the house?', 'is anything open?', 'which batteries are low?', "
+        "'is the front door locked?', 'anything wrong?': open windows and doors, doors not locked, "
+        "devices still on, batteries to replace and devices that are offline. Say what is there, the "
+        "most important first; an empty answer means all is well."
+    )
+    annotations = _READS
+    parameters = p.Schema({})
+
+    async def run(self, hass, args, llm_context):
+        from .batteries import battery_name, low_batteries
+        from .departures import still_on
+        from .health import OFFLINE
+        from .openings import open_doors, short, unlocked
+        on, open_ = still_on(hass)
+        offline = [s.name for k in self.data.memory.as_dict() if k.startswith(OFFLINE)
+                   and (s := hass.states.get(k[len(OFFLINE):])) and s.state == "unavailable"]
+        data = {
+            "open": sorted({*open_, *(short(s.name) for _, s in open_doors(hass) if s.name not in open_)}),
+            "not_locked": unlocked(hass), "still_on": on,
+            "replace_battery": [f"{battery_name(hass, s)}, {round(level)} percent"
+                                for s, level in low_batteries(hass)][:8],
+            "offline": offline,
+        }
+        found = {k: v for k, v in data.items() if v}
+        return llm.ToolResult(data=found or {"all_well": True})
+
+
+def _entity_named(hass: HomeAssistant, name: str) -> str | None:
+    """The switchable entity called this, or None when it is not one clear match."""
+    name = name.strip().lower()
+    hits = [s.entity_id for s in hass.states.async_all(("light", "switch", "fan", "camera", "media_player", "cover",
+                                                         "lock", "climate", "scene", "script"))
+            if name == (s.name or "").lower()] or [
+        s.entity_id for s in hass.states.async_all(("light", "switch", "fan", "camera", "cover", "lock", "scene",
+                                                     "script"))
+        if name in (s.name or "").lower()]
+    return hits[0] if len(hits) == 1 else None
+
+
+class LearnedHabits(GladosTool):
+    name = "learned_habits"
+    title = "Habits she learned"
+    description = (
+        "'What have you learned about me?', 'what do you do by yourself?', 'stop switching on the desk "
+        "lamp', 'never ask about the fan again', 'do the desk lamp by yourself from now on', 'remember "
+        "the lights after the charger? I'd like that after all, and switch on the cameras then too'. "
+        "Without a device: the list, with suggestions they said no to. With one: action auto (she does it "
+        "herself; also: more devices to switch at that moment), stop (only asks again later) or forget."
+    )
+    parameters = p.Schema(
+        {
+            p.Optional("device", description="The device's name, as they say it."): str,
+            p.Optional("action", default="stop"): p.In(["auto", "stop", "forget"]),
+            p.Optional("also_on", description="Names of devices to switch on at that moment too."): [str],
+            p.Optional("also_off", description="Names of devices to switch off at that moment too."): [str],
+        }
+    )
+
+    async def run(self, hass, args, llm_context):
+        learning = self.data.learning
+        if learning is None:
+            return _error("Learning is not running.")
+        known = learning.overview()
+        if not (name := (args.get("device") or "").strip().lower()):
+            return llm.ToolResult(data={"habits": [
+                {"device": h["name"],
+                 "when": {"entry": "on entering the room", "time": "at that time"}.get(
+                     h["kind"], "off after the phone goes on its charger at night"),
+                 **({"around": _hm(dt_util.parse_datetime(h["at"]))} if h["at"] else {}),
+                 "does_it_herself": h["auto"], "they_said_no": h.get("declined", False)} for h in known]})
+        found = [h for h in known if name in h["name"].lower() or h["name"].lower() in name]
+        if len(found) != 1:
+            return _error("No such habit." if not found else
+                          f"Which one: {', '.join(h['name'] for h in found)}?")
+        if found[0]["kind"] == "after_charger":
+            also = [{"entity_id": e, "action": action} for action in ("on", "off")
+                    for name in args.get(f"also_{action}") or []
+                    if (e := _entity_named(hass, name))]
+            learning.set_sequence(found[0]["entity_id"], args["action"] == "auto", also or None)
+            return llm.ToolResult(data={"device": found[0]["name"], "done": args["action"],
+                                        "also": [hass.states.get(a["entity_id"]).name for a in also]})
+        if args["action"] == "forget":
+            learning.forget(found[0]["entity_id"])
+        else:
+            learning.set_auto(found[0]["entity_id"], args["action"] == "auto")
+        return llm.ToolResult(data={"device": found[0]["name"], "done": args["action"]})
+
+
 class KeepWindowClosed(GladosTool):
     name = "keep_window_closed"
     title = "Stop the CO2 reminders"
@@ -774,7 +895,7 @@ class RepeatLast(GladosTool):
 
 
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
-         SetAlarm, StopAlarm, Broadcast, LeavingCheck, Briefing, QuietFor, KeepWindowClosed,
+         SetAlarm, StopAlarm, Broadcast, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
          RepeatLast)
 
 

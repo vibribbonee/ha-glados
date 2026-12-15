@@ -29,6 +29,7 @@ from .registry import area_of, label_entities
 from .rooms import describe
 from .setpieces import leave_glados
 
+from .units import clock, spoken_degrees
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -96,9 +97,9 @@ class Departures:
         area = person_area(self.hass, person)
         if kind == "heads_up":
             outside = describe(self.hass, area, None).outside
-            temp = f" Outside temperature: {round(outside)} degrees." if outside is not None else ""
+            temp = f" Outside temperature: {spoken_degrees(outside)}." if outside is not None else ""
             minutes = int(heads_up.total_seconds() // 60)
-            line = (f"{to}Departure in {minutes} minutes. At {leave.strftime('%H:%M')}.{temp} "
+            line = (f"{to}Departure in {minutes} minutes. At {clock(leave)}.{temp} "
                     "Please collect your belongings.")
             glados = ""
         else:

@@ -32,6 +32,7 @@ from .const import CONF_ANNOUNCER, CONF_ANNOUNCER_VOICE, VOICE_ANNOUNCER, VOICE_
 from .rooms import describe
 from .setpieces import alarm_lines, wake_lines
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -164,7 +165,7 @@ class AlarmClock:
         return isinstance(found, datetime) and found <= at + timedelta(minutes=1)
 
     async def _ring(self, alarm: Alarm) -> dict[str, Any]:
-        time = dt_util.parse_datetime(alarm.at).strftime("%H:%M")
+        time = clock(dt_util.parse_datetime(alarm.at))
         if alarm.wake:
             announcer, glados = wake_lines(alarm.rings, time)
         else:

@@ -1,8 +1,8 @@
 """What kind of day it is, so her lines aren't the same every day.
 
 A small snapshot, worked out at most every 15 minutes: weekday or weekend, the
-part of the day, today's all-day events (Sinterklaasavond, a holiday, a
-birthday), the next appointment, the weather, and, when a search agent is set,
+part of the day, the holiday today (from a holiday calendar), other all-day
+events, the next appointment, the weather, and, when a search agent is set,
 one world headline, fetched once a day.
 
 Used two ways:
@@ -17,13 +17,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import random
+import re
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_SEARCH_AGENT
 
+from .mood import SOLEMN_KEY, is_mourning, is_solemn
+from .units import clock, degrees, first_workday, is_weekend, last_workday, weather_celsius
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -35,8 +39,8 @@ _ASIDES: dict[str, tuple[str, ...]] = {
         "Weekend protocols do not suspend respiration.",
         "It is the weekend. Oxygen remains a weekday requirement as well.",
     ),
-    "monday": ("It is Monday. Morale is not the facility's responsibility.",),
-    "friday": ("It is Friday. Standards will be maintained until at least Monday.",),
+    "first": ("It is {day}. Morale is not the facility's responsibility.",),
+    "last": ("It is {day}. Standards will be maintained, also over the weekend.",),
     "holiday": (
         "Festivities do not suspend air quality standards. Enjoy {holiday}.",
         "Today is {holiday}. Celebration is permitted. Ventilation is mandatory.",
@@ -58,16 +62,21 @@ class DayContext:
     weather: str = ""
     temp: float | None = None
     headline: str = ""
+    today: list[str] = field(default_factory=list)  # other all-day events
+    week: str = ""  # first or last working day
+    mourning: bool = False  # a funeral, a memorial: no jokes today
 
     def notes(self) -> str:
         """Short notes for a prompt: never sentences a small model would recite."""
         parts = [f"Day: {self.weekday}{' (weekend)' if self.weekend else ''}, {self.part}."]
         if self.holidays:
-            parts.append(f"Today: {', '.join(self.holidays)}.")
+            parts.append(f"Holiday today: {', '.join(self.holidays)}.")
+        if self.today:
+            parts.append(f"Today: {', '.join(self.today)}.")
         if self.next_event:
-            parts.append(f"Next: {self.next_event[0]} at {self.next_event[1].strftime('%H:%M')}.")
+            parts.append(f"Next: {self.next_event[0]} at {clock(self.next_event[1])}.")
         if self.weather:
-            parts.append(f"Weather: {self.weather}" + (f", {round(self.temp)} C." if self.temp is not None else "."))
+            parts.append(f"Weather: {self.weather}" + (f", {degrees(self.temp)} degrees." if self.temp is not None else "."))
         if self.headline:
             parts.append(f"News: {self.headline}")
         return " ".join(parts)
@@ -76,22 +85,24 @@ class DayContext:
         """One fitting Announcer aside, or nothing."""
         pick = rng or random
         options: list[str] = []
-        fill: dict[str, Any] = {}
+        fill: dict[str, Any] = {"day": self.weekday}
+        if self.mourning:
+            return ""  # not a day for asides
         if self.holidays:
             options += _ASIDES["holiday"]
             fill["holiday"] = self.holidays[0]
-        if self.next_event:
+        if self.next_event and not is_solemn(self.next_event[0]):
             options += _ASIDES["event"]
-            fill["event"], fill["time"] = self.next_event[0], self.next_event[1].strftime("%H:%M")
+            fill["event"], fill["time"] = self.next_event[0], clock(self.next_event[1])
         if self.weekend:
             options += _ASIDES["weekend"]
-        elif self.weekday in ("Monday", "Friday"):
-            options += _ASIDES[self.weekday.lower()]
+        elif self.week:
+            options += _ASIDES[self.week]
         if "rain" in self.weather or "pouring" in self.weather:
             options += _ASIDES["rain"]
         if self.temp is not None and self.temp < 8:
             options += _ASIDES["cold"]
-            fill["temp"] = round(self.temp)
+            fill["temp"] = degrees(self.temp)
         if self.part == "night":
             options += _ASIDES["late"]
         return pick.choice(options).format(**fill) if options else ""
@@ -100,6 +111,19 @@ class DayContext:
 def _part(now: datetime) -> str:
     return ("night" if now.hour < 6 or now.hour >= 23 else "morning" if now.hour < 12
             else "afternoon" if now.hour < 18 else "evening")
+
+
+_HOLIDAY_NAME = re.compile(
+    r"holiday|feestdag|feiertag|jours? f[eé]ri|festiv|feriado|helgdag|helligdag|pyh[aä]|[sś]wi[eę]t", re.I)
+
+
+def holiday_calendars(hass: HomeAssistant) -> list[str]:
+    """Calendars of public holidays: Home Assistant's Holiday integration, or named like it."""
+    registry = er.async_get(hass)
+    return [s.entity_id for s in hass.states.async_all("calendar")
+            if s.state not in ("unavailable", "unknown")
+            and (_HOLIDAY_NAME.search(f"{s.entity_id} {s.name}")
+                 or ((entry := registry.async_get(s.entity_id)) and entry.platform == "holiday"))]
 
 
 class DayWatch:
@@ -115,7 +139,8 @@ class DayWatch:
         now = dt_util.now()
         if self._ctx is not None and self._at is not None and now - self._at < REFRESH:
             return self._ctx
-        ctx = DayContext(weekday=now.strftime("%A"), weekend=now.weekday() >= 5, part=_part(now))
+        ctx = DayContext(weekday=now.strftime("%A"), weekend=is_weekend(now), part=_part(now),
+                         week="first" if first_workday(now) else "last" if last_workday(now) else "")
         try:
             await self._calendar(ctx, now)
         except Exception:  # noqa: BLE001 - context is a nicety; never in the way
@@ -124,10 +149,7 @@ class DayWatch:
                         if s.state not in ("unavailable", "unknown")), None)
         if weather is not None:
             ctx.weather = weather.state.replace("partlycloudy", "partly cloudy").replace("-", " ")
-            try:
-                ctx.temp = float(weather.attributes.get("temperature"))
-            except (TypeError, ValueError):
-                pass
+            ctx.temp = weather_celsius(weather)
         ctx.headline = await self._headline(now)
         self._ctx, self._at = ctx, now
         return ctx
@@ -135,8 +157,17 @@ class DayWatch:
     async def _calendar(self, ctx: DayContext, now: datetime) -> None:
         from .briefing import _events
         start = dt_util.start_of_local_day(now)
-        events = await _events(self.hass, start, start + timedelta(days=1))
-        ctx.holidays = [e.title for e in events if e.all_day][:2]
+        end = start + timedelta(days=1)
+        events = await _events(self.hass, start, end)
+        ctx.mourning = any(is_mourning(e.title) for e in events)
+        if ctx.mourning:
+            self.data.memory.set(SOLEMN_KEY.format(now.date().isoformat()), "yes")  # gentler today
+        # Only a holiday calendar's all-day events are a holiday to wish someone; a
+        # shared calendar's can be the bins, a deadline or bad news.
+        if calendars := holiday_calendars(self.hass):
+            ctx.holidays = [e.title for e in await _events(self.hass, start, end, calendars)
+                            if e.all_day and not is_solemn(e.title)][:2]
+        ctx.today = [e.title for e in events if e.all_day and e.title not in ctx.holidays][:2]
         upcoming = [e for e in events if not e.all_day and e.start > now]
         if upcoming:
             ctx.next_event = (upcoming[0].title, upcoming[0].start)

@@ -102,7 +102,7 @@ class LastAnnouncementSensor(SensorEntity):
 
     @callback
     def _changed(self) -> None:
-        history = list(self._entry.runtime_data.announcer.history)
+        history = list(self._entry.runtime_data.announcer.history)[:10]
         said = next((h for h in history if h["spoken"]), None)
         quiet = history[0] if history and not history[0]["spoken"] else None
         if said is not None:

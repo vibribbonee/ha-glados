@@ -17,6 +17,10 @@ What GLaDOS should do next, in order. Every item works for any number of rooms, 
 - [x] **Away shutdown** (0.19.0). After the "left on" push, optionally switch `glados_left_on` things off herself after a while.
 - [ ] **Calling someone.** "Tell Sam dinner's ready": she asks whether they're coming and tells the caller the answer.
 
+- [x] **Things left open, batteries, plants** (0.31.0). Fridge, outside doors, garage, rain on an open window; batteries twice at most; thirsty plants.
+- [x] **Learning** (0.31.0). Habits on entering a room, at a time, and after the phone's charger; asked once, a no remembered, changeable by voice.
+- [x] **Any household** (0.31.0). Fahrenheit, 12-hour clocks, other weekends, other languages, solemn days and children, other characters.
+
 ## Modules
 
 Features that read another integration (trains, parcels, a 3D printer) become **modules inside GLaDOS**, not separate downloads: one install, a Modules section in her settings, each module offered only when its integration is there, with its own settings page. They only read other integrations' entities, so bundling them costs a home without them nothing. The add-on interface (docs/ADDONS.md) stays for third-party add-ons; GLaDOS trains moves in as the first module.

@@ -1,0 +1,307 @@
+"""Any household: Fahrenheit and a 12-hour clock, other weekends, other characters and
+languages, gentle days, and things a resident would notice about the house."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+import json
+
+import pytest
+from homeassistant.core import Context
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+
+from custom_components.glados import patience
+from custom_components.glados.airing import advise, minutes_for
+from custom_components.glados.batteries import Batteries
+from custom_components.glados.context import DayContext
+from custom_components.glados.dates import parse_time
+from custom_components.glados.household import Household, clock_change, place_of, streak
+from custom_components.glados.mood import gentle, is_mourning, is_solemn
+from custom_components.glados.openings import Openings, kind_of, night_check
+from custom_components.glados.people import Person
+from custom_components.glados.rooms import describe
+from custom_components.glados.setpieces import FRESH, Own, co2_announcement, safety_line, wake_lines
+from custom_components.glados.sleep import log_night
+from custom_components.glados.units import clock, is_weekend
+
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from .conftest import NOW, Home
+from .sim import setup
+
+
+# Units, clock, week ----------------------------------------------------------------------
+
+async def test_a_fahrenheit_home(home: Home) -> None:
+    hass = home.hass
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    hass.states.async_set("sensor.bedroom_temperature", "64.4",
+                          {"device_class": "temperature", "unit_of_measurement": "°F"})
+    hass.states.async_set("weather.home", "sunny", {"temperature": 30, "temperature_unit": "°F"})
+    ctx = describe(hass, home.bedroom)
+    assert ctx.temperature == pytest.approx(18.0)  # read, not thrown away as out of range
+    assert ctx.outside == pytest.approx(-1.11, abs=0.01)
+    from custom_components.glados.units import spoken_degrees
+    assert spoken_degrees(ctx.temperature) == "64 degrees"
+
+
+async def test_a_twelve_hour_country(home: Home) -> None:
+    home.hass.config.country = "US"
+    assert clock(datetime(2026, 1, 1, 19, 5)) == "7:05 PM"
+    assert clock(time(0, 30)) == "12:30 AM"
+    home.hass.config.country = "NL"
+    assert clock(datetime(2026, 1, 1, 19, 5)) == "19:05"
+
+
+def test_times_people_say() -> None:
+    assert parse_time("7:30 pm") == time(19, 30)
+    assert parse_time("12 am") == time(0, 0)
+    assert parse_time("9 a.m.") == time(9, 0)
+    assert parse_time("15:00") == time(15, 0)
+
+
+async def test_a_friday_saturday_weekend(home: Home) -> None:
+    home.hass.config.country = "SA"
+    assert is_weekend(date(2026, 12, 4)) and not is_weekend(date(2026, 12, 6))  # Friday, Sunday
+    home.hass.config.country = "NL"
+    assert not is_weekend(date(2026, 12, 4))
+
+
+# Days that are not for jokes --------------------------------------------------------------
+
+def test_no_asides_on_a_sad_day() -> None:
+    assert is_mourning("Funeral of grandad") and is_mourning("Uitvaart oma")
+    assert is_solemn("Hospital appointment") and not is_mourning("Hospital appointment")
+    assert not is_solemn("Tennis court")
+    day = DayContext(weekday="Tuesday", part="afternoon", mourning=True, holidays=["X"])
+    assert day.aside() == ""
+    dentist = DayContext(weekday="Tuesday", part="morning",
+                         next_event=("Chemo", datetime(2026, 12, 1, 14, 0)))
+    assert dentist.aside() == ""
+
+
+async def test_a_child_at_home_makes_her_gentle(home: Home) -> None:
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    assert not gentle(hass)
+    hass.states.async_set("person.kid", "home", {"friendly_name": "kid", "user_id": "u-kid",
+                                                  "birthday": "2019-03-01"})
+    assert gentle(hass)
+    lines = {FRESH.choice(("If you wanted to suffocate, I'd have warmed up the neurotoxin.",
+                           "Fresh air won't make you interesting.", "The air is tired.")) for _ in range(6)}
+    assert lines == {"The air is tired."}
+
+
+# Other characters and languages -------------------------------------------------------------
+
+async def test_the_ship_computer_has_lines_of_its_own(home: Home) -> None:
+    hass = home.hass
+    entry, run = await setup(hass, {"character": "ship"})
+    announcer, remark = co2_announcement("Office", 1600)
+    assert isinstance(remark, Own) and "neurotoxin" not in remark
+    assert "test subject" not in announcer.lower() and "1600" in announcer
+    assert "suspension" not in wake_lines(0, "07:00")[0].lower()
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert FRESH.cast == "glados"
+
+
+def test_safety_in_dutch() -> None:
+    line = safety_line("Smoke", "Keuken", True, "NL", "nl")
+    assert line.startswith("Waarschuwing. Rook gedetecteerd. Plaats: Keuken.") and "1 1 2" in line
+    assert "Kijk" not in safety_line("A water leak", "Badkamer", False, "NL", "nl")
+    assert "Turn off the water" not in safety_line("A safety alarm", "Hall", False, "GB")
+
+
+# Airing ------------------------------------------------------------------------------------
+
+async def test_how_long_to_air(home: Home) -> None:
+    assert minutes_for(-3) == 4 and minutes_for(8) == 10 and minutes_for(25) == 30
+    assert advise(home.hass, 0, 20).why_not == ""
+    home.entity("sensor.outdoor_pm25", "120", device_class="pm25", friendly_name="Outdoor PM2.5")
+    assert advise(home.hass, 0, 20).why_not == "smog"
+
+
+# Aware of the household ----------------------------------------------------------------------
+
+def test_where_someone_is_is_said_carefully() -> None:
+    assert place_of(Person("person.sam", "sam", "Work")) == "work"
+    assert place_of(Person("person.sam", "sam", "Kantoor Amsterdam")) == "work"
+    assert place_of(Person("person.sam", "sam", "Grandma's house")) == ""
+    assert place_of(Person("person.sam", "sam", "not_home")) == ""
+
+
+def test_the_night_the_clocks_change() -> None:
+    zone = dt_util.get_time_zone("Europe/Amsterdam")
+    assert clock_change(datetime(2026, 3, 28, 20, tzinfo=zone)) == "clock_forward"
+    assert clock_change(datetime(2026, 10, 24, 20, tzinfo=zone)) == "clock_back"
+    assert clock_change(datetime(2026, 6, 1, 20, tzinfo=zone)) == ""
+
+
+async def test_you_are_home_while_they_are_at_work(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=11))
+    entry, run = await setup(hass, {"talkative": "chatty"})
+    hass.states.async_set("person.alex", "Work", {"friendly_name": "alex", "user_id": "u-alex"})
+    house = Household(hass, entry.runtime_data)
+    keys = [f.key for f in house.facts(dt_util.now())]
+    assert "at_work" in keys and "nobody_out" not in keys
+    freezer.tick(timedelta(minutes=30))  # settled in the bedroom
+    fact = next(f for f in house.facts(dt_util.now()) if f.key == "at_work")
+    result = await house._say(fact, dt_util.now(), False)
+    assert result["spoken"] and "Alex is at work" in result["speech"]
+
+
+async def test_a_run_of_good_nights(home: Home) -> None:
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    memory = entry.runtime_data.memory
+    for i in range(6, 0, -1):
+        up = NOW.replace(hour=7) - timedelta(days=i - 1)
+        log_night(memory, "person.nico", up - timedelta(hours=7, minutes=30), up)
+    assert streak(memory, "person.nico", NOW) == 6
+
+
+# Doors, batteries, patience --------------------------------------------------------------------
+
+async def test_the_fridge_twice_then_the_phone(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, run = await setup(hass, {})
+    home.entity("binary_sensor.fridge_door", "on", area=home.office, device_class="door",
+                friendly_name="Fridge door")
+    home.entity("binary_sensor.hallway_door", "on", area=home.office, device_class="door",
+                friendly_name="Hallway door")
+    assert kind_of(hass, hass.states.get("binary_sensor.fridge_door")) == "fridge"
+    assert kind_of(hass, hass.states.get("binary_sensor.hallway_door")) == ""  # inside door
+    doors = Openings(hass, entry.runtime_data)
+    said = []
+    for minute in range(1, 20):
+        freezer.move_to(NOW + timedelta(minutes=minute))
+        said += await doors.async_tick()
+    spoken = [s for s in said if s.get("spoken")]
+    assert len(spoken) == 2 and "Fridge door" in spoken[0]["speech"]
+    assert [s for s in said if s.get("pushed")]
+    assert "Fridge door" in night_check(hass)
+
+
+async def test_a_battery_is_mentioned_twice_at_most(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=11))
+    entry, run = await setup(hass, {})
+    home.entity("sensor.leak_sensor_battery", "12", area=home.office, device_class="battery",
+                unit_of_measurement="%", friendly_name="Leak sensor battery")
+    home.entity("sensor.nico_phone_battery_level", "3", device_class="battery", unit_of_measurement="%")
+    batteries = Batteries(hass, entry.runtime_data)
+    told = []
+    for hour, level in ((1, "12"), (2, "11"), (3, "4"), (4, "3"), (5, "2")):
+        freezer.move_to(NOW.replace(hour=10 + hour))
+        hass.states.async_set("sensor.leak_sensor_battery", level, {
+            "device_class": "battery", "unit_of_measurement": "%", "friendly_name": "Leak sensor battery"})
+        if result := await batteries.async_tick():
+            told.append(result["speech"])
+    assert len(told) == 2 and "Leak sensor (Office)" in told[0] and "phone" not in " ".join(told).lower()
+
+
+async def test_she_drops_the_blanket(home: Home, freezer) -> None:
+    from .test_habits import _rooms
+    from .test_character import _character
+    hass = home.hass
+    freezer.move_to(NOW)
+    character, _ = await _character(home)
+    remarks = 0
+    for minute in range(0, 120, 10):
+        freezer.move_to(NOW + timedelta(minutes=minute))
+        hass.states.async_set("switch.heater", "on", {"friendly_name": "Heater"})
+        if await character.async_fiddling(_rooms(hass), dt_util.now()):
+            remarks += 1
+        freezer.tick(timedelta(minutes=3))
+        hass.states.async_set("switch.heater", "off", {"friendly_name": "Heater"})
+        await character.async_fiddling(_rooms(hass), dt_util.now())
+    assert remarks == 1
+    assert patience.resting(character.data.memory, "fiddling switch.heater")
+
+
+# Habits ------------------------------------------------------------------------------------------
+
+async def test_she_learns_the_desk_lamp(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=8))
+    entry, run = await setup(hass, {})
+    learning = entry.runtime_data.learning
+    home.entity("light.desk_lamp", "off", area=home.office, friendly_name="Desk lamp")
+    home.entity("binary_sensor.office_presence", "off", area=home.office, device_class="presence")
+    asked = async_mock_service(hass, "assist_satellite", "ask_question",
+                               supports_response=__import__("homeassistant.core", fromlist=["x"]).SupportsResponse.ONLY,
+                               response={"id": "yes"})
+    hass.states.async_set("assist_satellite.office_puck", "idle", {"supported_features": 3})
+    for day in range(6):
+        at = NOW.replace(hour=9) + timedelta(days=day)
+        freezer.move_to(at - timedelta(hours=1))
+        hass.states.async_set("binary_sensor.office_presence", "off", {"device_class": "presence"})
+        hass.states.async_set("light.desk_lamp", "off", {"friendly_name": "Desk lamp"})
+        freezer.move_to(at)
+        hass.states.async_set("binary_sensor.office_presence", "on", {"device_class": "presence"})
+        await hass.async_block_till_done()
+        if day < 5:
+            freezer.tick(timedelta(minutes=1))
+            hass.states.async_set("light.desk_lamp", "on", {"friendly_name": "Desk lamp"},
+                                  context=Context(user_id="user-nico"))
+            await hass.async_block_till_done()
+    assert learning.pattern("light.desk_lamp", dt_util.now())["kind"] == "entry"
+    await learning._offer_entry(home.office)
+    assert asked and "Desk lamp" in asked[0].data["question"]
+    assert json.loads(entry.runtime_data.memory.get("habit light.desk_lamp"))["yes"] == 1
+
+
+async def test_a_thirsty_plant(home: Home, freezer) -> None:
+    from custom_components.glados.plants import Plants
+    hass = home.hass
+    freezer.move_to(NOW.replace(hour=11))
+    entry, run = await setup(hass, {})
+    home.entity("sensor.monstera_soil_moisture", "12", area=home.bedroom, device_class="moisture",
+                unit_of_measurement="%", friendly_name="Monstera soil moisture")
+    home.entity("sensor.bathroom_moisture", "80", area=home.office, device_class="moisture")  # a leak sensor
+    plants = Plants(hass, entry.runtime_data)
+    first = await plants.async_tick()
+    assert first["spoken"] and "Monstera" in first["speech"]
+    assert await plants.async_tick() is None  # once a day
+    freezer.tick(timedelta(days=1))
+    assert (await plants.async_tick())["spoken"]
+    freezer.tick(timedelta(days=1))
+    assert await plants.async_tick() is None  # twice at most
+    hass.states.async_set("sensor.monstera_soil_moisture", "60", {"device_class": "moisture"})
+    await plants.async_tick()
+    assert entry.runtime_data.memory.get("plant sensor.monstera_soil_moisture") is None  # watered
+
+
+async def test_lights_off_after_the_phone_goes_on_its_charger(home: Home, freezer) -> None:
+    hass = home.hass
+    from homeassistant.core import SupportsResponse
+    from homeassistant.helpers import device_registry as dr
+    entry, run = await setup(hass, {})
+    learning = entry.runtime_data.learning
+    phone = next(d.id for d in dr.async_get(hass).devices if d.name == "Pixel 9a")
+    home.entity("sensor.pixel_9a_charger_type", "none", device=phone)
+    asked = async_mock_service(hass, "assist_satellite", "ask_question",
+                               supports_response=SupportsResponse.ONLY, response={"id": "no"})
+    for night in range(6):
+        at = NOW.replace(hour=23) + timedelta(days=night)
+        freezer.move_to(at)
+        hass.states.async_set("sensor.pixel_9a_charger_type", "none")
+        hass.states.async_set("light.bedroom_main", "on")
+        await hass.async_block_till_done()
+        hass.states.async_set("sensor.pixel_9a_charger_type", "wireless")
+        await hass.async_block_till_done()
+        if night < 5:
+            freezer.tick(timedelta(minutes=1))
+            hass.states.async_set("light.bedroom_main", "off", context=Context(user_id="user-nico"))
+            await hass.async_block_till_done()
+    assert learning.sequence_holds("light.bedroom_main")
+    await learning._after_charger(home.bedroom)
+    assert asked and "charger" in asked[0].data["question"]
+    assert learning.sequence("light.bedroom_main")["declined"]
+    await learning._after_charger(home.bedroom)
+    assert len(asked) == 1  # a no is remembered
+    learning.set_sequence("light.bedroom_main", True, [{"entity_id": "switch.camera", "action": "on"}])
+    assert [h for h in learning.overview() if h["kind"] == "after_charger"][0]["auto"]

@@ -50,6 +50,7 @@ from .const import (
 )
 from .people import app_phones, people_home, phones, real_people
 from .registry import area_name, area_of, label_entities
+from .language import language_code
 from .setpieces import fire_risk_line, safety_clear_line, safety_line
 
 if TYPE_CHECKING:
@@ -178,7 +179,8 @@ class Safety:
         new_kind = before.get("kind") != kind
         if not new_kind and (count >= times or (last and now - last < repeat)):
             return []
-        line = safety_line(kind, where, bool(fire), self.hass.config.country)
+        line = safety_line(kind, where, bool(fire), self.hass.config.country,
+                           language_code(self.hass, self.options))
         if new_kind or count == 0:
             await self._push(self._everyone_phones(), f"{kind} at {where}", line)
         await self._everywhere(line, announcer=True)

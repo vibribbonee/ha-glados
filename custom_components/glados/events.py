@@ -37,6 +37,7 @@ from .dates import coming_day
 from .const import CONF_EVENT_LEAD, CONF_EVENT_TRAVEL, CONF_TOMORROW_AT_BEDTIME, VOICE_ANNOUNCER
 from .people import Person, names_of, people_home, person_area, phones, real_people
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -177,7 +178,7 @@ class Events:
 
     def _line(self, event: Event, now: datetime, to: str) -> str:
         minutes = max(1, round((event.start - now).total_seconds() / 60))
-        when = event.start.strftime("%H:%M")
+        when = clock(event.start)
         if event.location:
             return (f"{to}Notice. Time to leave for {event.title}, at {event.location}. "
                     f"It starts at {when}.")
@@ -242,6 +243,6 @@ async def tomorrow_line(hass: HomeAssistant, options: dict[str, Any], person: Pe
                 found.append((dt_util.as_local(at), str(e.get("summary") or "").strip()))
     if not found:
         return ""
-    items = [f"{title} at {at.strftime('%H:%M')}" for at, title in sorted(found)[:3]]
+    items = [f"{title} at {clock(at)}" for at, title in sorted(found)[:3]]
     joined = items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", and " + items[-1]
     return f"Tomorrow: {joined}."

@@ -34,6 +34,7 @@ from .const import (
     CONF_BEDTIME,
     CONF_BEDTIME_STEPS,
     CONF_MIN_SLEEP,
+    CONF_OPENINGS,
     CONF_SLEEP_GOAL,
     CONF_USUAL_BEDTIME,
     LABEL_GLADOS,
@@ -54,10 +55,12 @@ from .people import (
 )
 from .registry import area_of, label_entities
 from .rooms import describe
+from .openings import night_check
 from .setpieces import bedtime_glados, last_call_lines
 from .events import tomorrow_line
 from .sleep import stepped
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -190,7 +193,7 @@ class Bedtimes:
         self.data.memory.set(key, night)
         alarm = morning_alarm(self.hass, person, now)
         message = f"Your phone is at {level} percent and not charging." + (
-            f" Your {alarm.strftime('%H:%M')} alarm is on it." if alarm else "")
+            f" Your {clock(alarm)} alarm is on it." if alarm else "")
         await self.hass.services.async_call(
             "notify", "send_message",
             {"entity_id": targets, "title": "Charge your phone", "message": message},
@@ -210,7 +213,7 @@ class Bedtimes:
         ctx = describe(self.hass, area, None)
         if ctx.in_bed or ctx.dark_bedroom:
             return None  # already on the way
-        bed = bt.bedtime.strftime("%H:%M") if bt.bedtime else ""
+        bed = clock(bt.bedtime) if bt.bedtime else ""
         if kind == "heads_up":
             brief = await async_briefing(self.hass, self.data.options, False, area)
             tomorrow = await tomorrow_line(self.hass, self.data.options, person)
@@ -218,7 +221,8 @@ class Bedtimes:
             req = AnnounceRequest(facts=line, voice=VOICE_GLADOS, area=area,
                                   glados_line=line, ignore_schedule=True, awake=True)
         elif kind == "bedtime":
-            line = f"It is {bed}. {self._phone_line(person)} {bedtime_glados()}".replace("  ", " ")
+            shut = night_check(self.hass) if self.data.options.get(CONF_OPENINGS, True) else ""
+            line = f"It is {bed}. {shut} {self._phone_line(person)} {bedtime_glados()}".replace("  ", " ").replace("  ", " ")
             req = AnnounceRequest(facts=line, voice=VOICE_GLADOS, area=area,
                                   glados_line=line, ignore_schedule=True, awake=True)
         else:
@@ -226,7 +230,7 @@ class Bedtimes:
                 return None
             minimum = float(self.data.options.get(CONF_MIN_SLEEP, 6))
             announcer, glados = last_call_lines(
-                bt.last_call.strftime("%H:%M"), minimum, bt.alarm.strftime("%H:%M"))
+                clock(bt.last_call), minimum, clock(bt.alarm))
             if phone := self._phone_line(person):
                 announcer = f"{announcer} {phone}"
             req = AnnounceRequest(facts=announcer, voice=VOICE_ANNOUNCER, area=area,

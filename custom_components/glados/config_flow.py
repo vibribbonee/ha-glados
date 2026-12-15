@@ -41,6 +41,17 @@ from .const import (
     CONF_ANNOUNCER_VOICE,
     CONF_CHARACTER,
     CONF_CUSTOM_CHARACTER,
+    CONF_CLOCK,
+    CONF_HOUSEHOLD,
+    CONF_LANGUAGE,
+    CONF_PANEL,
+    CONF_OPENINGS,
+    CONF_BATTERIES,
+    CONF_LEARN,
+    CONF_PLANTS,
+    CONF_TALK_BACK,
+    CONF_TALKATIVE,
+    CONF_TEASING,
     CONF_BEDTIME,
     CONF_BEDTIME_STEPS,
     CONF_BEDTIME_SENSOR,
@@ -103,6 +114,8 @@ from .const import (
     DEFAULTS,
     DOMAIN,
 )
+
+from .units import fahrenheit, from_celsius, to_celsius
 
 AGENT = selector.EntitySelector(selector.EntitySelectorConfig(domain="conversation"))
 SOUND = selector.MediaSelector(selector.MediaSelectorConfig(accept=["audio/*"]))
@@ -174,9 +187,14 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_CHAT_AGENT, True, AGENT, str),
         (CONF_PERSONALITY, True, SWITCH, bool),
         (CONF_CHARACTER, True, selector.SelectSelector(selector.SelectSelectorConfig(
-            options=["glados", "plain", "custom"], translation_key=CONF_CHARACTER)), str),
+            options=["glados", "ship", "butler", "plain", "custom"], translation_key=CONF_CHARACTER)), str),
         (CONF_CUSTOM_CHARACTER, False, selector.TextSelector(
             selector.TextSelectorConfig(multiline=True)), str),
+        (CONF_TEASING, True, selector.SelectSelector(selector.SelectSelectorConfig(
+            options=["auto", "full", "gentle"], translation_key=CONF_TEASING)), str),
+        (CONF_LANGUAGE, False, selector.LanguageSelector(), str),
+        (CONF_CLOCK, True, selector.SelectSelector(selector.SelectSelectorConfig(
+            options=["auto", "24", "12"], translation_key=CONF_CLOCK)), str),
         (CONF_HOME_TOWN, False, TEXT, str),
         (CONF_VOICE_AGENT, False, AGENT, str),
         (CONF_SEARCH_AGENT, False, AGENT, str),
@@ -220,6 +238,9 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_LEFT_ON, True, SWITCH, bool),
         (CONF_AWAY_COMFORT, True, _number(0, 240, 5, "min"), int),
         (CONF_AWAY_OFF, True, _number(0, 240, 5, "min"), int),
+        (CONF_OPENINGS, True, SWITCH, bool),
+        (CONF_BATTERIES, True, SWITCH, bool),
+        (CONF_PLANTS, True, SWITCH, bool),
         (CONF_DEVICE_HEALTH, True, SWITCH, bool),
         (CONF_OFFLINE_MINUTES, True, _number(5, 1440, 5, "min"), int),
     ],
@@ -230,6 +251,12 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_SETTLED, True, _number(1, 60, 1, "min"), int),
         (CONF_NOTICES, True, SWITCH, bool),
         (CONF_IDLE, True, SWITCH, bool),
+        (CONF_LEARN, True, SWITCH, bool),
+        (CONF_HOUSEHOLD, True, SWITCH, bool),
+        (CONF_TALKATIVE, True, selector.SelectSelector(selector.SelectSelectorConfig(
+            options=["rare", "normal", "chatty"], translation_key=CONF_TALKATIVE)), str),
+        (CONF_TALK_BACK, True, SWITCH, bool),
+        (CONF_PANEL, True, SWITCH, bool),
     ],
     "days": [
         (CONF_REMINDERS, True, SWITCH, bool),
@@ -261,6 +288,27 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_CHARGE_BELOW, True, _number(5, 95, 5, "%"), int),
     ],
 }
+# Kept in Celsius; shown and asked for in what the home uses.
+DEGREES = {CONF_COLD_OUTSIDE: (-20, 25), CONF_COLD_BELOW: (5, 25), CONF_WARM_ABOVE: (18, 35)}
+
+
+def shown_degrees(options: dict[str, Any]) -> dict[str, Any]:
+    """The settings as the form shows them."""
+    if not fahrenheit():
+        return options
+    return {**options, **{k: round(from_celsius(float(options[k]))) for k in DEGREES
+                          if options.get(k) is not None}}
+
+
+def stored_degrees(user_input: dict[str, Any]) -> dict[str, Any]:
+    """What the form sent, with its temperatures back in Celsius."""
+    if not fahrenheit():
+        return user_input
+    return {key: stored_degrees(value) if isinstance(value, dict)
+            else round(to_celsius(value), 2) if key in DEGREES and value is not None else value
+            for key, value in user_input.items()}
+
+
 _STORE = {key: store for fields in SECTIONS.values() for key, _, _, store in fields}
 
 
@@ -280,6 +328,9 @@ def _fields(fields: list[Field], current: dict[str, Any],
             pipelines: list[str] | None = None) -> vol.Schema:
     schema = {}
     for key, required, sel, _ in fields:
+        if key in DEGREES and fahrenheit():
+            low, high = DEGREES[key]
+            sel = _number(round(from_celsius(low)), round(from_celsius(high)), 1, "°F")
         if key == CONF_ANNOUNCER_VOICE and voices:
             sel = selector.SelectSelector(selector.SelectSelectorConfig(
                 options=voices, custom_value=True, mode=selector.SelectSelectorMode.DROPDOWN))
@@ -449,7 +500,7 @@ class GladosOptionsFlow(OptionsFlow):
         """One form, five sections."""
         current = {**DEFAULTS, **self.config_entry.options}
         if user_input is not None:
-            return self.async_create_entry(data=clean_options(user_input, current))
+            return self.async_create_entry(data=clean_options(stored_degrees(user_input), current))
         return self.async_show_form(
             step_id="init",
-            data_schema=_options_schema(current, tts_voices(self.hass), pipeline_names(self.hass)))
+            data_schema=_options_schema(shown_degrees(current), tts_voices(self.hass), pipeline_names(self.hass)))

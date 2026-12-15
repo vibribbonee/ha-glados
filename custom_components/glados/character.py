@@ -34,6 +34,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
+from . import patience
 from .announce import AnnounceRequest
 from .bedtime import bedtime_for
 from .briefing import phone_battery
@@ -45,12 +46,14 @@ from .const import (
     CONF_NOTICES,
     CONF_SCHEDULE,
     CONF_SETTLED,
+    CONF_TALKATIVE,
     CONF_WARM_ABOVE,
     LABEL_GLADOS,
     LABEL_OWN_CHIME,
     VOICE_ANNOUNCER,
     VOICE_GLADOS,
 )
+from .mood import gentle
 from .people import people_home, person_area, preferred_temperature
 from .registry import area_of, label_entities
 from .rooms import RoomContext, describe
@@ -59,12 +62,13 @@ from .setpieces import (
     in_bed_line,
     COMFORT_NO_WORDS,
     COMFORT_YES_WORDS,
-    LATE_NOTICE,
+    late_notice,
     comfort_lines,
     notice_lines,
 )
 from .voice import async_say, strip_recited
 
+from .units import clock, degrees
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -78,6 +82,7 @@ IN_BED_AT_LEAST = timedelta(minutes=90)
 # chances, an idle remark after ~1.5 hours, so neither comes at a predictable time.
 NOTICE_ODDS = 960
 IDLE_ODDS = 180
+IDLE_APART = {"rare": timedelta(days=3), "chatty": timedelta(hours=5)}
 _HEAT_ON = ("on", "heat", "heat_cool", "auto")
 _COOL_ON = ("on", "cool", "heat_cool", "auto", "dry")
 TECHNIQUES = (
@@ -180,10 +185,11 @@ class Character:
         else:
             return None
         key = f"comfort {ctx.area}"
-        if self._recent_answer(key, kind, now):
+        topic = f"{kind} offer {ctx.area}"
+        if self._recent_answer(key, kind, now) or patience.resting(self.data.memory, topic, now):
             return None
         device = _names(self.hass, devices)
-        question, yes_line, no_line = comfort_lines(kind, t, ctx.area_name, device)
+        question, yes_line, no_line = comfort_lines(kind, degrees(t), ctx.area_name, device)
         speak = self.data.announcer.async_in_character
         question, yes_line, no_line = await speak(question), await speak(yes_line), await speak(no_line)
         own_chime = ctx.ask_satellite in label_entities(self.hass, LABEL_OWN_CHIME)
@@ -218,6 +224,14 @@ class Character:
                 {"entity_id": ctx.ask_satellite, "message": yes_line if answer == "yes" else no_line,
                  "preannounce": False}, blocking=True)
         self.data.memory.set(key, f"{kind}:{answer}")
+        # Three times no, or no answer, in a row: they like it like this.
+        refused = 0 if answer == "yes" else int(self.data.memory.get(f"refused {topic}") or 0) + 1
+        if refused >= 3:
+            patience.ignored(self.data.memory, topic, now)
+            refused = 0
+        elif answer == "yes":
+            patience.heeded(self.data.memory, topic)
+        self.data.memory.set(f"refused {topic}", str(refused))
         return {"kind": kind, "answer": answer, "question": question, "area": ctx.area}
 
     # Habits ----------------------------------------------------------------------
@@ -244,8 +258,13 @@ class Character:
                 by_automation = bool(getattr(state.context, "parent_id", None))
                 if on and changed not in times and not by_automation:
                     times.append(changed)
+                    told = memory.age(f"fiddling {entity_id}")
+                    if told is not None and told < FIDDLING_EVERY and not patience.resting(
+                            memory, f"fiddling {entity_id}", now):
+                        # Heard the remark, carried on: their blanket. Drop it, for days.
+                        patience.ignored(memory, f"fiddling {entity_id}", now)
                 memory.set(key, json.dumps(times))
-                if len(times) < FIDDLING_TIMES:
+                if len(times) < FIDDLING_TIMES or patience.resting(memory, f"fiddling {entity_id}", now):
                     continue
                 if (age := memory.age(f"fiddling {entity_id}")) is not None and age < FIDDLING_EVERY:
                     continue
@@ -275,6 +294,8 @@ class Character:
 
     async def async_in_bed(self, ctx: RoomContext, now: datetime) -> dict[str, Any] | None:
         """Awake in bed through the afternoon: a remark after noon, mid-afternoon, evening."""
+        if gentle(self.hass):
+            return None  # ill, sad or a child: not something to remark on
         if not (ctx.in_bed and ctx.people and ctx.in_bed_since
                 and IN_BED_FROM <= now.hour < IN_BED_UNTIL):
             return None
@@ -311,7 +332,7 @@ class Character:
             if not lights_on or ctx.in_bed or ctx.quiet or ctx.watching:
                 continue
             result = await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
-                facts=LATE_NOTICE, voice=VOICE_ANNOUNCER, area=ctx.area, ignore_schedule=True,
+                facts=late_notice(), voice=VOICE_ANNOUNCER, area=ctx.area, ignore_schedule=True,
                 awake=True))
             if result.get("spoken"):
                 self.data.memory.set("late notice", now.isoformat())
@@ -325,7 +346,8 @@ class Character:
         for ctx in rooms:
             if not ctx.people or not ctx.may_speak or self._quiet(ctx):
                 continue
-            lines = notice_lines(ctx.area_name, ctx.occupied_minutes // 60, ctx.outside)
+            lines = notice_lines(ctx.area_name, ctx.occupied_minutes // 60, ctx.outside,
+                                 degrees(ctx.outside) if ctx.outside is not None else None)
             if not lines:
                 continue
             result = await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
@@ -339,7 +361,10 @@ class Character:
 
     async def async_idle(self, rooms: list[RoomContext], now: datetime) -> dict[str, Any] | None:
         """Once a day: one unprompted remark to fill the silence."""
-        if self.data.memory.stored_today("idle remark"):
+        talkative = str(self.options.get(CONF_TALKATIVE) or "normal")
+        age = self.data.memory.age("idle remark")
+        if (self.data.memory.stored_today("idle remark") and talkative != "chatty"
+                or age is not None and age < IDLE_APART.get(talkative, timedelta(0))):
             return None
         for ctx in rooms:
             if not ctx.people or ctx.occupied_minutes < 20 or not ctx.may_speak or self._quiet(ctx):
@@ -349,10 +374,10 @@ class Character:
                             and area_of(self.hass, s.entity_id) in (ctx.area, None)), "")
             notes = self.data.memory.notes()[:3]
             # Notes, not sentences: a small model recites sentences it is given.
-            facts = (f"Notes. Time: {now.strftime('%A %H:%M')}. Room: {ctx.area_name}, "
+            facts = (f"Notes. Time: {now.strftime('%A')} {clock(now)}. Room: {ctx.area_name}, "
                      f"occupied {ctx.occupied_minutes} min.")
             if ctx.temperature is not None:
-                facts += f" Temperature: {round(ctx.temperature)} C."
+                facts += f" Temperature: {degrees(ctx.temperature)} degrees."
             if playing:
                 facts += f" Playing: {playing}."
             if notes:

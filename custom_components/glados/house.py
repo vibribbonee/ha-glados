@@ -23,10 +23,12 @@ from homeassistant.util import dt as dt_util
 
 from .dates import days_away
 from .departures import still_on
+from .household import place_of
 from .people import leave_time, next_alarms, person_area, real_people
 from .const import LABEL_GLADOS
 from .registry import area_entities, area_name, label_entities
 from .rooms import describe
+from .units import clock, spoken_degrees, weather_celsius
 
 MAX_CHARS = 1400
 
@@ -41,7 +43,7 @@ def _when(hass: HomeAssistant, start: str, all_day: bool) -> str:
     day = days_away(at)
     if day not in ("today", "tomorrow"):
         day = f"on {at.strftime('%A')} {at.day} {at.strftime('%B')}"
-    return day if all_day else f"{day} at {at.strftime('%H:%M')}"
+    return day if all_day else f"{day} at {clock(at)}"
 
 
 def _offline(hass: HomeAssistant, area: str, device_class: str) -> bool:
@@ -57,11 +59,15 @@ def _offline(hass: HomeAssistant, area: str, device_class: str) -> bool:
 def house_state(hass: HomeAssistant) -> str:
     """The live house in short lines, most important first."""
     now = dt_util.now()
-    lines: list[str] = [f"Live house at {now.strftime('%H:%M')}:"]
+    lines: list[str] = [f"Live house at {clock(now)}:"]
 
     for person in real_people(hass):
-        if person.away:
-            where = "away"
+        if not person.home and person.state not in ("unknown", "unavailable"):
+            place = place_of(person)
+            where = f"away, at {place}" if place else "away"
+            if (since := hass.states.get(person.entity_id)) is not None and \
+                    now - since.last_changed < timedelta(hours=24):
+                where += f", since {clock(dt_util.as_local(since.last_changed))}"
         elif area := person_area(hass, person):
             where = f"home, in the {area_name(hass, area)}"
         else:
@@ -78,7 +84,7 @@ def house_state(hass: HomeAssistant) -> str:
         ctx = describe(hass, area.id)
         parts = []
         if ctx.temperature is not None:
-            parts.append(f"{round(ctx.temperature)} degrees")
+            parts.append(spoken_degrees(ctx.temperature))
         if ctx.co2 is not None:
             parts.append(f"CO2 {round(ctx.co2)} parts per million")
         elif _offline(hass, area.id, "carbon_dioxide"):
@@ -96,10 +102,10 @@ def house_state(hass: HomeAssistant) -> str:
     if weather:
         tagged = label_entities(hass, LABEL_GLADOS)
         w = next((s for s in weather if s.entity_id in tagged), weather[0])
-        temp = w.attributes.get("temperature")
+        temp = weather_celsius(w)
         wind = w.attributes.get("wind_speed")
         text = str(w.state).replace("partlycloudy", "partly cloudy").replace("-", " ")
-        bits = [text] + ([f"{round(temp)} degrees"] if temp is not None else [])
+        bits = [text] + ([spoken_degrees(temp)] if temp is not None else [])
         unit = w.attributes.get("wind_speed_unit") or "km/h"
         unit = {"km/h": "kilometres per hour", "m/s": "metres per second", "mph": "miles per hour"}.get(unit, unit)
         bits += [f"wind {round(wind)} {unit}"] if wind is not None else []

@@ -30,6 +30,7 @@ from .const import CONF_REMINDERS, CONF_SCHEDULE, OWN_LIST_TEMPLATE, SHARED_LIST
 from .people import Person, all_people, people_home, person_area, phones
 from .rooms import describe
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -207,7 +208,7 @@ class Reminders:
                 keep.extend(items)
                 continue
             lines = ", ".join(
-                f"{i['what']} at {dt_util.parse_datetime(i['at']).strftime('%H:%M')}" for i in items
+                f"{i['what']} at {clock(dt_util.parse_datetime(i['at']))}" for i in items
             )
             noun = "reminder" if len(items) == 1 else "reminders"
             result = await self.data.announcer.async_announce(

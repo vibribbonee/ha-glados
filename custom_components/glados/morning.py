@@ -75,6 +75,7 @@ from .setpieces import and_list, birthday_line, birthday_notice, morning_report
 from .sleep import log_night, spoken, week
 from .voice import async_say, drop_repeat
 
+from .units import clock
 if TYPE_CHECKING:
     from . import GladosData
 
@@ -299,8 +300,8 @@ class Mornings:
         bt = bedtime_for(self.hass, self.data.options, person, now)
         if bt.bedtime and bt.target and bt.bedtime > bt.target:
             line += (f" {whose + ' bedtime tonight' if named else 'Tonight' + chr(39) + 's bedtime'} "
-                     f"is {bt.bedtime.strftime('%H:%M')}. "
-                     f"The target remains {bt.target.strftime('%H:%M')}.")
+                     f"is {clock(bt.bedtime)}. "
+                     f"The target remains {clock(bt.target)}.")
         return line
 
     async def _up_with(self, person: Person, area: str | None, now: datetime) -> list[Person]:
@@ -559,7 +560,7 @@ class Mornings:
             notice = birthday_notice(
                 [p.name.capitalize() for p in others],
                 them=pronoun(others[0]) if len(others) == 1 else "them") + " " if others else ""
-            line = notice + morning_report(facts, now.strftime("%H:%M"), nights, air, short=short)
+            line = notice + morning_report(facts, clock(now), nights, air, short=short)
             result = await announcer.async_announce(
                 AnnounceRequest(facts=line, voice=VOICE_ANNOUNCER, area=area,
                                 glados_line=drop_repeat(spoken, line) if spoken else "",

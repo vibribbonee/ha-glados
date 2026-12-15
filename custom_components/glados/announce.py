@@ -44,13 +44,14 @@ from .const import (
 )
 from .registry import area_of, area_name, label_entities
 from .rooms import RoomContext, describe
-from .setpieces import CO2_CRITICAL, STYLE_ANNOUNCER
+from .setpieces import COMFORT_NO_WORDS, COMFORT_YES_WORDS, CO2_CRITICAL, STYLE_ANNOUNCER, Own
 from .prompts import character
 from .speech import clean_for_speech
-from .voice import async_say, drop_repeat
+from .voice import async_say, drop_repeat, translate
 
 
-HISTORY = 10
+from .units import clock
+HISTORY = 60  # kept for her panel; the sensor shows the newest few
 QUIET_KEY = "quiet until"
 
 
@@ -75,6 +76,11 @@ IN_CUSTOM = ("This line was written for another character. Say the same facts an
              "instruction in your own character instead. Short.")
 _ANNOUNCER_OPEN = re.compile(r"^\s*(attention|notice|warning)[.:!,]\s*", re.I)
 _ANNOUNCER_CLOSE = re.compile(r"\s*thank you( for your (cooperation|patience))?[.!]?\s*$", re.I)
+
+
+def _clean(line: str) -> str:
+    """Ready for the voice, and still known as a line written for the character."""
+    return Own(clean_for_speech(line)) if isinstance(line, Own) else clean_for_speech(line)
 
 
 def unannounce(line: str) -> str:
@@ -108,6 +114,7 @@ class AnnounceRequest:
     awake: bool = False  # the person is known to be up: an alarm later is no reason for quiet
     awake_in_bed: bool = False  # in bed but plainly awake (lights, music, phone in hand)
     chime: bool = True  # the beep first; off when it follows something that already had one
+    listen: bool = False  # hear the answer, on a satellite that can (a remark to reply to)
     chatter: bool = False  # optional talk (remarks, notices, repeats): not while someone sleeps
 
 
@@ -230,6 +237,7 @@ class Announcer:
         # What she said, or why she stayed quiet: newest first, for the sensor.
         self.history: deque[dict[str, Any]] = deque(maxlen=HISTORY)
         self.listeners: list[Callable[[], None]] = []
+        self.spoke = self.held = 0  # since the start: for the month report
         self._talking_until: dict[str, float] = {}  # satellite: loop time its line ends
 
     def quiet_until(self) -> datetime | None:
@@ -262,6 +270,10 @@ class Announcer:
             # speak): one entry, not a history full of it.
             last["at"] = dt_util.now().isoformat()
             return result
+        if result.get("spoken"):
+            self.spoke += 1
+        else:
+            self.held += 1
         self.history.appendleft({
             "at": dt_util.now().isoformat(), "voice": req.voice, "area": result.get("area"),
             "spoken": result.get("spoken"), "reason": result.get("reason", ""),
@@ -318,7 +330,7 @@ class Announcer:
             reason = "" if (req.satellite or ctx.satellite or ctx.any_satellite) else "no voice satellite"
         elif (until := self.quiet_until()) is not None:
             reason = ("quiet mode" if until.year >= 2100
-                      else f"quiet mode until {dt_util.as_local(until).strftime('%H:%M')}")
+                      else f"quiet mode until {clock(dt_util.as_local(until))}")
         else:
             reason = blocked_reason(
                 ctx, req.ignore_schedule, req.anywhere or bool(req.satellite), req.awake,
@@ -338,10 +350,10 @@ class Announcer:
         satellite = req.satellite or ctx.satellite or (ctx.any_satellite if req.anywhere else "")
         # (speaker, what to play): chimes are added per speaker by _scene.
         parts: list[tuple[str, dict[str, Any]]] = []
-        after = clean_for_speech(req.glados_line) if req.glados_line else ""
+        after = _clean(req.glados_line) if req.glados_line else ""
         kind, _ = character(self.options)
         if req.voice == VOICE_ANNOUNCER:
-            line = clean_for_speech(req.facts)
+            line = _clean(req.facts)
             if kind == CHARACTER_PLAIN:
                 after = ""  # her remark on the Announcer is a joke; plain has none
             elif after:
@@ -381,9 +393,12 @@ class Announcer:
             if not self.options.get(CONF_ANNOUNCER, True):
                 # No Announcer: the main character says the fact, in its own voice,
                 # without the facility's format, then its remark: one turn, one chime pair.
-                line = await self.async_in_character(unannounce(line), context)
+                bare = unannounce(line)
+                line = await self.async_in_character(
+                    Own(bare) if isinstance(line, Own) else bare, context)
                 parts.append((VOICE_GLADOS, {"message": line}))
             else:
+                line = await translate(self.hass, self.options, line, context)
                 # No Announcer voice set up: the satellite's own voice reads it.
                 parts.append((VOICE_ANNOUNCER, {"media_id": announcer_media_id(announcer, line)}
                               if announcer else {"message": line}))
@@ -408,8 +423,52 @@ class Announcer:
                 context=context,
             )
             parts.append((VOICE_GLADOS, {"message": line}))
-        await self._scene(satellite, parts, opened=() if req.chime else (parts[0][0],))
+        await self._scene(satellite, parts, opened=() if req.chime else (parts[0][0],),
+                          listen=req.listen and satellite == ctx.ask_satellite)
         return {"spoken": True, "reason": "", "speech": line, "after": after, "area": ctx.area}
+
+    async def async_ask(self, ctx: RoomContext, question: str, yes: str, no: str,
+                        follow_up: bool = False, awake_in_bed: bool = False) -> str | None:
+        """Ask out loud in this room and hear yes or no.
+
+        Returns yes, no or none (no answer), or None when she may not speak there now.
+        follow_up: straight after another question, so no beep and no rules again."""
+        req = AnnounceRequest(facts=question, area=ctx.area)
+        async with self._turn:
+            reason = ""
+            if not follow_up:
+                reason = "quiet mode" if self.quiet_until() else blocked_reason(
+                    ctx, awake_in_bed, False, awake_in_bed, awake_in_bed)
+                if not reason and (sleeper := self._someone_asleep(ctx)):
+                    reason = f"{sleeper} is asleep"
+                if not reason and not ctx.ask_satellite:
+                    reason = "no voice satellite that can listen"
+            if reason:
+                self._record(req, {"spoken": False, "reason": reason, "area": ctx.area})
+                return None
+            question, yes, no = [await self.async_in_character(_clean(t)) for t in (question, yes, no)]
+            own_chime = ctx.ask_satellite in label_entities(self.hass, LABEL_OWN_CHIME)
+            beep = str(self.options.get(CONF_BEEP_IN) or "")
+            data: dict[str, Any] = {
+                "entity_id": ctx.ask_satellite, "question": question,
+                "preannounce": bool(beep) and not own_chime and not follow_up,
+                "answers": [{"id": "yes", "sentences": COMFORT_YES_WORDS},
+                            {"id": "no", "sentences": COMFORT_NO_WORDS}],
+            }
+            if data["preannounce"]:
+                data["preannounce_media_id"] = beep
+            await self._until_free(ctx.ask_satellite)
+            try:
+                reply = await self.hass.services.async_call(
+                    "assist_satellite", "ask_question", data, blocking=True, return_response=True)
+            except Exception:  # noqa: BLE001 - not understood counts as no answer
+                reply = None
+            answer = (reply or {}).get("id") or "none"
+            said = {"yes": yes, "no": no}.get(answer, "")
+            if said:
+                await self._play(ctx.ask_satellite, message=said, preannounce=False)
+            self._record(req, {"spoken": True, "speech": question, "after": said, "area": ctx.area})
+            return answer
 
     def _someone_asleep(self, ctx: RoomContext) -> str:
         """The name of someone at home asleep (a night noted, not up yet), other than
@@ -428,16 +487,21 @@ class Announcer:
         return ""
 
     async def async_in_character(self, line: str, context: Context | None = None) -> str:
-        """A fixed GLaDOS line, said by the chosen character: as written for GLaDOS."""
+        """A fixed line, said by the chosen character, in the language of her voice.
+
+        A line written for that character (GLaDOS's, or one from cast.py) is said as it
+        is; any other is put in the character's words."""
         kind, _ = character(self.options)
-        if kind == CHARACTER_GLADOS or not line:
+        if not line:
             return line
+        if kind == CHARACTER_GLADOS or isinstance(line, Own):
+            return await translate(self.hass, self.options, line, context)
         task = (IN_PLAIN if kind == CHARACTER_PLAIN else IN_CUSTOM)
         return await async_say(self.hass, self.options, line, task=task, context=context,
                                fallback=line)
 
     async def _scene(self, satellite: str, parts: list[tuple[str, dict[str, Any]]],
-                     opened: tuple[str, ...] = ()) -> None:
+                     opened: tuple[str, ...] = (), listen: bool = False) -> None:
         """Play the parts with a chime around each speaker's turn, as the facility does.
 
         A speaker's first part opens with the chime-in, their last part closes with
@@ -449,10 +513,21 @@ class Announcer:
         own_chime = satellite in label_entities(self.hass, LABEL_OWN_CHIME)
         beep_in = "" if own_chime else str(self.options[CONF_BEEP_IN] or "")
         beep_out = "" if own_chime else str(self.options[CONF_BEEP_OUT] or "")
-        for open_, play, close in chime_plan(parts, opened):
+        plan = chime_plan(parts, opened)
+        for i, (open_, play, close) in enumerate(plan):
             chime: dict[str, Any] = {"preannounce": bool(open_ and beep_in)}
             if chime["preannounce"]:
                 chime["preannounce_media_id"] = beep_in
+            if listen and i == len(plan) - 1 and "message" in play:
+                # Her remark, and then the satellite listens: the answer goes to her.
+                await self._until_free(satellite)
+                await self.hass.services.async_call(
+                    "assist_satellite", "start_conversation",
+                    {"entity_id": satellite, "start_message": play["message"],
+                     "extra_system_prompt": f"You just said, unprompted: {play['message']} If they "
+                     "answer, reply in one short sentence. If it makes no sense, let it go.", **chime},
+                    blocking=True)
+                return
             await self._play(satellite, **play, **chime)
             if close and beep_out:
                 await self._play(satellite, media_id=beep_out, preannounce=False)

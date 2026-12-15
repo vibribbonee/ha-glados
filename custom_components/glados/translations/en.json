@@ -69,7 +69,10 @@
               "backup_agents": "Backup chat agents",
               "switch_voice": "Switch to a working voice assistant",
               "backup_pipeline": "Backup voice assistant",
-              "core_notices": "Say when her main systems go down"
+              "core_notices": "Say when her main systems go down",
+              "teasing": "Teasing",
+              "language": "Language",
+              "clock": "Clock"
             },
             "data_description": {
               "chat_agent": "The conversation agent she thinks with, such as an Ollama, OpenAI, Google or Anthropic agent with Assist control on. Not GLaDOS itself.",
@@ -80,12 +83,15 @@
               "house_notes": "What only this house knows, in a few short sentences: pets, nicknames for devices, habits. Added to her tool instructions.",
               "live_house": "Gives her a short live summary with every request: who is home and where, each room's climate, open windows, the weather, alarms, leave times and the next calendar items. Turn off if the chat agent's own prompt already has a live list.",
               "not_people": "Person entities that are not someone: a wall tablet, a guest login. Everyone else with a phone or a login is looked after, so a new roommate counts from day one.",
-              "character": "Who runs the house. GLaDOS: herself. Plain: a friendly, no-nonsense assistant; her fixed lines become the plain facts and her jokes are left out. Custom: the personality you describe below. Safety warnings stay plain and clear in every character.",
+              "character": "Who runs the house. GLaDOS: herself. Ship's computer: calm, courteous and always watching, like the computer of a long-haul spaceship. Butler: polite, with a raised eyebrow. These have their own lines. Plain: a friendly, no-nonsense assistant without jokes. Custom: the personality you describe below. Safety warnings stay plain and clear in every character.",
               "custom_character": "For Custom: describe the personality in a few sentences, such as: a polite English butler who is quietly proud of the house. Her fixed lines are rewritten in it.",
               "backup_agents": "Used in this order when the chat agent is down, slow or failing: another Ollama server, or a cloud agent (OpenAI, Gemini, Anthropic). One that fails is skipped for five minutes. When all are down, Home Assistant's own assistant still handles lights, timers and the time.",
               "switch_voice": "When a part of a satellite's voice assistant is down (speech-to-text, the agent or the voice, such as Whisper, Ollama or Piper on a computer that is off), she moves that satellite to a voice assistant that works, and back once the original has worked for three minutes. Choosing another assistant by hand ends it.",
               "backup_pipeline": "The voice assistant to move to. Empty: the first one that works, preferring one that talks to GLaDOS.",
-              "core_notices": "When satellites move to the backup voice assistant, the Announcer reports once that the central core is offline, and later that it is back. Never while someone sleeps, and at most every six hours."
+              "core_notices": "When satellites move to the backup voice assistant, the Announcer reports once that the central core is offline, and later that it is back. Never while someone sleeps, and at most every six hours.",
+              "teasing": "How hard the jokes may be. Automatic: as usual, but gentle while a child under 13 is at home (from a birthday in their profile), on a day with a funeral or memorial in the calendar, and after someone says go easy on me. Gentle: never about dying, bodies, age or being stupid.",
+              "language": "The language she speaks. Empty: the language of your preferred voice assistant's voice. Her lines are written in English; for another language the chat agent translates them, and smoke, gas and water warnings are built in for Dutch, German, French, Spanish, Italian and Portuguese.",
+              "clock": "How she says the time. Automatic: what your country uses."
             }
           },
           "voices": {
@@ -138,7 +144,10 @@
               "away_shutdown": "Switch off when nobody comes back after",
               "away_comfort_off": "Switch heaters, AC and fans off after",
               "device_health": "Tell me when a device stops working",
-              "offline_minutes": "Offline for"
+              "offline_minutes": "Offline for",
+              "open_doors": "Doors, rain and heat",
+              "low_batteries": "Low batteries",
+              "plants": "Thirsty plants"
             },
             "data_description": {
               "co2_alerts": "Warn in the room when the air goes stale (1000 ppm) or critical (1500 ppm), and when a window stays open in the cold. Announcer: the facility Announcer warns and GLaDOS replies. GLaDOS: she warns on her own.",
@@ -153,7 +162,10 @@
               "away_shutdown": "Still nobody home this many minutes after that push, and nobody pressed the button: she switches it all off herself and tells the phones. 0: never.",
               "away_comfort_off": "Nobody home: heaters, air conditioning, fans and humidifiers with glados_left_on go off this many minutes after the push, before the lights and the rest. 0: together with the rest.",
               "device_health": "A push, in the daytime, when a smoke, gas or leak sensor, a bed sensor or a voice satellite has gone offline, keeps dropping off, or when a room sensor has read exactly the same for a week.",
-              "offline_minutes": "How long a device must be offline before the push."
+              "offline_minutes": "How long a device must be offline before the push.",
+              "open_doors": "A fridge or freezer open for three minutes, an outside door for five, the garage for twenty, a window open when it starts to rain or when it is hotter outside than in, and at bedtime what is still open or not locked. Twice at most; a door you leave open on purpose she stops mentioning. The label GLaDOS door marks any outside door, GLaDOS ignore leaves a sensor alone.",
+              "low_batteries": "One push in the daytime when batteries that you have to replace are low, and one more when they are nearly empty. Never more than twice.",
+              "plants": "A soil moisture sensor named after a plant (or the Plant integration) that reports dry: said in its room in the daytime, twice at most, else one push in the evening."
             }
           },
           "initiative": {
@@ -165,7 +177,12 @@
               "warm_above": "Warm above",
               "settled_minutes": "Settled after",
               "facility_notices": "Facility notices",
-              "idle_remarks": "Idle remark"
+              "idle_remarks": "Idle remark",
+              "household_remarks": "Remarks about the household",
+              "talkative": "How talkative",
+              "talk_back": "Listen for an answer",
+              "panel": "Her page in the sidebar",
+              "learn_habits": "Learn habits"
             },
             "data_description": {
               "comfort_offers": "When someone has settled in a room that is too cold or warm and its heater or cooler is off, she asks whether to switch it on and listens for yes or no. A no holds for the day.",
@@ -173,7 +190,12 @@
               "warm_above": "Room temperature above which she offers cooling.",
               "settled_minutes": "Minutes in a room before she offers, so not for someone passing through.",
               "facility_notices": "Rare, true notices by the Announcer (at most one every three days), and once a night an hour past bedtime with the lights on.",
-              "idle_remarks": "Once a day at a random moment, one unprompted remark about what is going on."
+              "idle_remarks": "Once a day at a random moment, one unprompted remark about what is going on.",
+              "household_remarks": "Now and then a remark about what is really going on: someone is at work while you are home, everyone is back, nobody has been out on a fine day, the first frost, the clocks changing, her hundredth day, and a report on the first of the month. Where someone is, is only ever out, work, school or the gym.",
+              "talkative": "How often she speaks up for no practical reason. Rarely: about twice a week. Normal: about twice a day. Chatty: several times a day. Warnings and reminders are not affected.",
+              "talk_back": "After a remark about the household, the satellite listens, so you can answer back. Only on satellites that can; a television nearby may answer for you.",
+              "panel": "Shows what she said and why she stayed quiet, the rooms, sleep and the modules. Only administrators see it.",
+              "learn_habits": "When you switch on the same light, switch or fan on most days, as you enter a room or around the same time, she offers to do it, and after three times yes asks whether to do it by herself. When you switch lights off right after putting your phone on its charger at night, she asks to take that over. At most one question a day; a no is remembered, and you can change your mind later by asking her about the habits she learned."
             }
           },
           "days": {
@@ -450,8 +472,31 @@
     "character": {
       "options": {
         "glados": "GLaDOS",
+        "ship": "Ship's computer",
+        "butler": "Butler",
         "plain": "Plain",
         "custom": "Custom"
+      }
+    },
+    "teasing": {
+      "options": {
+        "auto": "Automatic",
+        "full": "As usual",
+        "gentle": "Gentle"
+      }
+    },
+    "clock": {
+      "options": {
+        "auto": "Automatic",
+        "24": "24-hour (19:30)",
+        "12": "12-hour (7:30 PM)"
+      }
+    },
+    "talkative": {
+      "options": {
+        "rare": "Rarely",
+        "normal": "Normal",
+        "chatty": "Chatty"
       }
     }
   }

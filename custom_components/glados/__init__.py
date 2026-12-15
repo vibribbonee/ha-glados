@@ -44,7 +44,12 @@ from .alarms import AlarmClock
 from .departures import Departures
 from .health import DeviceHealth
 from .heartbeat import Heartbeat
+from .household import Household
+from .batteries import Batteries
 from .bedtime import Bedtimes
+from .learning import Learning
+from .openings import Openings
+from .plants import Plants
 from .character import Character
 from .morning import Mornings
 from .ducking import Ducking
@@ -111,7 +116,9 @@ from .people import (
 from .rooms import describe
 from .context import DayWatch
 from .labels import ensure_labels
-from .setpieces import STYLE_ANNOUNCER, STYLE_GLADOS
+from .mood import gentle
+from .prompts import character
+from .setpieces import FRESH, STYLE_ANNOUNCER, STYLE_GLADOS
 from .speech import clean_for_speech
 from .voice import async_say
 
@@ -203,6 +210,8 @@ class GladosData:
     mornings: Mornings | None = None
     heartbeat: Heartbeat | None = None
     ducking: Ducking | None = None
+    household: Household | None = None
+    learning: Learning | None = None
 
 
 type GladosConfigEntry = ConfigEntry[GladosData]
@@ -223,6 +232,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     options = _options(entry)
     entry.runtime_data = GladosData(memory, Announcer(hass, options, memory), options)
     entry.runtime_data.announcer.day = DayWatch(hass, entry.runtime_data)
+    # Whose lines, and how hard she may tease: the fixed lines ask these two.
+    FRESH.cast = character(options)[0]
+    FRESH.gentle = lambda: gentle(hass)
+
+    @callback
+    def _default_lines() -> None:
+        FRESH.cast, FRESH.gentle = "glados", lambda: False
+
+    entry.async_on_unload(_default_lines)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     entry.async_on_unload(llm.async_register_api(hass, GladosAPI(hass, entry.runtime_data)))
     run = entry.runtime_data
@@ -239,6 +257,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     air = AirWatch(hass, run)
     heart.add("air and windows", air.async_tick)
     heart.add("her own initiative", Character(hass, run).async_tick)
+    run.learning = Learning(hass, run)
+    heart.add("habits", run.learning.async_tick)
+    entry.async_on_unload(run.learning.start())
+    heart.add("doors", Openings(hass, run).async_tick)
+    heart.add("batteries", Batteries(hass, run).async_tick)
+    heart.add("plants", Plants(hass, run).async_tick)
+    run.household = Household(hass, run)
+    heart.add("the household", run.household.async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)
     heart.add("welcome light", WelcomeLight(hass, run).async_tick)
     heart.add("night volume", NightVolume(hass, run).async_tick)

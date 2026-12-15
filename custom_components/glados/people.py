@@ -447,12 +447,10 @@ def wake_time(hass: HomeAssistant, person: Person) -> str:
 
 
 def preferred_temperature(hass: HomeAssistant, person: Person) -> float | None:
-    """The room temperature their profile says they like, or None."""
-    value = profile(hass, person, "preferred_temperature")
-    try:
-        return float(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
+    """The room temperature their profile says they like, in Celsius, or None."""
+    from .units import to_celsius
+    value = to_celsius(profile(hass, person, "preferred_temperature"))
+    return value if value is not None and 10 <= value <= 35 else None
 
 
 _DISTANCE_SENSOR = re.compile(r"^sensor\..*_distance$")

@@ -18,6 +18,7 @@ from homeassistant.core import Context, HomeAssistant
 from .const import CONF_CHAT_AGENT, CONF_PERSONALITY, CONF_VOICE_AGENT, DEFAULTS
 from .prompts import voice
 from .speech import clean_for_speech
+from .language import spoken_language
 
 _LOGGER = logging.getLogger(__name__)
 VOICE_TIMEOUT = 30
@@ -66,6 +67,45 @@ def drop_repeat(line: str, said: str) -> str:
         if " ".join(_words(" ".join(words[:n]))) == target:
             return " ".join(words[n:]).strip()
     return text.strip()
+
+
+TRANSLATED: dict[tuple[str, str], str] = {}  # fixed lines come back, so once is enough
+TRANSLATE = (
+    "You translate one spoken line of a voice assistant into {language}. Keep its meaning, its tone "
+    "and its dry humour, and keep names, numbers and times exactly. It is read aloud: plain words, no "
+    "quotation marks, no notes. Output only the translation. If it is already in {language}, output "
+    "it unchanged.")
+
+
+async def translate(hass: HomeAssistant, options: dict[str, Any], line: str,
+                    context: Context | None = None) -> str:
+    """A line written in English, in the language of her voice. English: as it is.
+
+    When no agent can, the English line is said: understood beats silent."""
+    language = spoken_language(hass, options)
+    if not language or not line:
+        return line
+    key = (language, str(line))
+    if key in TRANSLATED:
+        return TRANSLATED[key]
+    from . import agents
+    for brain in agents.chain(hass, options, voice_agent(hass, options)[0]):
+        try:
+            async with asyncio.timeout(VOICE_TIMEOUT):
+                result = await conversation.async_converse(
+                    hass, line, None, context or Context(), agent_id=brain,
+                    extra_system_prompt=TRANSLATE.format(language=language))
+            said = clean_for_speech((result.response.speech.get("plain", {}).get("speech") or "").strip())
+            if said and result.response.error_code is None:
+                agents.worked(hass, brain)
+                if len(TRANSLATED) > 300:
+                    TRANSLATED.clear()
+                TRANSLATED[key] = said
+                return said
+        except Exception as err:  # noqa: BLE001 - the next agent, else English
+            _LOGGER.warning("Agent %s could not translate a line: %s", brain, err)
+            agents.failed(hass, brain)
+    return line
 
 
 def voice_agent(hass: HomeAssistant, options: dict[str, Any]) -> tuple[str, str | None]:
