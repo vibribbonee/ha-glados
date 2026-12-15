@@ -24,6 +24,8 @@ from homeassistant.util import dt as dt_util
 from .dates import days_away
 from .departures import still_on
 from .household import place_of
+from .rhythm import usual_return
+from .sleep import _memory
 from .people import leave_time, next_alarms, person_area, real_people
 from .const import LABEL_GLADOS
 from .registry import area_entities, area_name, label_entities
@@ -68,6 +70,8 @@ def house_state(hass: HomeAssistant) -> str:
             if (since := hass.states.get(person.entity_id)) is not None and \
                     now - since.last_changed < timedelta(hours=24):
                 where += f", since {clock(dt_util.as_local(since.last_changed))}"
+            if (memory := _memory(hass)) is not None and (back := usual_return(memory, person, now)):
+                where += f", usually back around {clock(back)} on {now.strftime('%A')}s"
         elif area := person_area(hass, person):
             where = f"home, in the {area_name(hass, area)}"
         else:

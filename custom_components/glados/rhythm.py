@@ -1,10 +1,14 @@
-"""Her sense of your week: when you usually leave.
+"""Her sense of your week: when you usually leave, and when you are usually back.
 
 Every time someone goes out she notes the day and the time. The first departure of
 the morning on the same weekday, a few weeks running, at about the same time: that is
 their rhythm. On such a day, while they are still home and nobody set a leave time,
 the Announcer gives the usual heads-up before it, in the room they are in. Nothing to
 set up, and nothing on a holiday.
+
+The return home is learned the same way (the first after noon, after two hours out).
+She uses it when someone asks where a housemate is ("usually back around six"), and
+notices when you are later than usual.
 
 Only spoken, never pushed: a guess shouldn't buzz a phone. If they keep not leaving
 when she said (a day off, a new job), it rests, longer each time, and it learns the new
@@ -34,6 +38,10 @@ if TYPE_CHECKING:
     from . import GladosData
 
 KEY = "rhythm {}"  # memory, per person: {"YYYY-MM-DD": minutes after midnight of the first departure}
+BACK = "back {}"  # memory, per person: {"YYYY-MM-DD": minutes after midnight of the first return after noon}
+BACK_FROM = 12
+OUT_AT_LEAST = timedelta(hours=2)
+LATE = timedelta(minutes=45)
 KEEP = 70  # days
 MORNING = range(5, 13)  # first departures between 05:00 and 13:00
 WEEKS = 4  # look at the last four of the same weekday
@@ -48,13 +56,21 @@ def departures(memory: Any, person: Person) -> dict[str, int]:
 
 def usual_leave(memory: Any, person: Person, day: datetime) -> time | None:
     """Their usual first departure on this weekday, or None without a clear habit."""
-    found = departures(memory, person)
+    return _usual(departures(memory, person), day)
+
+
+def usual_return(memory: Any, person: Person, day: datetime) -> time | None:
+    """When they usually come home on this weekday, or None without a clear habit."""
+    return _usual(json.loads(memory.get(BACK.format(person.slug)) or "{}"), day, 2 * SPREAD)
+
+
+def _usual(found: dict[str, int], day: datetime, spread: int = SPREAD) -> time | None:
     same = [found.get((day - timedelta(weeks=w)).date().isoformat()) for w in range(1, WEEKS + 1)]
     times = [t for t in same if t is not None]
     if len(times) < NEEDED:
         return None
     middle = median(times)
-    close = [t for t in times if abs(t - middle) <= SPREAD]
+    close = [t for t in times if abs(t - middle) <= spread]
     if len(close) < NEEDED:
         return None
     at = round(median(close))
@@ -80,8 +96,14 @@ class Rhythm:
             return
         if old.state == STATE_HOME and new.state != STATE_HOME:
             self._out[new.entity_id] = dt_util.as_local(new.last_changed)
-        elif new.state == STATE_HOME:
+        elif new.state == STATE_HOME and old.state != STATE_HOME:
             self._out.pop(new.entity_id, None)
+            back = dt_util.as_local(new.last_changed)
+            if back.hour >= BACK_FROM and back - dt_util.as_local(old.last_changed) >= OUT_AT_LEAST:
+                slug = new.entity_id.split(".", 1)[1]
+                found = json.loads(self.data.memory.get(BACK.format(slug)) or "{}")
+                found.setdefault(back.date().isoformat(), back.hour * 60 + back.minute)
+                self.data.memory.set(BACK.format(slug), json.dumps(dict(sorted(found.items())[-KEEP:])))
 
     def _note(self, now: datetime) -> None:
         """Departures that held: the first of the morning goes in the book."""

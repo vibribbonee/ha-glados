@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+
+### Added
+- **She knows when you're usually back.** She learns when each of you comes home, per weekday. Ask where someone is and she can say "out since 8, usually back around six on Thursdays". Come home well after your usual time and the welcome says so, with a remark.
+
+
 ## 0.33.0
 
 ### Added

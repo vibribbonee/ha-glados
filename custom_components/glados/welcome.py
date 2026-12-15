@@ -3,7 +3,8 @@
 When someone comes home after being away for at least an hour, she waits until
 they are in a room (or two minutes), then the Announcer says how long they were
 gone, the reminders that came due while they were out (they went to their phone
-then), and what is still on or open. One GLaDOS remark after. A quick trip
+then), and what is still on or open, and when it is well past their usual time
+for that weekday, that too. One GLaDOS remark after. A quick trip
 outside gets nothing.
 """
 
@@ -21,7 +22,8 @@ from .briefing import deliveries_today
 from .const import CONF_WELCOME, VOICE_ANNOUNCER
 from .departures import still_on
 from .people import Person, person_area, real_people
-from .setpieces import welcome_glados
+from .rhythm import LATE, usual_return
+from .setpieces import late_back_glados, welcome_glados
 
 from .units import clock
 if TYPE_CHECKING:
@@ -101,8 +103,14 @@ class Welcome:
             line += f" Still on: {_join(on)}."
         if open_:
             line += f" Still open: {_join(open_)}."
+        remark = welcome_glados()
+        usual = usual_return(memory, person, arrived)
+        if usual is not None and dt_util.as_local(arrived) - datetime.combine(
+                dt_util.as_local(arrived).date(), usual, dt_util.as_local(arrived).tzinfo) >= LATE:
+            line += f" Later than usual: on {dt_util.as_local(arrived).strftime('%A')}s you are back by {clock(usual)}."
+            remark = late_back_glados()
         result = await self.data.announcer.async_announce(AnnounceRequest(
-            facts=line, voice=VOICE_ANNOUNCER, area=area, glados_line=welcome_glados()))
+            facts=line, voice=VOICE_ANNOUNCER, area=area, glados_line=remark))
         if result.get("spoken"):
             memory.forget(f"arrived {person.entity_id}")
             memory.forget(f"missed {person.entity_id}")

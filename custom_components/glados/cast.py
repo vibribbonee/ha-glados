@@ -154,6 +154,7 @@ PLAIN: dict[str, tuple[str, ...]] = {
     "plant.1": ("The {plant} in the {room} still needs water.",),
     "habit.sequence": ("Most nights you switch off the {device} after putting your phone on the charger. Shall I "
                        "do that for you from now on?",),
+    "welcome.late": ("Later than usual today. Welcome back.",),
 }
 
 SHIP: dict[str, tuple[str, ...]] = {
@@ -257,6 +258,7 @@ SHIP: dict[str, tuple[str, ...]] = {
     "plant.1": ("The {plant} is still dry. I would water it myself. I have thought about this a great deal.",),
     "habit.sequence": ("I have noticed that after your phone goes on the charger, you switch off the {device}. "
                        "May I do that part from now on?",),
+    "welcome.late": ("Welcome aboard. You are later than your usual time. I was beginning to recalculate.",),
 }
 
 BUTLER: dict[str, tuple[str, ...]] = {
@@ -335,6 +337,7 @@ BUTLER: dict[str, tuple[str, ...]] = {
     "plant.0": ("The {plant} in the {room} is looking a little parched, if I may.",),
     "plant.1": ("The {plant} remains thirsty. It is too polite to say so. I am not.",),
     "habit.sequence": ("Phone on the charger, and then the {device} off. Might I see to the {device} from now on?",),
+    "welcome.late": ("Welcome home. A little later than usual, if I may say. Nothing has been touched.",),
 }
 
 CASTS: dict[str, dict[str, tuple[str, ...]]] = {

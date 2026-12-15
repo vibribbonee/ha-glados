@@ -356,3 +356,47 @@ async def test_her_sense_of_your_week(home: Home, freezer) -> None:
     freezer.move_to(fifth - timedelta(minutes=3) + timedelta(weeks=2))
     await rhythm.async_tick()
     assert len(said) == 2
+
+
+async def test_usually_back_by_six(home: Home, freezer) -> None:
+    """Home at about six on three Thursdays: asked on the fourth, she knows; late, she notices."""
+    from custom_components.glados.house import house_state
+    from custom_components.glados.rhythm import Rhythm, usual_return
+    from custom_components.glados.welcome import Welcome
+    hass = home.hass
+    entry, run = await setup(hass, {})
+    rhythm = Rhythm(hass, entry.runtime_data)
+    rhythm.start()
+    attrs = hass.states.get("person.nico").attributes
+    thursday = (NOW - timedelta(days=NOW.weekday() - 3)).replace(hour=8, minute=0) + timedelta(weeks=1)
+    for week, minute in enumerate((0, 10, 5)):
+        freezer.move_to(thursday + timedelta(weeks=week))
+        hass.states.async_set("person.nico", "not_home", attrs)
+        await hass.async_block_till_done()
+        freezer.move_to(thursday.replace(hour=18, minute=minute) + timedelta(weeks=week))
+        hass.states.async_set("person.nico", "home", attrs)
+        await hass.async_block_till_done()
+    fourth = thursday + timedelta(weeks=3)
+    person = Person("person.nico", "nico", "home")
+    assert usual_return(entry.runtime_data.memory, person, fourth).strftime("%H:%M") == "18:05"
+    freezer.move_to(fourth)
+    hass.states.async_set("person.nico", "not_home", attrs)
+    freezer.move_to(fourth.replace(hour=15))
+    assert "usually back around 18:05 on Thursdays" in house_state(hass)
+    said = []
+
+    async def announce(req):
+        if req.facts.startswith("Welcome back"):
+            said.append(req)
+        return {"spoken": True}
+
+    entry.runtime_data.announcer.async_announce = announce
+    welcome = Welcome(hass, entry.runtime_data)
+    await welcome.async_tick()
+    freezer.move_to(fourth.replace(hour=19, minute=30))
+    hass.states.async_set("person.nico", "home", attrs)
+    await hass.async_block_till_done()
+    await welcome.async_tick()
+    freezer.tick(timedelta(minutes=5))
+    await welcome.async_tick()
+    assert said and "Later than usual" in said[0].facts and "18:05" in said[0].facts

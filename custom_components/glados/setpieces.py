@@ -894,6 +894,18 @@ def welcome_glados(rng: random.Random | None = None) -> str:
     return (rng or FRESH).choice(_WELCOME_GLADOS)
 
 
+_LATE_BACK = (
+    "Later than usual. I kept the house exactly as you left it. That was not a compliment.",
+    "You're late. I had already started deciding what to do with your room.",
+    "There you are. I noted the delay. I note everything. It's very calming.",
+)
+
+
+def late_back_glados(rng: random.Random | None = None) -> str:
+    """GLaDOS when someone comes home well after their usual time."""
+    return (rng or FRESH).choice(_LATE_BACK)
+
+
 # Appliances finishing. {name} is the appliance, {minutes} how long it ran.
 
 _APPLIANCE_GLADOS = (
@@ -1094,7 +1106,7 @@ HOME_ANNOUNCER: dict[str, tuple[str, ...]] = {
 
 def _register() -> None:
     plain = {
-        "leave": _LEAVE_GLADOS, "welcome": _WELCOME_GLADOS, "heat_off": _HEAT_OFF,
+        "leave": _LEAVE_GLADOS, "welcome": _WELCOME_GLADOS, "welcome.late": _LATE_BACK, "heat_off": _HEAT_OFF,
         "fire_risk": _FIRE_RISK, "fiddling": _FIDDLING, "alarm": _ALARM_GLADOS,
         "birthday": _BIRTHDAY, "birthday_town": _BIRTHDAY_TOWN, "age": _AGE, "round_age": _ROUND_AGE,
         "bedtime": _BEDTIME_GLADOS, "last_call": _LAST_CALL_GLADOS, "comfort_no": _COMFORT_NO,
