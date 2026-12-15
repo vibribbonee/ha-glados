@@ -170,3 +170,29 @@ async def test_not_while_home_assistant_starts(hass: HomeAssistant, freezer) -> 
         assert await backup.async_tick() is None
         hass.set_state(CoreState.running)
     assert chosen == []
+
+
+async def test_only_her_chat_agent_down(hass: HomeAssistant, freezer) -> None:
+    """Every satellite still works, but her main brain fails: reported too, and her return."""
+    from custom_components.glados.agents import main_down, note_main
+    backup, _ = await _house(hass, freezer)
+    said = []
+
+    async def announce(req):
+        said.append(req)
+        return {"spoken": True}
+
+    backup.data.announcer = SimpleNamespace(async_announce=announce)
+    memory = backup.data.memory
+    with patch.object(VoiceBackup, "_pipelines", return_value=([LAPTOP, LOCAL, CLOUD], LAPTOP)):
+        note_main(memory, False)
+        assert not main_down(memory)  # one timeout is not an outage
+        note_main(memory, False)
+        await backup.async_tick()
+        freezer.tick(timedelta(minutes=3))
+        await backup.async_tick()
+        assert len(said) == 1 and said[0].facts in _CORE_AWAY_ANNOUNCER
+        note_main(memory, True)
+        freezer.tick(timedelta(minutes=10))
+        await backup.async_tick()
+        assert len(said) == 2 and said[1].facts not in _CORE_AWAY_ANNOUNCER

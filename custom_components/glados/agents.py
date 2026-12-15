@@ -5,6 +5,9 @@ A home may have more than one conversation agent: a local Ollama model, a cloud 
 laptop asleep, a server off, a key run out), she goes on with the next, in the order
 set under "Backup chat agents", without anyone noticing more than a moment.
 
+When the main one fails twice in a row, her main systems count as down (the Announcer
+says so, voices_backup.py) until it answers again.
+
 An agent that failed is skipped for a few minutes, so the next request doesn't wait
 for it again; after that it is tried again, and used again as soon as it answers.
 """
@@ -62,3 +65,24 @@ def _is_glados(hass: HomeAssistant, agent: str) -> bool:
     from homeassistant.helpers import entity_registry as er
     entry = er.async_get(hass).async_get(agent)
     return entry is not None and entry.platform == "glados"
+
+
+BRAIN_DOWN = "brain down"  # memory: {"since": iso, "fails": n} while the main agent fails
+DOWN_AFTER = 2  # failures in a row: one timeout is not an outage
+
+
+def note_main(memory: Any, worked: bool) -> None:
+    """The main chat agent answered, or failed, just now."""
+    if worked:
+        memory.forget(BRAIN_DOWN)
+        return
+    import json
+    known = json.loads(memory.get(BRAIN_DOWN) or "null") or {"since": dt_util.now().isoformat(), "fails": 0}
+    memory.set(BRAIN_DOWN, json.dumps({**known, "fails": known["fails"] + 1}))
+
+
+def main_down(memory: Any) -> bool:
+    """Her main chat agent has failed more than once since it last answered."""
+    import json
+    known = json.loads(memory.get(BRAIN_DOWN) or "null")
+    return bool(known) and known["fails"] >= DOWN_AFTER

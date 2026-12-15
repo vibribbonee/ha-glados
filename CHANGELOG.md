@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.32.0
+
+### Added
+- **Heating an empty bedroom while its owner is out.** She learns whose bedroom is whose from where your room tracker puts you at night (or a `bedroom` on your person profile). When everyone who sleeps there has been out for a while and the room's presence sensor sees nobody, its heaters, AC and fans go off, even with others still home, and the owner gets a push. Only in rooms with a presence sensor. Uses the setting Switch heaters, AC and fans off after.
+- **The Announcer reports when only her chat agent is down.** Twice in a row no answer from the main agent (Ollama on a computer that is off) while a backup answers for her: he says the central core is offline, and later that it is back and for how long.
+
+### Changed
+- Her device in Home Assistant no longer carries a name from the games.
+
+
 ## 0.31.0
 
 ### Added

@@ -23,7 +23,7 @@ PRUNE_AFTER = timedelta(days=14)
 TRANSIENT = ("reminded ", "heads_up ", "leave ", "bedtime ", "window ", "greeted ",
              "asleep ", "docked ", "event ", "switched on ", "fiddling ", "in bed ", "leak ", "phone warned ", "phone bed ", "presence ", "comfort ", "air ", "appliance ",
              "headline ", "settle ", "lying ", "up ", "night air ", "morning report ", "drops ", "drops told ", "door ",
-             "house said ", "habit did ", "solemn day ", "plant said ")
+             "house said ", "habit did ", "solemn day ", "plant said ", "room off ")
 
 
 class GladosMemory:

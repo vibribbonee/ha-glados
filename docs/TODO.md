@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.31.0)
+## Status (version 0.32.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -18,7 +18,8 @@ fallback, satellites moved to a working voice assistant when part of theirs is d
 Announcer reporting it), device health pushes, the bed sensor falling back to the phone,
 the household diary and remarks, things left open, airing by the weather, batteries,
 thirsty plants, learned habits (on entry, at a time, after the phone's charger), patience
-with ignored remarks, other characters, language and units of any household.
+with ignored remarks, other characters, language and units of any household, an empty
+bedroom switched off while its owner is out, the Announcer reporting her chat agent down.
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
@@ -27,12 +28,8 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 1. **Live checks.** One good morning a day, said to the end on an Echo; no heater remarks
    while a heater cycles by itself with the window open; a satellite moved to the backup
    voice assistant while the Ollama/Whisper/Piper computer is off, and back after.
-2. **Away shutdown per room owner.** Heaters and fans can go off before the rest when
-   nobody is home. Wanted too: a room whose occupant is away and whose presence sensor is
-   clear, while others are home.
-3. **Her brain down, her voice up.** The Announcer reports the central core offline when
-   satellites move to the backup voice assistant; not yet when only the chat agent is down
-   (he answers the request, but doesn't report it, or her return).
+2. **Learned rhythm:** usual leave and return times per person per weekday, kept in her
+   memory, offered as leave reminders without setting anything.
 
 ## After that
 
@@ -42,8 +39,6 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 
 - **On a call:** a phone or VoIP call-state sensor pauses the music in that room and keeps
   her quiet; resume after.
-- **Learned rhythm:** usual leave and return times per person per weekday, kept in her
-  memory, offered as leave reminders without setting anything.
 - **Calling someone:** "tell Sam dinner's ready": she asks them whether they're coming and
   tells the caller the answer.
 - **Modules inside GLaDOS** (`ROADMAP.md`): trains moves in first; parcels, 3D printer,

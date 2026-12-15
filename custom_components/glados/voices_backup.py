@@ -12,7 +12,8 @@ choice stays.
 
 When satellites move she says so once, if someone is up and about: the Announcer
 reports that the central core is offline, and later that it is back, and for how
-long it was gone. Not again within six hours, so a computer that comes and goes
+long it was gone. The same when only her chat agent is down (Ollama on a computer
+that is off) and a backup agent answers for her. Not again within six hours, so a computer that comes and goes
 is not a running commentary. Off with "Say when her main systems go down".
 """
 
@@ -29,6 +30,7 @@ from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest
 from .const import CONF_BACKUP_PIPELINE, CONF_CORE_NOTICES, CONF_SWITCH_VOICE, VOICE_ANNOUNCER
+from .agents import main_down
 from .setpieces import core_lines
 
 if TYPE_CHECKING:
@@ -168,7 +170,7 @@ class VoiceBackup:
     async def _core_notice(self) -> None:
         """The Announcer on her main systems: down for a few minutes, and back."""
         memory = self.data.memory
-        swapped = any(memory.get(KEY + select) for select in self._selects())
+        swapped = any(memory.get(KEY + select) for select in self._selects()) or main_down(memory)
         raw = memory.get(CORE)
         now = dt_util.now()
         if swapped and not raw:

@@ -84,8 +84,8 @@ class GladosAgent(conversation.ConversationEntity):
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": "GLaDOS",
-            "manufacturer": "Aperture Science",
-            "model": "Genetic Lifeform and Disk Operating System",
+            "manufacturer": "ha-glados",
+            "model": "Facility intelligence",
             "entry_type": "service",
         }
 
@@ -154,6 +154,7 @@ class GladosAgent(conversation.ConversationEntity):
                 "My chat agent is set to myself. Pick another one under Configure.",
             )
         result = None
+        main_worked: bool | None = None  # None: not asked this time
         for brain in agents.chain(self.hass, self.options, agent):
             try:
                 async with asyncio.timeout(BRAIN_TIMEOUT):
@@ -176,8 +177,14 @@ class GladosAgent(conversation.ConversationEntity):
                 result = None
             if result is not None and not _failed(result):
                 agents.worked(self.hass, brain)
+                if brain == agent:
+                    main_worked = True
                 break
             agents.failed(self.hass, brain)
+            if brain == agent:
+                main_worked = False
+        if main_worked is not None and (data := getattr(self._entry, "runtime_data", None)) is not None:
+            agents.note_main(data.memory, main_worked)
         if result is None or _failed(result):
             # Her brain is down (a laptop asleep, a server off): simple commands
             # still work through Home Assistant's built-in assistant.

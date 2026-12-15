@@ -15,6 +15,10 @@
   window is open, the occupants' phones get a list with a "Switch it all off"
   button (for two hours). Windows she can only mention. Optionally she switches
   things off herself later: heaters, AC and fans first, the rest after that.
+- A room left on: with that same setting, heaters, AC and fans in someone's own
+  bedroom go off when everyone who sleeps there has been out that long and the
+  room's presence sensor has seen nobody, while others are still home. Only in a
+  room with a presence sensor, so a guest in it is never left in the cold.
 
 Everything is found by device class and label, for any number of rooms,
 devices and people.
@@ -48,8 +52,9 @@ from .const import (
     LABEL_LEFT_ON,
     VOICE_GLADOS,
 )
-from .people import app_phones, people_home, phones, real_people
-from .registry import area_name, area_of, label_entities
+from .ownership import learn, owners
+from .people import app_phones, people_home, phones, real_people, surely_in
+from .registry import area_entities, area_name, area_of, label_entities
 from .language import language_code
 from .setpieces import fire_risk_line, safety_clear_line, safety_line
 
@@ -127,7 +132,50 @@ class Safety:
         if self.options.get(CONF_LEFT_ON, True):
             if result := await self.async_left_on(now):
                 said.append(result)
+            said += await self.async_rooms_left(now)
         return said
+
+    async def async_rooms_left(self, now: datetime) -> list[dict[str, Any]]:
+        """Heating an empty bedroom whose owners are out, while the house isn't empty."""
+        learn(self.hass, self.data.memory, now)
+        minutes = int(self.options.get(CONF_AWAY_COMFORT) or 0)
+        if not minutes or self._house_empty():
+            return []
+        wait = timedelta(minutes=minutes)
+        memory = self.data.memory
+        done = []
+        comfort = [e for e in [s.entity_id for d in COMFORT_DOMAINS for s in self.hass.states.async_all(d)]
+                   + [*label_entities(self.hass, LABEL_HEATING), *label_entities(self.hass, LABEL_COOLING)]
+                   if (s := self.hass.states.get(e)) is not None and s.state in _ON]
+        rooms: dict[str, list[str]] = {}
+        for entity_id in dict.fromkeys(comfort):
+            if area := area_of(self.hass, entity_id):
+                rooms.setdefault(area, []).append(entity_id)
+        for area, on in rooms.items():
+            people = owners(self.hass, memory, area)
+            states = [self.hass.states.get(p.entity_id) for p in people]
+            if not people or any(not p.away for p in people) \
+                    or any(s is None or now - s.last_changed < wait for s in states):
+                continue
+            sensors = [s for e in area_entities(self.hass, area) if e.startswith("binary_sensor.")
+                       and (s := self.hass.states.get(e)) is not None
+                       and s.attributes.get("device_class") in _PRESENCE]
+            if not sensors or any(s.state != "off" or now - s.last_changed < wait for s in sensors):
+                continue
+            if any(surely_in(self.hass, p, area) for p in people_home(self.hass)):
+                continue
+            left = max(s.last_changed for s in states).isoformat()
+            if memory.get(f"room off {area}") == left:  # once per time they go out
+                continue
+            memory.set(f"room off {area}", left)
+            await self._switch_off(on)
+            room = area_name(self.hass, area)
+            names = ", ".join(self.hass.states.get(e).name for e in on)
+            message = (f"Nobody has been in the {room} for {minutes} minutes and you're out, so I "
+                       f"switched off: {names}. The rest of the house is still heated. By the rest of the house.")
+            await self._push(sorted({t for p in people for t in phones(self.hass, p)}), "Switched off", message)
+            done.append({"spoken": False, "switched_off": on, "speech": message, "area": area})
+        return done
 
     # Safety alarm ---------------------------------------------------------------
 
