@@ -44,7 +44,15 @@ def _trains() -> Module:
                   "replacement buses in the briefing.", available, addon)
 
 
-MODULES: list[Callable[[], Module]] = [_trains]
+def _parcels() -> Module:
+    from . import parcels
+
+    return Module("parcels", "Parcels", "What is on its way and what comes today, from your "
+                  "parcel tracking integration.", lambda hass: bool(parcels.parcel_sensors(hass)),
+                  parcels.addon)
+
+
+MODULES: list[Callable[[], Module]] = [_trains, _parcels]
 
 
 def all_modules() -> list[Module]:

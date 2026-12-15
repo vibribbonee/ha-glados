@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0
+
+### Added
+- **Quiet during a phone call.** While your phone is on a call (the Home Assistant app on Android reports it) or a desk phone's "on a call" sensor is on, the music in that room pauses and she says nothing there. Afterwards the music plays again, unless you changed it yourself. When she doesn't know your room, the whole house stays quiet for the call. Setting: Quiet during a phone call.
+- **Parcels module.** With a parcel-tracking integration (17track, PostNL, Parcel app, AfterShip, …) she answers "any parcels?" from it, and the morning report says how many are out for delivery today.
+- **Plants by kind.** A cactus, a fern, an orchid or a pot of herbs gets its own first notice when it's dry.
+
+
 ## 0.35.0
 
 ### Added

@@ -209,6 +209,16 @@ def _before_alarm(
     return clock(min(today)) if today else ""
 
 
+ON_A_CALL = "on a call"
+
+
+def _call_rooms(hass: HomeAssistant) -> set[str]:
+    from .calls import call_rooms  # calls reads people and rooms; asked late
+
+    return call_rooms(hass)
+
+
+EVERYWHERE = "*"
 DARK_LUX = 15
 
 
@@ -322,6 +332,8 @@ def describe(
         for e in label_entities(hass, LABEL_QUIET)
         if (s := hass.states.get(e)) and s.state not in _QUIET_OFF
     )
+    if (busy := _call_rooms(hass)) and (EVERYWHERE in busy or a in busy):
+        ctx.quiet.append(ON_A_CALL)
     ctx.watching = sorted(
         s.entity_id
         for s in hass.states.async_all("media_player")

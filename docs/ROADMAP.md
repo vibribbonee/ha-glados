@@ -9,7 +9,7 @@ What GLaDOS should do next, in order. Every item works for any number of rooms, 
 - [x] **Device health** (0.30.0). A safety sensor (smoke, gas, leak) or a voice satellite offline for a while: a push. A sensor frozen on one value for days counts as broken (a dead thermometer looked fine for 11 months). A device that keeps dropping off the network: mentioned once.
 - [x] **Learned rhythm** (0.33.0 leave times, 0.34.0 return times). Usual leave and return times per weekday, kept in her own memory (the recorder forgets after 10 days), offered as leave reminders without setting anything.
 - [x] **Night-air report.** CO2 during the night in the morning greeting; a push when she cannot speak.
-- [ ] **On a call.** A phone or VoIP call-state sensor: pause the music in that room, keep quiet, resume after.
+- [x] **On a call** (0.36.0). A phone or VoIP call-state sensor: pause the music in that room, keep quiet, resume after.
 - [x] **Her volume through the day** (0.19.0). Satellite speakers at a night volume, the day volume back in the morning.
 - [x] **Fire risk: switch off** (0.19.0). Per device: warn then switch off, warn only, or switch straight off.
 - [x] **Heating the outdoors: switch off** (0.19.0). Option to switch the heater or AC off when a window opens, not only remark.
@@ -28,7 +28,7 @@ Features that read another integration live in `custom_components/glados/modules
 
 - [x] **Trains** (a module since 0.35.0): next train, reminders, replacement buses in the briefing.
 - [ ] **Buses** in the trains add-on (bus departure sensors).
-- [ ] **Parcels**: PostNL, DHL, Vinted Go. Where it is, the delivery window.
+- [x] **Parcels** (a module since 0.36.0, delivery windows as the integration gives them): PostNL, DHL, Vinted Go. Where it is, the delivery window.
 - [ ] **3D printer**: moved out of core. Bed cooled, collect your print; pause at a layer; idle.
 - [ ] **Printing**: shopping list, notes, certificates on a receipt or label printer.
 - [ ] **Find My**: ring keys or a phone.

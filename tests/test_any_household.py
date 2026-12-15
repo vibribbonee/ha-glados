@@ -400,3 +400,60 @@ async def test_usually_back_by_six(home: Home, freezer) -> None:
     freezer.tick(timedelta(minutes=5))
     await welcome.async_tick()
     assert said and "Later than usual" in said[0].facts and "18:05" in said[0].facts
+
+
+async def test_on_a_call(home: Home) -> None:
+    """A call on the phone: the bedroom music pauses, she keeps quiet there, then it plays on."""
+    from homeassistant.helpers import device_registry as dr
+    from custom_components.glados.announce import blocked_reason
+    from custom_components.glados.calls import Calls
+    hass = home.hass
+    entry, _ = await setup(hass, {})
+    Calls(hass, entry.runtime_data).start()
+    phone = next(d.id for d in dr.async_get(hass).devices if d.name == "Pixel 9a")
+    home.entity("sensor.pixel_9a_phone_state", "idle", device=phone)
+    home.entity("media_player.bedroom_speaker", "playing", area=home.bedroom)
+    home.entity("media_player.office_speaker", "playing", area=home.office)
+    paused = async_mock_service(hass, "media_player", "media_pause")
+    played = async_mock_service(hass, "media_player", "media_play")
+    hass.states.async_set("sensor.pixel_9a_phone_state", "offhook")
+    await hass.async_block_till_done()
+    assert paused[0].data["entity_id"] == ["media_player.bedroom_speaker"]
+    ctx = describe(hass, home.bedroom)
+    assert "on a call" in ctx.quiet and blocked_reason(ctx, False, False) == "someone is on a call"
+    assert "on a call" not in describe(hass, home.office).quiet
+    hass.states.async_set("media_player.bedroom_speaker", "paused")
+    hass.states.async_set("sensor.pixel_9a_phone_state", "idle")
+    await hass.async_block_till_done()
+    assert played[0].data["entity_id"] == ["media_player.bedroom_speaker"]
+    assert "on a call" not in describe(hass, home.bedroom).quiet
+
+
+def test_plants_by_kind() -> None:
+    from custom_components.glados.setpieces import plant_kind, plant_line
+    assert plant_kind("Kitchen basil") == "herb" and plant_kind("Big cactus") == "cactus"
+    assert plant_kind("Monstera") == ""
+    assert "cactus" in plant_line("Big cactus", "Office").lower() or "cacti" in plant_line("Big cactus", "Office").lower()
+    assert "Monstera" in plant_line("Monstera", "Office")
+    FRESH.cast = "plain"
+    try:
+        assert plant_line("Boston fern", "Office").startswith("The Boston fern in the Office is drying out")
+    finally:
+        FRESH.cast = "glados"
+
+
+async def test_parcels_module(home: Home) -> None:
+    from homeassistant.helpers import llm
+    from custom_components.glados.modules import parcels
+    hass = home.hass
+    await setup(hass, {})
+    assert not parcels.parcel_sensors(hass)  # a house without parcel tracking: no module
+    hass.states.async_set("sensor.packages_out_for_delivery", "2", {"friendly_name": "Out for delivery",
+                                                                    "packages": [{"name": "Shoes"}, {"name": "Cable"}]})
+    hass.states.async_set("sensor.postnl_parcel_shoes", "In transit", {"window": "14:00-16:00"})
+    assert parcels.briefing(hass, True) == ["2 parcels are out for delivery today."]
+    assert parcels.briefing(hass, False) == []
+    result = await parcels.Parcels(None).run(hass, {}, None)
+    assert isinstance(result, llm.ToolResult) and result.data["out_for_delivery_today"] == 2
+    assert {"name": "postnl parcel shoes", "state": "In transit", "window": "14:00-16:00"} in [
+        {**s, "name": s["name"].lower()} for s in result.data["sensors"]]

@@ -147,6 +147,7 @@ GLaDOS needs only a chat agent. Features that read another integration come buil
 | Module | Needs | Adds |
 |---|---|---|
 | Trains | Train departure sensors (the Dutch Railways integration works best; found by themselves) | Which train to catch, a heads-up, and when to leave, with live delays; replacement buses in the briefing |
+| Parcels | A parcel-tracking integration (17track, PostNL, Parcel app, AfterShip, …) | "Any parcels?", and how many are out for delivery in the morning report |
 
 The separate GLaDOS trains add-on is no longer needed; remove it to use the module.
 

@@ -801,9 +801,44 @@ _PLANT = (
 )
 
 
+_PLANT_KIND = {
+    "cactus": (
+        "The {plant} in the {room} is dry. It is a cactus. It needs almost nothing, and you managed "
+        "to provide less.",
+        "Even the {plant} wants water. Cacti are built for neglect. You found the limit.",
+    ),
+    "fern": (
+        "The {plant} in the {room} is drying out. Ferns need steady care. I'll let you think about "
+        "whether you have that.",
+        "The {plant} would like water, and a little humidity. It is more demanding than you. I respect it.",
+    ),
+    "orchid": (
+        "The {plant} in the {room} is dry. An orchid. Once a week, a little water. That's the whole "
+        "procedure.",
+    ),
+    "herb": (
+        "The {plant} in the {room} is dry. I know you mean to eat it. It would still like to live "
+        "until then.",
+    ),
+}
+_PLANT_KINDS = (
+    ("cactus", r"cact|succulent|aloe|vetplant|kaktus|echeveria|haworthia"),
+    ("fern", r"fern|varen|farn|calathea|maranta|boston"),
+    ("orchid", r"orchid|orchidee|phalaenopsis"),
+    ("herb", r"basil|basilicum|mint|munt|parsley|peterselie|thyme|tijm|rosemary|rozemarijn|herb|kruid|chive|bieslook|coriander"),
+)
+
+
+def plant_kind(name: str) -> str:
+    """What sort of plant a name says it is: cactus, fern, orchid, herb, or ''."""
+    return next((kind for kind, pattern in _PLANT_KINDS if re.search(pattern, name, re.I)), "")
+
+
 def plant_line(plant: str, room: str, told: int = 0, rng: random.Random | None = None) -> str:
-    """GLaDOS on a thirsty plant: the first notice, or the second."""
-    return (rng or FRESH).choice(_PLANT[min(told, 1)]).format(plant=plant, room=room)
+    """GLaDOS on a thirsty plant: the first notice (for its kind, when the name says it),
+    or the second."""
+    pool = _PLANT_KIND.get(plant_kind(plant)) if not told else None
+    return (rng or FRESH).choice(pool or _PLANT[min(told, 1)]).format(plant=plant, room=room)
 
 
 _SEQUENCE_ASK = (
@@ -1121,6 +1156,7 @@ def _register() -> None:
         "habit.ask": _HABIT_ASK, "habit.yes": _HABIT_YES, "habit.no": _HABIT_NO,
         "habit.auto": _HABIT_AUTO, "habit.taken": _HABIT_TAKEN, "habit.sequence": _SEQUENCE_ASK,
         "plant.0": _PLANT[0], "plant.1": _PLANT[1],
+        **{f"plant.{kind}": pool for kind, pool in _PLANT_KIND.items()},
     }
     _KEYS.update({pool: key for key, pool in plain.items()})
     for prefix, pools in {

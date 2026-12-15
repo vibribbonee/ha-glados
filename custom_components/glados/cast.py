@@ -155,6 +155,10 @@ PLAIN: dict[str, tuple[str, ...]] = {
     "habit.sequence": ("Most nights you switch off the {device} after putting your phone on the charger. Shall I "
                        "do that for you from now on?",),
     "welcome.late": ("Later than usual today. Welcome back.",),
+    "plant.cactus": ("The {plant} in the {room} is dry. Even a cactus needs a little water now and then.",),
+    "plant.fern": ("The {plant} in the {room} is drying out. Ferns like their soil kept moist.",),
+    "plant.orchid": ("The {plant} in the {room} is dry. A little water should do.",),
+    "plant.herb": ("The {plant} in the {room} is dry. It could use some water.",),
 }
 
 SHIP: dict[str, tuple[str, ...]] = {

@@ -140,6 +140,8 @@ def blocked_reason(
         return "the bedroom is dark, people may be asleep"
     if ctx.before_alarm and not awake:
         return f"people may be asleep until the {ctx.before_alarm} alarm"
+    if "on a call" in ctx.quiet:
+        return "someone is on a call"
     if ctx.quiet:
         return "do not disturb is on"
     if ctx.watching:

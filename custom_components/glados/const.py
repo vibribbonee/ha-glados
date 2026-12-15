@@ -105,6 +105,7 @@ CONF_TALKATIVE = "talkative"  # rare, normal or chatty
 CONF_OPENINGS = "open_doors"  # a fridge, an outside door, rain or heat coming in
 CONF_BATTERIES = "low_batteries"  # a push, twice at most per battery
 CONF_PLANTS = "plants"  # thirsty plants
+CONF_CALLS = "calls"  # quiet and the music paused during a phone call
 CONF_LEARN = "learn_habits"  # offer what someone always does, then ask to take it over
 CONF_TRAIN_SENSORS = "departure_sensors"  # trains module: picked by hand; empty: found
 CONF_TRAIN_WALK = "walk_minutes"  # trains module: from home to the station
@@ -200,6 +201,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_BATTERIES: True,
     CONF_LEARN: True,
     CONF_PLANTS: True,
+    CONF_CALLS: True,
     CONF_BEDTIME: True,
     CONF_SLEEP_GOAL: 8,
     CONF_MIN_SLEEP: 6,
