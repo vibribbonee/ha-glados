@@ -123,6 +123,7 @@ Add `glados_bedroom` to an area to mark it as a bedroom in any language. Rooms n
 | Leave home \<name\> | When they leave home, set by voice or on a dashboard |
 | Morning routine \<name\> | Minutes from alarm to the door |
 | Bedtime \<name\>, Last call \<name\> | From their own morning alarm and the sleep settings |
+| Household notices \<name\> | Pushes about the house (dry plants, batteries, things left open or on): Always, When home or Never. Danger always reaches everyone |
 | Sleep goal \<name\>, Usual bedtime \<name\> | Their own, starting at the house settings |
 
 Someone who moves in gets theirs straight away. Existing helpers keep working and win: `input_datetime.leave_home_<person>`, `input_number.morning_routine_<person>`. Their own reminders go to `todo.<person>_s_list` when that list exists, otherwise to the shared To-do list. Person entities without a phone or login are not occupants, and **Not people** in the settings leaves out a wall tablet or a guest login that has one.

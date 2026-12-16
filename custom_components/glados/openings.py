@@ -169,8 +169,9 @@ class Openings:
         return next((a for p in people_home(self.hass) if (a := person_area(self.hass, p))), None)
 
     async def _push(self, state: State, minutes: int) -> dict[str, Any] | None:
-        from .people import real_people
-        targets = sorted({p for person in (people_home(self.hass) or real_people(self.hass))
+        from .people import household_people
+        people = household_people(self.hass)
+        targets = sorted({p for person in ([p for p in people if p.home] or people)
                           for p in phones(self.hass, person)})
         message = f"The {short(state.name)} has been open for {minutes} minutes."
         if targets:

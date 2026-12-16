@@ -23,7 +23,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 
 from .const import BED_CLASSES, BED_PATTERN, CONF_DEVICE_HEALTH, CONF_OFFLINE_MINUTES, DEFAULTS
-from .people import phones, real_people
+from .people import household_people, phones
 from .registry import area_name, area_of, bed_sensor
 from .rooms import is_room_sensor
 
@@ -85,7 +85,7 @@ class DeviceHealth:
         self._stuck(now, lines, told)
         if not lines or not daytime:
             return None
-        targets = sorted({p for person in real_people(self.hass) for p in phones(self.hass, person)})
+        targets = sorted({p for person in household_people(self.hass) for p in phones(self.hass, person)})
         if not targets:
             return None
         message = " ".join(lines)

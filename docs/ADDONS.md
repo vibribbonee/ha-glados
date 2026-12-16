@@ -176,6 +176,7 @@ And it can use her parts:
 | `spoken_date`, `days_away`, `resolve_moment`, `parse_time` | Dates worked out in Python, ready to read aloud |
 | `clean_for_speech` | Text made safe for the voice |
 | `people_home`, `person_area`, `phones` | Who is home, the room they are in, their phones' notify entities |
+| `household_people` | Who gets pushes about the house, by their **Household notices** setting. Not for danger or a person's own things |
 | `who_is_asking(hass, llm_context, name)` | Who a tool call is for: a name said, else the person in the speaker's room |
 
 Every add-on gets an on/off switch on the GLaDOS device by itself; nothing to do for it. While it is off, GLaDOS leaves out its tools, prompt, briefing and job.

@@ -206,6 +206,24 @@ def people_home(hass: HomeAssistant) -> list[Person]:
     return [p for p in real_people(hass) if p.home]
 
 
+def household_people(hass: HomeAssistant) -> list[Person]:
+    """Who gets pushes about the house: a dry plant, a low battery, a window left open.
+
+    Everyone who lives here, unless their "Household notices <name>" says only when
+    they're home, or never. Not for a person's own things (their alarm, train or
+    reminder), nor for danger (smoke, gas, a fire risk): those ignore it.
+    """
+    return [p for p in real_people(hass)
+            if (mode := household_notices(hass, p)) == NOTICES_ALWAYS or (mode == NOTICES_HOME and p.home)]
+
+
+def household_notices(hass: HomeAssistant, person: Person) -> str:
+    """This person's choice; always when it isn't set (yet)."""
+    entity_id = _own_entity(hass, "select", NOTICES_UNIQUE.format(person.entity_id))
+    state = hass.states.get(entity_id) if entity_id else None
+    return state.state if state and state.state in NOTICES_MODES else NOTICES_ALWAYS
+
+
 def tracker_devices(hass: HomeAssistant, person: Person | str) -> list[str]:
     """Device ids of a person's device trackers."""
     entity_id = person.entity_id if isinstance(person, Person) else person
@@ -365,6 +383,9 @@ LEAVE_UNIQUE = "leave_home_{}"  # GLaDOS's own entity per person
 ROUTINE_UNIQUE = "morning_routine_{}"
 SLEEP_GOAL_UNIQUE = "sleep_goal_{}"
 USUAL_BEDTIME_UNIQUE = "usual_bedtime_{}"
+NOTICES_UNIQUE = "household_notices_{}"
+NOTICES_ALWAYS, NOTICES_HOME, NOTICES_NEVER = "Always", "When home", "Never"
+NOTICES_MODES = [NOTICES_ALWAYS, NOTICES_HOME, NOTICES_NEVER]
 CLEARED = "2000-01-01 00:00:00"
 
 

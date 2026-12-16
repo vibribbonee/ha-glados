@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.51.0
+
+### New
+- **Household notices, per person.** Everyone gets a **Household notices** setting on her device page: Always, When home or Never. It covers pushes about the house: low batteries, devices that stopped working, things left open or on, and from the cores dry plants, bins, finished appliances, the 3D printer, the vacuum and the doorbell (update those cores too). Handy for a housemate who is only there some weeks. Smoke, gas and fire risks still reach everyone, and a person's own reminders and alarms are unchanged.
+
 ## 0.50.0
 
 ### New

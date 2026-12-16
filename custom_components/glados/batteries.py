@@ -21,7 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_BATTERIES, LABEL_IGNORE
-from .people import phones, real_people, tracker_devices
+from .people import household_people, phones, real_people, tracker_devices
 from .registry import area_name, area_of, device_entities, label_entities
 
 if TYPE_CHECKING:
@@ -114,7 +114,7 @@ class Batteries:
             stage = "flat" if level <= FLAT else "low"
             if told is None or (told == "low" and stage == "flat"):
                 new.append((state, level, stage))
-        targets = sorted({p for person in real_people(self.hass) for p in phones(self.hass, person)})
+        targets = sorted({p for person in household_people(self.hass) for p in phones(self.hass, person)})
         if not new or not targets:
             return None
         names = [battery_name(self.hass, s) + (f", {round(level)} percent" if s.domain == "sensor" else "")

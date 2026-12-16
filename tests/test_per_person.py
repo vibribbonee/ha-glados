@@ -89,3 +89,43 @@ async def test_entities_of_someone_who_left_go(home: Home) -> None:
     await hass.async_block_till_done()
     assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.guest") is None
     assert reg.async_get_entity_id("number", "glados", "sleep_goal_person.morgan")
+
+
+async def test_household_notices_per_person(home: Home) -> None:
+    """Pushes about the house: always, only when home, or never, per person."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from custom_components.glados.openings import Openings
+    from custom_components.glados.people import household_people, phones
+    from custom_components.glados.safety import Safety
+    hass = home.hass
+    kim = add_person(home, "kim", "Office")
+    entry, _ = await setup(hass, {})
+
+    def told() -> set[str]:
+        return {p.entity_id for p in household_people(hass)}
+
+    async def choose(option: str) -> None:
+        select = er.async_get(hass).async_get_entity_id("select", "glados", f"household_notices_{kim}")
+        await hass.services.async_call("select", "select_option",
+                                       {"entity_id": select, "option": option}, blocking=True)
+
+    assert told() == {"person.morgan", kim}  # nothing chosen: as before
+    await choose("When home")
+    assert kim in told()
+    attrs = hass.states.get(kim).attributes
+    for away in ("not_home", "unknown"):
+        hass.states.async_set(kim, away, attrs)
+        assert told() == {"person.morgan"}
+    hass.states.async_set(kim, "home", attrs)
+    await choose("Never")
+    assert told() == {"person.morgan"}
+
+    kims, morgans = (phones(hass, _person(hass, p)) for p in (kim, "person.morgan"))
+    assert kims and morgans
+    pushed = async_mock_service(hass, "notify", "send_message")
+    hass.states.async_set("binary_sensor.fridge", "on", {"friendly_name": "Fridge"})
+    await Openings(hass, entry.runtime_data)._push(hass.states.get("binary_sensor.fridge"), 10)
+    assert pushed[-1].data["entity_id"] == morgans
+    # Danger ignores the choice.
+    assert set(kims) <= set(Safety(hass, entry.runtime_data)._everyone_phones())

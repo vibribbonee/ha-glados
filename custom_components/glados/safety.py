@@ -54,7 +54,7 @@ from .const import (
     VOICE_GLADOS,
 )
 from .ownership import learn, owners
-from .people import app_phones, people_home, phones, real_people, surely_in
+from .people import app_phones, household_people, people_home, phones, real_people, surely_in
 from .registry import area_entities, area_name, area_of, label_entities
 from .language import language_code
 from .setpieces import fire_risk_line, safety_clear_line, safety_line
@@ -179,6 +179,9 @@ class Safety:
         return done
 
     # Safety alarm ---------------------------------------------------------------
+
+    def _household_phones(self) -> list[str]:
+        return sorted({p for person in household_people(self.hass) for p in phones(self.hass, person)})
 
     def _everyone_phones(self) -> list[str]:
         return sorted({p for person in real_people(self.hass) for p in phones(self.hass, person)})
@@ -370,14 +373,14 @@ class Safety:
         data: dict[str, Any] = {"tag": tag}
         if switchable:
             data["actions"] = [{"action": f"{tag}-off", "title": "Switch it all off"}]
-        services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
+        services = sorted({s for p in household_people(self.hass) for s in app_phones(self.hass, p)})
         for service in services:
             await self.hass.services.async_call(
                 "notify", service, {"title": "You left something on" if things or lights or windows else "You left something behind",
                                     "message": message,
                                     "data": data}, blocking=True)
         if not services:
-            await self._push(self._everyone_phones(), "You left something on", message)
+            await self._push(self._household_phones(), "You left something on", message)
         return {"spoken": False, "pushed": True, "speech": message}
 
     async def _away_shutdown(self, now: datetime) -> dict[str, Any] | None:
@@ -411,13 +414,13 @@ class Safety:
         names = ", ".join(self.hass.states.get(e).name for e in still)
         message = (f"Still nobody home after {minutes} minutes, so I switched off: {names}. "
                    "You're welcome. I'll add it to your file.")
-        services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
+        services = sorted({s for p in household_people(self.hass) for s in app_phones(self.hass, p)})
         for service in services:
             await self.hass.services.async_call(
                 "notify", service, {"title": "Switched off", "message": message,
                                     "data": {"tag": info["tag"]}}, blocking=True)
         if not services:
-            await self._push(self._everyone_phones(), "Switched off", message)
+            await self._push(self._household_phones(), "Switched off", message)
         return {"spoken": False, "switched_off": still, "speech": message}
 
     def _is_comfort(self, entity_id: str) -> bool:
@@ -437,7 +440,7 @@ class Safety:
             return
         self.data.memory.forget("left on button")
         await self._switch_off(info["entities"])
-        services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
+        services = sorted({s for p in household_people(self.hass) for s in app_phones(self.hass, p)})
         for service in services:
             await self.hass.services.async_call(
                 "notify", service, {"title": "Switched off",
