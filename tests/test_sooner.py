@@ -24,8 +24,8 @@ STALL = object()
 class Writer(conversation.AbstractConversationAgent):
     """A chat agent that writes piece by piece, like a real one."""
 
-    def __init__(self, hass: HomeAssistant, *script) -> None:
-        self.hass, self.script = hass, script
+    def __init__(self, hass: HomeAssistant, *script, silent: bool = False) -> None:
+        self.hass, self.script, self.silent = hass, script, silent
         self.read: list[list] = []  # what was in the conversation at each question
 
     @property
@@ -40,7 +40,8 @@ class Writer(conversation.AbstractConversationAgent):
             self.read.append([(c.role, getattr(c, "content", "")) for c in log.content[1:]])
 
             async def pieces():
-                yield {"role": "assistant"}
+                if not self.silent:
+                    yield {"role": "assistant"}
                 for piece in self.script:
                     if piece is STALL:
                         await asyncio.Event().wait()
@@ -156,7 +157,7 @@ async def test_a_stall_before_the_first_sentence(hass: HomeAssistant, monkeypatc
     """Nothing was said yet: the backup answers, and only the backup is heard."""
     monkeypatch.setattr(agents, "PATIENCE", 0.05)
     backup = Writer(hass, "I am still here. Sadly for you.")
-    ids = await _house(hass, monkeypatch, Writer(hass, "It is quite", STALL), backup)
+    ids = await _house(hass, monkeypatch, Writer(hass, STALL, silent=True), backup)
     heard, final = await _say(hass, "hello")
     assert heard.split() == final.split() == "I am still here. Sadly for you.".split()
     assert len(backup.read[0]) == 1  # no half answer, no error, no second question to read
@@ -164,11 +165,22 @@ async def test_a_stall_before_the_first_sentence(hass: HomeAssistant, monkeypatc
 
 
 async def test_a_stall_halfway_is_not_answered_twice(hass: HomeAssistant, monkeypatch) -> None:
-    monkeypatch.setattr(agents, "PATIENCE", 0.05)
+    monkeypatch.setattr(agents, "TYPED_LIMIT", 0.1)
     backup = Writer(hass, "Something else.")
     await _house(hass, monkeypatch, Writer(hass, "The bin is paper. ", "And also", STALL), backup)
     heard, final = await _say(hass, "hello")
     assert heard.strip() == final == "The bin is paper." and not backup.read
+
+
+async def test_a_satellite_always_gets_an_answer_in_time(hass: HomeAssistant, monkeypatch) -> None:
+    """All of them hang: something is said before the satellite gives up, not after."""
+    assert agents.PATIENCE * 2 < agents.SPOKEN_LIMIT < 29  # the backup still has time after the first
+    monkeypatch.setattr(agents, "SPOKEN_LIMIT", 0.2)
+    await _house(hass, monkeypatch, *(Writer(hass, STALL, silent=True) for _ in range(3)))
+    start = asyncio.get_running_loop().time()
+    result = await conversation.async_converse(hass, "hello", None, Context(), language="en",
+                                               agent_id="conversation.glados", satellite_id="assist_satellite.x")
+    assert asyncio.get_running_loop().time() - start < 2 and result.response.speech is not None
 
 
 async def test_a_word_is_a_sign_of_life(hass: HomeAssistant, monkeypatch) -> None:

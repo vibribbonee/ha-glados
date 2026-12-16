@@ -21,7 +21,7 @@ from homeassistant.components import conversation
 from homeassistant.components.conversation import ConversationInput, ConversationResult
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CoreState, HomeAssistant, callback
-from homeassistant.helpers import chat_session, intent, llm
+from homeassistant.helpers import intent, llm
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 
@@ -62,24 +62,24 @@ def _failed(result: ConversationResult, local_agent: bool = False) -> bool:
 
 
 class _Alive:
-    """Called at the first word: the agent is there, so it gets its full time again."""
+    """Called at the first word: the agent is there, so it gets all the time there is."""
 
-    def __init__(self, limit: asyncio.Timeout, wait: int) -> None:
-        self._limit, self._wait = limit, wait
+    def __init__(self, limit: asyncio.Timeout, until: float) -> None:
+        self._limit, self._until = limit, until
         self.expired = False
 
     def __call__(self) -> None:
         if not self._limit.expired():
-            self._limit.reschedule(asyncio.get_running_loop().time() + max(self._wait, agents.PATIENCE))
+            self._limit.reschedule(self._until)
 
 
 @asynccontextmanager
-async def _patience(wait: int):
-    """Wait this long for the first sign of life, then as long again for the answer."""
+async def _patience(wait: float, until: float):
+    """Wait this long for the first sign of life, then until that moment for the answer."""
     alive = None
     try:
         async with asyncio.timeout(wait) as limit:
-            alive = _Alive(limit, wait)
+            alive = _Alive(limit, until)
             yield alive
     except TimeoutError:
         alive.expired = True
@@ -196,7 +196,7 @@ class GladosAgent(conversation.ConversationEntity):
                                  assistant="conversation", device_id=user_input.device_id)
         return await async_ready(self.hass, GladosAPI(self.hass, data).every_tool(), user_input.text, context)
 
-    async def _try(self, user_input: ConversationInput, brain: str, wait: int,
+    async def _try(self, user_input: ConversationInput, brain: str, wait: float, until: float,
                    chat_log: conversation.ChatLog) -> tuple[ConversationResult | None, str]:
         """One agent's answer, passed on to the voice as it is written; None when it
         failed. Also what was said aloud by then."""
@@ -205,7 +205,7 @@ class GladosAgent(conversation.ConversationEntity):
         if asked.role == "user" and asked.content == user_input.text:
             chat_log.content.pop()  # it goes in again, with what is true right now
         result = None
-        async with _patience(wait) as alive:
+        async with _patience(wait, until) as alive:
             aloud = chat_log.delta_listener = Aloud(listener, alive)
             try:
                 result = await self.async_ask(user_input, brain)
@@ -216,7 +216,7 @@ class GladosAgent(conversation.ConversationEntity):
             finally:
                 chat_log.delta_listener = listener
         if alive.expired:
-            _LOGGER.warning("Chat agent %s took over %ss; trying the next", brain, wait)
+            _LOGGER.warning("Chat agent %s took over %.0fs; trying the next", brain, wait)
             result = None
         if result is not None and not _failed(result):
             aloud.finish(chat_log)
@@ -266,7 +266,7 @@ class GladosAgent(conversation.ConversationEntity):
                 user_input,
                 "My chat agent is set to myself. Pick another one under Configure.",
             )
-        with (chat_session.async_get_chat_session(self.hass, user_input.conversation_id) as session,
+        with (request.session_of(self.hass, user_input.conversation_id, user_input.context) as session,
               conversation.async_get_chat_log(self.hass, session) as chat_log):
             return await self._answer(replace(user_input, conversation_id=session.conversation_id), agent, chat_log)
 
@@ -275,9 +275,13 @@ class GladosAgent(conversation.ConversationEntity):
         """The first agent that answers."""
         result = None
         brains = agents.chain(self.hass, self.options, agent)
+        loop = asyncio.get_running_loop()
+        until = loop.time() + (agents.SPOKEN_LIMIT if user_input.satellite_id else agents.TYPED_LIMIT)
         for i, brain in enumerate(brains):
-            wait = agents.patience(self.hass, brain, others=i + 1 < len(brains))
-            result, said = await self._try(user_input, brain, wait, chat_log)
+            if (left := until - loop.time()) <= 0:
+                break
+            wait = min(agents.patience(self.hass, brain, others=i + 1 < len(brains)), left)
+            result, said = await self._try(user_input, brain, wait, until, chat_log)
             worked = result is not None and not _failed(result)
             (agents.worked if worked else agents.failed)(self.hass, brain)
             self.note_main(brain, worked)

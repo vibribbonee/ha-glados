@@ -7,7 +7,9 @@ minute she looks at each satellite's assistant: when a link is missing or
 unavailable, she switches that satellite to a working assistant (the one set as
 "Backup voice assistant", or else the first one whose links all work, preferring
 one that talks to her). When the original has worked again for a few minutes, the
-satellite goes back. Someone choosing another assistant by hand ends it: their
+satellite goes back. A speech service whose set-up failed for good, because its computer
+was off while Home Assistant started, is set up again every five minutes: Home Assistant
+itself only does that for some failures. Someone choosing another assistant by hand ends it: their
 choice stays.
 
 When satellites move she says so once, if someone is up and about: the Announcer
@@ -24,6 +26,7 @@ import json
 import logging
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -45,6 +48,7 @@ CORE_SAID = "core said"  # memory: when it was last announced
 CORE_AGAIN = timedelta(hours=6)
 CORE_SETTLED = timedelta(minutes=2)  # not for a blink of the network
 CORE_STALE = timedelta(minutes=15)
+REVIVE_EVERY = timedelta(minutes=5)
 BUSY = ("listening", "processing", "responding")
 
 
@@ -73,6 +77,21 @@ class VoiceBackup:
     def __init__(self, hass: HomeAssistant, data: GladosData) -> None:
         self.hass = hass
         self.data = data
+        self._revived: dict[str, datetime] = {}  # config entry -> when it was last set up again
+
+    def _revive(self, pipelines: list[Any]) -> None:
+        """Set up the services of the voice assistants again whose set-up failed."""
+        registry, now = er.async_get(self.hass), dt_util.now()
+        for engine in {e for p in pipelines for e in (p.stt_engine, p.tts_engine) if e and "." in e}:
+            entity = registry.async_get(engine)
+            entry = self.hass.config_entries.async_get_entry(entity.config_entry_id or "") if entity else None
+            if entry is None or entry.state is not ConfigEntryState.SETUP_ERROR:
+                continue
+            if now - self._revived.get(entry.entry_id, now - REVIVE_EVERY) < REVIVE_EVERY:
+                continue
+            self._revived[entry.entry_id] = now
+            _LOGGER.debug("Setting up %s again for %s", entry.title, engine)
+            self.hass.config_entries.async_schedule_reload(entry.entry_id)
 
     def _pipelines(self) -> tuple[list[Any], Any] | None:
         if "assist_pipeline" not in self.hass.config.components:
@@ -120,6 +139,7 @@ class VoiceBackup:
         if found is None:
             return None
         pipelines, preferred = found
+        self._revive(pipelines)
         by_name = {p.name: p for p in pipelines}
         memory = self.data.memory
         switch = bool(self.data.options.get(CONF_SWITCH_VOICE, True))

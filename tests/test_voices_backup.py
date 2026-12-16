@@ -6,6 +6,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -196,3 +197,22 @@ async def test_only_her_chat_agent_down(hass: HomeAssistant, freezer) -> None:
         freezer.tick(timedelta(minutes=10))
         await backup.async_tick()
         assert len(said) == 2 and said[1].facts not in _CORE_AWAY_ANNOUNCER
+
+
+async def test_a_speech_service_that_failed_at_the_start_is_set_up_again(hass: HomeAssistant, freezer) -> None:
+    """Its computer was off while Home Assistant started: nothing else tries it again."""
+    backup, _ = await _house(hass, freezer)
+    registry = er.async_get(hass)
+    failed = MockConfigEntry(domain="wyoming", state=ConfigEntryState.SETUP_ERROR)
+    waiting = MockConfigEntry(domain="wyoming", state=ConfigEntryState.SETUP_RETRY)
+    for entry, kind, name in ((failed, "stt", "whisper_laptop"), (waiting, "tts", "piper_laptop")):
+        entry.add_to_hass(hass)
+        hass.states.async_remove(f"{kind}.{name}")
+        registry.async_get_or_create(kind, "wyoming", name, config_entry=entry, suggested_object_id=name)
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        backup._revive([LAPTOP, LOCAL, CLOUD])
+        backup._revive([LAPTOP, LOCAL, CLOUD])
+        reload.assert_called_once_with(failed.entry_id)  # Home Assistant retries the other by itself
+        freezer.tick(timedelta(minutes=6))
+        backup._revive([LAPTOP, LOCAL, CLOUD])
+        assert reload.call_count == 2

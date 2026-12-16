@@ -159,7 +159,7 @@ async def test_a_crawling_agent_costs_the_long_wait_once(hass: HomeAssistant) ->
     agents.failed(hass, "a")
     first = hass.data[agents.HEALTH]["a"]
     assert agents.patience(hass, "a", others=True) == agents.LESS_PATIENCE
-    assert agents.patience(hass, "a", others=False) == agents.PATIENCE  # nobody else to ask
+    assert agents.patience(hass, "a", others=False) == agents.ALONE  # nobody else to ask
     agents.failed(hass, "a")
     assert hass.data[agents.HEALTH]["a"] > first + timedelta(minutes=4)
     for _ in range(40):

@@ -21,17 +21,19 @@ gets everything at once, as before.
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+import inspect
 import json
 import re
 from typing import TYPE_CHECKING, Any
 
 import probatio as p
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er, llm
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers import chat_session, entity_registry as er, llm
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
@@ -79,6 +81,17 @@ def agent_apis(hass: HomeAssistant, agent: str) -> list[str] | None:
     if isinstance(apis, str):
         return [apis]
     return [a for a in apis if isinstance(a, str)] if isinstance(apis, (list, tuple)) else None
+
+
+_OWNED = "context" in inspect.signature(chat_session.async_get_chat_session).parameters
+
+
+def session_of(hass: HomeAssistant, conversation_id: str | None,
+               context: Context | None) -> AbstractContextManager[chat_session.ChatSession]:
+    """The conversation, for the one who is talking: newer versions of Home Assistant
+    keep somebody else's conversation closed."""
+    owner = {"context": context} if _OWNED else {}
+    return chat_session.async_get_chat_session(hass, conversation_id, **owner)
 
 
 # The running conversation --------------------------------------------------------------

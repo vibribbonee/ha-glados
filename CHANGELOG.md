@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.55.0
+
+### Fixed
+- **No more silence after a spoken question.** A satellite stops waiting after about 30 seconds, and a chat agent that hung got exactly that long, so the backup's answer came too late to be heard. An agent now has 12 seconds for its first word when a backup is ready (6 if it failed last time), and a spoken question always ends within 25 seconds.
+- Conversations are opened for the person who is talking, as Home Assistant requires from 2027.5.
+
+### New
+- **Speech services come back by themselves.** Whisper or Piper on a computer that was off while Home Assistant started could stay broken until someone reloaded it. She now sets it up again, every five minutes until it works.
+
 ## 0.54.0
 
 ### New

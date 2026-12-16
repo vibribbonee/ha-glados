@@ -21,9 +21,9 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import conversation
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.helpers import chat_session, entity_registry as er
+from homeassistant.helpers import entity_registry as er
 
-from . import agents
+from . import agents, request
 
 if TYPE_CHECKING:
     from .conversation import GladosAgent
@@ -115,7 +115,7 @@ class WarmUp:
             _LOGGER.debug("Trying %s failed: %s", agent, err)
         finally:
             agents.trying(self.hass, agent, False)
-        quick = took is not None and took <= agents.PATIENCE / 2
+        quick = took is not None and took <= agents.PATIENCE
         if quick:
             agents.worked(self.hass, agent)
         else:
@@ -132,7 +132,7 @@ class WarmUp:
         return trial.usual_answer()
 
     async def _talk(self, agent: str, trial: _Trial) -> None:
-        with (chat_session.async_get_chat_session(self.hass, None) as session,
+        with (request.session_of(self.hass, None, None) as session,
               conversation.async_get_chat_log(self.hass, session, chat_log_delta_listener=trial)):
             question = conversation.ConversationInput(
                 text=QUESTION, context=Context(), conversation_id=session.conversation_id, device_id=None,

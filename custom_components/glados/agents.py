@@ -28,13 +28,18 @@ DOWN_MOST = timedelta(hours=1)
 HEALTH = "glados_agent_health"  # hass.data: agent -> down until
 FAILS = "glados_agent_fails"  # hass.data: agent -> failures in a row
 TRYING = "glados_agents_tried_out"  # hass.data: the agents being tried right now
-PATIENCE = 30  # seconds for an answer: one that hangs is treated as down, and the next is asked
-LESS_PATIENCE = 12  # for one that failed last time, while another is ready to answer
+PATIENCE = 12  # seconds for the first word, while another agent is ready to answer
+LESS_PATIENCE = 6  # the same, for one that failed last time
+ALONE = 25  # for the first word when there is nobody else to ask
+SPOKEN_LIMIT = 25  # for everything, all agents together: a satellite gives up after about 30
+TYPED_LIMIT = 60
 
 
 def patience(hass: HomeAssistant, agent: str, others: bool) -> int:
-    """How long this agent gets. A computer that crawls costs the long wait once."""
-    return LESS_PATIENCE if others and hass.data.get(FAILS, {}).get(agent) else PATIENCE
+    """How long this agent gets to say its first word."""
+    if not others:
+        return ALONE
+    return LESS_PATIENCE if hass.data.get(FAILS, {}).get(agent) else PATIENCE
 
 
 def trying(hass: HomeAssistant, agent: str, now: bool) -> None:
