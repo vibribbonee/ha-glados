@@ -46,6 +46,7 @@ class GladosPanel extends HTMLElement {
     this._data = null;
     this._error = "";
     this._tab = "activity";
+    this._personView = "";
     this._settings = null;
     this._market = null;
     this._notice = "";
@@ -65,7 +66,8 @@ class GladosPanel extends HTMLElement {
   connectedCallback() {
     // Only the live tabs refresh by themselves: a form being filled in is never wiped.
     this._timer = setInterval(() => {
-      if (!["settings", "modules"].includes(this._tab)) this._load();
+      const typing = this.shadowRoot.activeElement?.matches("input, select, textarea");
+      if (!typing && !["settings", "modules"].includes(this._tab)) this._load();
     }, 30000);
     this._render();
   }
@@ -246,7 +248,62 @@ class GladosPanel extends HTMLElement {
     return `<div class="field">${label}<div class="input">${input}</div>${help}</div>`;
   }
 
+  // A setting kept in one of her entities: changed at once, no Save button.
+  _control(c) {
+    const id = `c-${esc(c.entity_id)}`;
+    const attrs = `id="${id}" data-control="${esc(c.entity_id)}" data-kind="${esc(c.kind)}"`;
+    let input;
+    if (c.kind === "switch")
+      input = `<input type="checkbox" ${attrs} ${c.value === "on" ? "checked" : ""}>`;
+    else if (c.kind === "select")
+      input = `<select ${attrs}>${c.options.map((o) => `<option ${o === c.value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    else if (c.kind === "number")
+      input = `<input type="number" ${attrs} value="${esc(c.value === "" ? "" : Number(c.value))}" min="${esc(c.min)}" max="${esc(c.max)}" step="${esc(c.step ?? "any")}"> <span class="unit">${esc(c.unit)}</span>`;
+    else if (c.kind === "time")
+      input = `<input type="time" ${attrs} value="${esc(c.value.slice(0, 5))}">`;
+    else
+      input = `<input type="datetime-local" ${attrs} value="${esc(c.value)}"> <button type="button" class="plain small-button" data-control-clear="${esc(c.entity_id)}">Clear</button>`;
+    return `<div class="field control"><label for="${id}">${esc(c.label)}</label><div class="input">${input} <span class="saved" role="status"></span></div>
+      ${c.help ? `<p class="help">${esc(c.help)}</p>` : ""}</div>`;
+  }
+
+  async _setControl(el, cleared = false) {
+    const entity_id = el.dataset.control;
+    const domain = entity_id.split(".")[0];
+    const said = el.closest(".field").querySelector(".saved");
+    const all = [...this._data.people.flatMap((p) => p.settings || []), ...(this._data.house_settings || [])];
+    const control = all.find((c) => c.entity_id === entity_id);
+    const value = el.type === "checkbox" ? (el.checked ? "on" : "off") : el.value;
+    if (!cleared && (value === "" || !el.checkValidity())) {
+      said.textContent = value === "" ? "" : el.validationMessage;
+      return; // half typed, or out of range
+    }
+    const at = cleared ? "2000-01-01 00:00:00" : value.replace("T", " ") + ":00"; // the year 2000: no leave time
+    const [service, data] = {
+      switch: [value === "on" ? "turn_on" : "turn_off", {}],
+      select: ["select_option", { option: value }],
+      number: ["set_value", { value: Number(value) }],
+      time: ["set_value", { time: value }],
+      datetime: domain === "input_datetime" ? ["set_datetime", { datetime: at }] : ["set_value", { datetime: at }],
+    }[el.dataset.kind];
+    said.textContent = "Saving.";
+    try {
+      await this._hass.callService(domain, service, { entity_id, ...data });
+      control.value = cleared ? "" : value;
+      if (cleared) el.value = "";
+      said.textContent = cleared ? "Cleared" : "Saved";
+    } catch (err) {
+      said.textContent = `Not saved: ${err.message || err}`;
+    }
+  }
+
   _settingsTab() {
+    const house = this._data.house_settings || [];
+    return `${house.length ? `<div class="pad filehead"><h3>In the house</h3><p class="small">Saved as soon as you change them.</p>
+      <div class="controls">${house.map((c) => this._control(c)).join("")}</div></div>` : ""}${this._sections()}`;
+  }
+
+  _sections() {
     const s = this._settings;
     if (!s) return `<p class="empty">Loading her settings.</p>`;
     if (!s.loaded) return `<p class="empty">GLaDOS is not loaded.</p>`;
@@ -318,17 +375,18 @@ class GladosPanel extends HTMLElement {
 
   _people(d) {
     if (!d.people.length) return `<p class="empty">No residents found. A person with a phone or a login counts.</p>`;
-    const known = (p) => {
-      const bits = [...(p.profile || []), ...(p.notes || [])];
-      return bits.length ? bits.map((b) => `<span class="chip">${esc(b)}</span>`).join(" ") : "—";
-    };
-    const table = `<table class="people"><thead><tr><th>Resident</th><th>Where</th><th>Usually leaves</th><th>Usually back</th><th>Sleep, last week</th><th>What she knows</th></tr></thead><tbody>${d.people
-      .map(
-        (p) => `<tr><td class="who">${esc(p.name)}</td><td data-label="Where"><span><span class="dot ${p.home ? "home" : "away"}"></span>${esc(p.where)}</span></td>
-        <td data-label="Usually leaves">${esc(p.usual_leave) || "—"}</td><td data-label="Usually back">${esc(p.usual_back) || "—"}</td><td data-label="Sleep, last week">${esc(p.sleep) || "—"}</td>
-        <td data-label="What she knows" class="known">${known(p)}</td></tr>`
-      )
-      .join("")}</tbody></table>`;
+    const open = d.people.find((p) => p.entity_id === this._personView);
+    if (open) return this._personScreen(open);
+    // Like the cores: one row each, and a click opens their own screen.
+    const list = `<div class="mlist">${d.people.map((p) => {
+      const usual = [p.usual_leave && `usually leaves ${esc(p.usual_leave)}`, p.usual_back && `back ${esc(p.usual_back)}`].filter(Boolean).join(" · ");
+      const notices = (p.settings || []).find((c) => c.entity_id.includes("household_notices"))?.value;
+      return `<div class="mrow clickable" role="button" tabindex="0" data-person="${esc(p.entity_id)}">
+        ${this._icon("", p.name)}
+        <div class="mtext"><strong>${esc(p.name)}</strong><span class="small one"><span class="dot ${p.home ? "home" : "away"}"></span>${esc(p.where)}${usual ? ` · ${usual}` : ""}</span></div>
+        ${notices && notices !== "Always" ? `<span class="badge">Notices: ${esc(notices.toLowerCase())}</span>` : ""}
+        <span class="go" aria-hidden="true"></span></div>`;
+    }).join("")}</div>`;
     const file = d.file || [];
     const notes = file.length
       ? `<ul class="file">${file
@@ -336,10 +394,24 @@ class GladosPanel extends HTMLElement {
             <button class="plain" data-note-remove="${esc(n.key)}" title="Take it out of her file">Remove</button></li>`)
           .join("")}</ul>`
       : `<p class="empty">Her permanent file is empty. Tell her something worth keeping ("remember that I'm allergic to nuts"), or add it here.</p>`;
-    return `${table}
+    return `${list}
       <div class="pad filehead"><h3>Permanent file</h3><p class="small">Short facts she keeps about the people here and uses when she talks to you. She writes them when you tell her something worth keeping.</p></div>
       ${notes}
       <form class="pad addnote" data-note-add><input name="note" maxlength="300" placeholder="Add a fact, e.g. Sam is vegetarian" aria-label="New note"><button type="submit">Add</button></form>`;
+  }
+
+  _personScreen(p) {
+    const facts = [["Where", p.where], ["Usually leaves", p.usual_leave], ["Usually back", p.usual_back], ["Sleep, last week", p.sleep]];
+    const bits = [...(p.profile || []), ...(p.notes || [])];
+    return `<div class="mscreen">
+      <button class="plain back" data-person="">← All residents</button>
+      <header class="mhead">${this._icon("", p.name)}<div><h2>${esc(p.name)}</h2>
+        <p class="small"><span class="dot ${p.home ? "home" : "away"}"></span>${p.home ? "home" : "away"}</p></div></header>
+      <dl class="pfacts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v) || "—"}</dd></div>`).join("")}</dl>
+      ${(p.settings || []).length ? `<section class="msection"><h3>Settings</h3><p class="small">Saved as soon as you change them.</p>
+        <div class="controls">${p.settings.map((c) => this._control(c)).join("")}</div></section>` : ""}
+      <section class="msection"><h3>What she knows</h3>${bits.length
+        ? `<p>${bits.map((b) => `<span class="chip">${esc(b)}</span>`).join(" ")}</p>` : `<p class="small">Nothing yet.</p>`}</section></div>`;
   }
 
   async _note(message) {
@@ -728,6 +800,7 @@ class GladosPanel extends HTMLElement {
         this._tab = el.dataset.tab;
         this._notice = "";
         this._moduleView = null;
+        this._personView = "";
         if (this._tab === "settings" && !this._settings) this._loadSettings();
         if (this._tab === "modules" && !this._market) this._loadMarket();
         if (this._tab === "recipes" && !this._recipes) this._loadRecipes();
@@ -776,6 +849,26 @@ class GladosPanel extends HTMLElement {
           el.scrollIntoView({ block: "nearest", behavior: "smooth" });
         } else if (this._open === el.dataset.open) this._open = "";
       })
+    );
+    this.shadowRoot.querySelectorAll("[data-person]").forEach((el) => {
+      const go = () => {
+        this._personView = el.dataset.person;
+        this._notice = "";
+        this._render();
+      };
+      el.addEventListener("click", go);
+      if (el.tagName !== "BUTTON")
+        el.addEventListener("keydown", (ev) => {
+          if (ev.key !== "Enter" && ev.key !== " ") return;
+          ev.preventDefault();
+          go();
+        });
+    });
+    this.shadowRoot.querySelectorAll("[data-control]").forEach((el) =>
+      el.addEventListener("change", () => this._setControl(el))
+    );
+    this.shadowRoot.querySelectorAll("[data-control-clear]").forEach((el) =>
+      el.addEventListener("click", () => this._setControl(el.parentElement.querySelector("[data-control]"), true))
     );
     this.shadowRoot.querySelectorAll("form[data-section]").forEach((form) =>
       form.addEventListener("submit", (ev) => {
@@ -899,6 +992,12 @@ form[data-section] { padding: 0 20px 16px; }
 .field input[type=checkbox] { accent-color: ${ORANGE}; width: 16px; height: 16px; }
 .unit { color: var(--g-muted); font-size: 13px; }
 .many { display: inline-flex; gap: 6px; margin: 0 14px 6px 0; font-size: 14px; }
+.go { flex: none; width: 8px; height: 8px; border-right: 1.5px solid var(--g-muted); border-bottom: 1.5px solid var(--g-muted); transform: rotate(-45deg); }
+.pfacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px 20px; margin: 18px 0 0; }
+.pfacts dt { font-size: 12px; color: var(--g-muted); } .pfacts dd { margin: 2px 0 0; font-size: 15px; }
+.controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); column-gap: 28px; padding-bottom: 12px; }
+.control input:not([type=checkbox]):not([type=number]), .control select { width: auto; max-width: 100%; }
+.saved { font-size: 12px; color: ${BLUE}; }
 .help { margin: 6px 0 0; font-size: 12px; color: var(--g-muted); max-width: 680px; }
 .help.section { padding: 0 20px; }
 .save { padding-top: 12px; }
@@ -992,13 +1091,6 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
   .log li .voice, .log li .line, .log li .tag { grid-column: 2; }
   .log li .tag { justify-self: start; }
   .log li .time { grid-row: 1 / span 3; }
-  .people thead { display: none; }
-  .people tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--g-soft); }
-  .people td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 16px; }
-  .people td.who { font-weight: 500; font-size: 15px; }
-  .people td[data-label]::before { content: attr(data-label); color: var(--g-muted); font-size: 13px; }
-  .people td.known { display: block; max-width: none; text-align: left; }
-  .people td.known::before { display: block; margin-bottom: 4px; }
   th, td { padding: 10px 12px; }
 }
 `;

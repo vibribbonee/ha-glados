@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.0
+
+### New
+- **Every setting on her page.** What could only be changed on her device page is now on her own page too. Under **Residents**, click a person to open their own screen: where they are, what she knows, and their Household notices, sleep goal, usual bedtime, morning routine and leave time. Under **Settings**: quiet mode, and for each fire risk how long it may stay on and what she does then. Saved as soon as you change them.
+
 ## 0.51.0
 
 ### New

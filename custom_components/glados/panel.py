@@ -28,18 +28,31 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.helpers import config_validation as cv
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .addon import addon_enabled, async_set_addon_enabled, glados_data, registered_addons
 from .agents import BRAIN_DOWN, main_down
-from .const import CONF_CHARACTER, CONF_PANEL, DOMAIN
+from .const import CONF_CHARACTER, CONF_PANEL, DOMAIN, ROUTINE_HELPER_PREFIX
 from .household import place_of
 from .memory import NOTE_PREFIX
-from .people import person_area, profile_bits, real_people
+from .people import (
+    NOTICES_UNIQUE,
+    ROUTINE_UNIQUE,
+    SLEEP_GOAL_UNIQUE,
+    USUAL_BEDTIME_UNIQUE,
+    Person,
+    has_leave_helper,
+    leave_helper,
+    leave_time,
+    person_area,
+    profile_bits,
+    real_people,
+)
 from .registry import area_name
 from .rhythm import usual_leave, usual_return
 from .rooms import describe
+from .safety import FIRE_LIMIT_UNIQUE, FIRE_MODE_UNIQUE, fire_risks
 from .sleep import week
 from .units import clock, degrees, fahrenheit
 
@@ -106,6 +119,69 @@ def _register_commands(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, command)
 
 
+def _control(hass: HomeAssistant, entity_id: str | None, label: str, help_text: str = "") -> dict[str, Any] | None:
+    """One of her entities as a field on the page; None when it isn't there.
+
+    The page changes it with the entity's own action, like its device page does."""
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None or state.state == "unavailable":
+        return None
+    attrs = state.attributes
+    return {"entity_id": entity_id, "kind": entity_id.split(".")[0].removeprefix("input_"),
+            "label": label, "help": help_text,
+            "value": "" if state.state == "unknown" else state.state,
+            "options": attrs.get("options", []), "min": attrs.get("min"), "max": attrs.get("max"),
+            "step": attrs.get("step"), "unit": attrs.get("unit_of_measurement", "")}
+
+
+def _controls(*found: dict[str, Any] | None) -> list[dict[str, Any]]:
+    return [c for c in found if c]
+
+
+def person_settings(hass: HomeAssistant, person: Person) -> list[dict[str, Any]]:
+    """Everything that can be set per person. Their own helpers win, as everywhere."""
+    def own(domain: str, unique: str) -> str | None:
+        return er.async_get(hass).async_get_entity_id(domain, DOMAIN, unique.format(person.entity_id))
+
+    routine = f"{ROUTINE_HELPER_PREFIX}{person.slug}"
+    if hass.states.get(routine) is None:
+        routine = own("number", ROUTINE_UNIQUE)
+    leave = None
+    if has_leave_helper(hass, person):
+        leave = _control(hass, leave_helper(hass, person), "Leaves home",
+                         "The next time they leave. Also set by voice.")
+        if leave:
+            at = leave_time(hass, person)  # local time; none when cleared
+            leave["value"] = at.strftime("%Y-%m-%dT%H:%M") if at else ""
+    return _controls(
+        _control(hass, own("select", NOTICES_UNIQUE), "Household notices",
+                 "Pushes about the house: dry plants, batteries, things left open or on. "
+                 "Smoke, gas and fire risks always come through."),
+        _control(hass, own("number", SLEEP_GOAL_UNIQUE), "Sleep goal", "Sets bedtime before a morning alarm."),
+        _control(hass, own("time", USUAL_BEDTIME_UNIQUE), "Usual bedtime", "For nights without a morning alarm."),
+        _control(hass, routine, "Morning routine", "From the alarm to the door."),
+        leave,
+    )
+
+
+def house_settings(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """What is set for the house on her device: quiet mode, and each fire risk."""
+    reg = er.async_get(hass)
+    entry = next(iter(hass.config_entries.async_entries(DOMAIN)), None)
+    found = [_control(hass, reg.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_quiet_mode"),
+                      "Quiet mode", "She keeps her remarks to herself. Alarms still sound, phones still get pushes.")
+             ] if entry else []
+    for entity_id in fire_risks(hass):
+        name = _name(hass, entity_id)
+        found += [
+            _control(hass, reg.async_get_entity_id("number", DOMAIN, FIRE_LIMIT_UNIQUE.format(entity_id)),
+                     f"{name}: may stay on for", "A fire risk: past this she steps in."),
+            _control(hass, reg.async_get_entity_id("select", DOMAIN, FIRE_MODE_UNIQUE.format(entity_id)),
+                     f"{name}: and then"),
+        ]
+    return _controls(*found)
+
+
 def overview(hass: HomeAssistant) -> dict[str, Any]:
     """Everything the page shows, as plain data."""
     data = glados_data(hass)
@@ -139,7 +215,8 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
         name = person.name.lower()
         mine = [n["note"] for n in memory.file() if re.search(rf"\b{re.escape(name)}\b", n["note"].lower())]
         people.append({
-            "name": person.name, "home": person.home, "notes": mine, "profile": profile_bits(hass, person),
+            "entity_id": person.entity_id, "name": person.name, "home": person.home, "notes": mine, "profile": profile_bits(hass, person),
+            "settings": person_settings(hass, person),
             "where": area_name(hass, area) if area else ("home" if person.home else (place_of(person) or "away")),
             "usual_leave": clock(leave) if leave else "", "usual_back": clock(back) if back else "",
             "sleep": (f"{slept['asleep'].total_seconds() / 3600:.1f} h over {slept['nights']} nights"
@@ -181,6 +258,7 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
         "habits": data.learning.overview() if data.learning else [],
         "modules": modules,
         "file": memory.file(),
+        "house_settings": house_settings(hass),
         "today": {"empty_minutes": round(today.get("empty", 0)), "out": [_name(hass, p) for p in today.get("out", [])]},
     }
 

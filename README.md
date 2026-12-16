@@ -187,7 +187,7 @@ used one, Repairs shows a notice: install it from her page, and your settings ca
 
 ## Her page
 
-Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), what she knows about each person and her permanent file, the cores and add-ons with their switches and the ones to install, and all her settings (the same as Configure, grouped the same way). Off with **Her page in the sidebar**.
+Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), what she knows about each person and her permanent file, the cores and add-ons with their switches and the ones to install, each resident's own settings, and all her settings (the same as Configure, grouped the same way, with quiet mode and the fire risks). Off with **Her page in the sidebar**.
 
 ## Add-ons
 
