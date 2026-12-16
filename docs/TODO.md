@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.42.0)
+## Status (version 0.45.1)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -40,6 +40,33 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 6. **Asleep without a bed sensor or charger:** more signals for "still asleep": the
    phone's screen and interactive sensors, motion in the bedroom. Today a house without
    a bed sensor relies on the phone on its charger and a dark bedroom.
+
+## Now, in this order (agreed 2026-12-16; then a full sweep of both repositories)
+
+1. **Restarts keep their state.** A running focus timer, lights already on at start (the
+   first-light greeting), pending greetings: stored and picked up after a restart.
+2. **Legacy goes.** Switches and entities of removed or renamed add-ons/modules
+   (`switch.glados_add_on_*`, a module's switch after it is removed) are cleaned up.
+3. **Two personas.** Her personality setting off while the chat agent has its own GLaDOS
+   prompt: she notices, and offers one tidy setup (a repair).
+4. **Leaving checks.** At the door: a window open, a heater on, keys or wallet tags still
+   inside (from any room tracking), said once, plainly.
+5. **Asleep without a bed sensor** (Next 6).
+6. **Remembering the day.** "Did I take my pills?", "did the bins go out?", "when was the
+   dog fed?": answered from what she noticed and what was said to her.
+7. **Shopping when it's useful.** Near a shop with items on a list (Household Shopping or
+   any to-do list): one push.
+8. **"Why didn't you say anything?"** By voice and on every Activity entry: the reason she
+   stayed quiet or did something.
+9. **A real permanent file.** Incidents written to her permanent file (heater fiddling,
+   3 a.m. bedtimes, CO2 ignored), brought up weeks later as running gags.
+10. **Weekly test results.** On Sunday: sleep, air, chores, punctuality as a chamber report.
+11. **Dates that matter to her.** Portal's release (10 October) and Portal 2's (19 April)
+    as her anniversaries; the day she came online in this house.
+12. **Moods that last.** Yesterday's grudge colours today a little.
+13. **"Test me."** A spoken quiz or riddle she runs like a test chamber, for kids and guests.
+14. **Announcer moments** for real events: a guest arriving, the first frost.
+15. **The project itself** (below), then the full sweep.
 
 ## The project itself
 
