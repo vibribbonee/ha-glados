@@ -247,3 +247,41 @@ def __getattr__(name: str) -> Any:
 
         return GladosTool
     raise AttributeError(name)
+
+
+# Module settings ----------------------------------------------------------------------
+# A module lists its settings in glados_module.json under "settings", in Home
+# Assistant's form format: [{"name": "walk_minutes", "required": true, "default": 10,
+# "selector": {"number": {"min": 0, "max": 60, "unit_of_measurement": "min"}},
+# "label": "Walk to the station", "help": "..."}]. Her page shows them on the module's
+# card; the module reads them with module_settings().
+
+MODULE_SETTINGS = "module settings {}"
+
+
+def module_setting_fields(hass: HomeAssistant, key: str) -> list[dict[str, Any]]:
+    from .modules.local import LOADED
+    fields = (hass.data.get(LOADED, {}).get(key) or {}).get("settings") or []
+    return [f for f in fields if isinstance(f, dict) and isinstance(f.get("name"), str)]
+
+
+def module_settings(hass: HomeAssistant, key: str) -> dict[str, Any]:
+    """The module's settings: what was saved on her page, else each one's default."""
+    import json
+    values = {f["name"]: f.get("default") for f in module_setting_fields(hass, key)}
+    if (data := glados_data(hass)) is not None:
+        try:
+            values.update(json.loads(data.memory.get(MODULE_SETTINGS.format(key)) or "{}"))
+        except ValueError:
+            pass
+    return values
+
+
+def save_module_settings(hass: HomeAssistant, key: str, values: dict[str, Any]) -> dict[str, Any]:
+    import json
+    if (data := glados_data(hass)) is None:
+        raise ValueError("GLaDOS is not loaded")
+    names = {f["name"] for f in module_setting_fields(hass, key)}
+    kept = {k: v for k, v in values.items() if k in names}
+    data.memory.set(MODULE_SETTINGS.format(key), json.dumps(kept))
+    return module_settings(hass, key)

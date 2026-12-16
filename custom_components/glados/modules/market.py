@@ -68,6 +68,30 @@ class Offer:
     ref: str  # the release tag, or the commit
     installed: str = ""  # the ref installed now, "" when not
     local: bool = False  # in the folder but not from this repository
+    icon: str = ""  # mdi:...
+    needs: list[str] | None = None  # what the house needs, in plain words
+    setup: str = ""  # how to set it up, plain text with line breaks
+
+
+def _need(item: Any) -> dict[str, str] | None:
+    """A need: plain words, or {"name", "url" (https), "repository" (owner/repo, for the Marketplace button)}."""
+    if isinstance(item, str):
+        return {"name": item[:200], "url": "", "repository": ""}
+    if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+        return None
+    url = str(item.get("url") or "")
+    repo = str(item.get("repository") or "")
+    return {"name": item["name"][:200], "url": url if url.startswith("https://") else "",
+            "repository": repo if _REPO.match(repo) else ""}
+
+
+def described(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Icon, needs and setup from a module's manifest, checked."""
+    icon = str(manifest.get("icon") or "")
+    needs = manifest.get("needs") or []
+    return {"icon": icon if re.fullmatch(r"mdi:[a-z0-9-]{1,60}", icon) else "",
+            "needs": [n for n in map(_need, needs if isinstance(needs, list) else []) if n][:10],
+            "setup": str(manifest.get("setup") or "")[:4000]}
 
 
 def repo_name(text: str) -> str:
@@ -136,7 +160,7 @@ async def _offers(session: aiohttp.ClientSession, repo: str) -> list[Offer]:
         if not isinstance(manifest, dict):
             continue
         offers.append(Offer(repo, key, str(manifest.get("name") or key), str(manifest.get("what") or ""),
-                            str(manifest.get("version") or ref[:7]), ref))
+                            str(manifest.get("version") or ref[:7]), ref, **described(manifest)))
     return offers
 
 

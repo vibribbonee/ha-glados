@@ -440,9 +440,6 @@ def more_tools(data, hass=None) -> list[llm.Tool]:
         from .music import _tool as music_tool, ma_entry
         if ma_entry(hass):
             tools.append(music_tool()(data))
-        from .labels_print import _tool as label_tool, printers
-        if printers(hass):
-            tools.append(label_tool()(data))
     if data.options.get(CONF_SEARCH_AGENT):
         tools += [search(data), news(data)]
     return tools

@@ -263,8 +263,8 @@ class GladosPanel extends HTMLElement {
               ? `${update ? `<button data-market="update" ${data}>Update to ${esc(o.version)}</button>` : `<span class="small">installed</span>`}
                  <button class="plain" data-market="remove" ${data}>Remove</button>`
               : `<button data-market="install" ${data}>Install</button>`;
-            return `<div class="offer"><div class="what"><strong>${esc(o.name)}</strong> <span class="small">${esc(o.version)}</span>
-              <div class="small">${esc(o.what)}</div>
+            return `<div class="offer">${this._icon(o.icon || "mdi:puzzle-outline", o.name)}<div class="what"><strong>${esc(o.name)}</strong> <span class="small">${esc(o.version)}</span>
+              <div class="small">${esc(o.what)}</div>${this._about(o)}
               <div class="small">from <a href="https://github.com/${esc(o.repo)}" target="_blank" rel="noreferrer">${esc(o.repo)}</a></div></div>
               <div class="actions">${buttons}</div></div>`;
           })
@@ -364,19 +364,113 @@ class GladosPanel extends HTMLElement {
       .join("")}</tbody></table>`;
   }
 
+  _icon(icon, name) {
+    if (icon && customElements.get("ha-icon")) return `<ha-icon class="icon" icon="${esc(icon)}"></ha-icon>`;
+    return `<span class="icon letter">${esc((name || "?").slice(0, 1).toUpperCase())}</span>`;
+  }
+
+  _about(item) {
+    const need = (n) => {
+      if (typeof n === "string") n = { name: n };
+      const name = n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noreferrer">${esc(n.name)}</a>` : esc(n.name);
+      const [owner, repository] = (n.repository || "").split("/");
+      const hacs = n.repository
+        ? ` <a class="hacs" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=${encodeURIComponent(owner)}&repository=${encodeURIComponent(repository)}&category=integration" target="_blank" rel="noreferrer">Add from Marketplace</a>`
+        : "";
+      return `<li>${name}${hacs}</li>`;
+    };
+    const needs = (item.needs || []).length
+      ? `<div class="small needs">Needs:<ul>${item.needs.map(need).join("")}</ul></div>` : "";
+    const setup = item.setup
+      ? `<details class="setup"><summary>Setup</summary><div class="steps">${esc(item.setup)}</div></details>` : "";
+    return needs + setup;
+  }
+
+  async _openModuleSettings(key) {
+    this._modSettings = this._modSettings || {};
+    if (this._modSettings[key]) {
+      delete this._modSettings[key];
+      this._render();
+      return;
+    }
+    const [found, haForm] = await Promise.all([this._call({ type: "glados/module_settings", key }, ""), loadHaForm()]);
+    this._haForm = haForm;
+    if (found) this._modSettings[key] = found;
+    this._render();
+  }
+
+  async _saveModuleSettings(key) {
+    const form = this._modSettings[key];
+    let values = { ...form.data };
+    if (!this._haForm) {
+      const box = this.shadowRoot.querySelector(`[data-modform="${CSS.escape(key)}"]`);
+      for (const item of form.schema) {
+        const el = box.querySelector(`[name="${CSS.escape(item.name)}"]`);
+        const kind = Object.keys(item.selector || { text: {} })[0];
+        if (!el) continue;
+        if (kind === "boolean") values[item.name] = el.checked;
+        else if (kind === "number") values[item.name] = el.value === "" ? null : Number(el.value);
+        else if (kind === "entity" && item.selector.entity?.multiple)
+          values[item.name] = el.value.split(/[\s,]+/).filter(Boolean);
+        else values[item.name] = el.value.trim();
+      }
+    }
+    const saved = await this._call({ type: "glados/module_settings", key, values }, "Saved.");
+    if (saved) this._modSettings[key] = saved;
+    this._render();
+  }
+
+  _moduleForm(key) {
+    const form = this._modSettings?.[key];
+    if (!form) return "";
+    const body = this._haForm
+      ? ""
+      : form.schema
+          .map((item) => {
+            const [kind, config] = Object.entries(item.selector || { text: {} })[0];
+            return this._field({ key: item.name, kind, config: config || {}, required: !!item.required,
+              value: form.data[item.name], label: form.labels[item.name], help: form.helps[item.name] });
+          })
+          .join("");
+    return `<div class="modform" data-modform="${esc(key)}">${body}
+      <div class="save"><button data-modsave="${esc(key)}" ${this._busy ? "disabled" : ""}>Save</button></div></div>`;
+  }
+
+  _mountModuleForms() {
+    if (!this._haForm) return;
+    for (const box of this.shadowRoot.querySelectorAll("[data-modform]")) {
+      const key = box.dataset.modform;
+      const found = this._modSettings[key];
+      const form = document.createElement("ha-form");
+      form.hass = this._hass;
+      form.schema = found.schema;
+      form.data = found.data;
+      form.computeLabel = (item) => found.labels[item.name] || item.name;
+      form.computeHelper = (item) => found.helps[item.name] || "";
+      form.addEventListener("value-changed", (ev) => {
+        found.data = ev.detail.value;
+        form.data = ev.detail.value;
+      });
+      box.prepend(form);
+    }
+  }
+
   _modules(d) {
-    if (!d.modules.length) return `<p class="empty">No modules or add-ons.</p>`;
+    if (!d.modules.length) return `<p class="empty">No modules installed yet. Find some in the marketplace below.</p>${this._marketplace()}`;
     return `<div class="grid">${d.modules
       .map(
         (m) => `<div class="card ${m.available ? "" : "absent"}">
-          <div class="card-head"><h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
+          <div class="card-head">${this._icon(m.icon || (m.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), m.name)}<h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
           <p class="small">${esc(m.what) || "&nbsp;"}${m.version ? ` · ${esc(m.version)}` : ""}</p>
           ${m.broken ? `<p class="small broken">Broken: ${esc(m.broken)}</p>` : ""}
           ${
             m.broken ? "" : m.available
-              ? `<label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>`
-              : `<p class="small">Not in this house: the integration it reads is missing.</p>`
+              ? `<div class="row"><label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>
+                 ${m.settings ? `<button class="plain small-button" data-modsettings="${esc(m.domain)}">${this._modSettings?.[m.domain] ? "Close settings" : "Settings"}</button>` : ""}</div>`
+              : `<p class="small">Not in this house yet: what it reads is missing.</p>`
           }
+          ${m.broken || !m.available ? this._about(m) : ""}
+          ${this._moduleForm(m.domain)}
         </div>`
       )
       .join("")}</div>${this._marketplace()}`;
@@ -438,6 +532,13 @@ class GladosPanel extends HTMLElement {
       })
     );
     this._mountForms();
+    this._mountModuleForms();
+    this.shadowRoot.querySelectorAll("[data-modsettings]").forEach((el) =>
+      el.addEventListener("click", () => this._openModuleSettings(el.dataset.modsettings))
+    );
+    this.shadowRoot.querySelectorAll("[data-modsave]").forEach((el) =>
+      el.addEventListener("click", () => this._saveModuleSettings(el.dataset.modsave))
+    );
     this.shadowRoot.querySelectorAll("details[data-open]").forEach((el) =>
       el.addEventListener("toggle", () => {
         this._open = this._open || new Set(this._settings.sections.slice(0, 1).map((s) => s.name));
@@ -473,94 +574,113 @@ class GladosPanel extends HTMLElement {
 }
 
 const STYLE = `
-:host { display: block; min-height: 100vh; background: #f7f7f5; color: #1d1d1b;
+:host { --g-bg: var(--primary-background-color, #f7f7f5); --g-card: var(--card-background-color, #fff);
+  --g-text: var(--primary-text-color, var(--g-text)); --g-muted: var(--secondary-text-color, var(--g-muted));
+  --g-line: var(--divider-color, var(--g-line)); --g-soft: color-mix(in srgb, var(--g-line) 45%, transparent);
+  display: block; min-height: 100vh; background: var(--g-bg); color: var(--g-text);
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .page { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
-.top { display: flex; align-items: center; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid #c9c9c4; }
+.top { display: flex; align-items: center; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid var(--g-line); }
 .top h1 { margin: 0; font-size: 28px; letter-spacing: 0.18em; font-weight: 300; }
-.top p { margin: 2px 0 0; color: #6b6b66; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
-.mark { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #1d1d1b; display: grid; place-items: center; }
-.mark span { width: 16px; height: 16px; border-radius: 50%; background: ${ORANGE}; box-shadow: 0 0 0 4px #f7f7f5, 0 0 0 5px ${BLUE}; }
-nav { display: flex; flex-wrap: wrap; gap: 0; margin: 20px 0; border: 1px solid #c9c9c4; background: #fff; }
-.tab { flex: 1 1 auto; border: 0; border-right: 1px solid #e3e3df; background: none; padding: 12px 16px; font: inherit;
-  font-size: 14px; cursor: pointer; color: #4a4a46; text-align: left; }
+.top p { margin: 2px 0 0; color: var(--g-muted); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.mark { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--g-text); display: grid; place-items: center; }
+.mark span { width: 16px; height: 16px; border-radius: 50%; background: ${ORANGE}; box-shadow: 0 0 0 4px var(--g-bg), 0 0 0 5px ${BLUE}; }
+nav { display: flex; flex-wrap: wrap; gap: 0; margin: 20px 0; border: 1px solid var(--g-line); background: var(--g-card); }
+.tab { flex: 1 1 auto; border: 0; border-right: 1px solid var(--g-soft); background: none; padding: 12px 16px; font: inherit;
+  font-size: 14px; cursor: pointer; color: var(--g-text); text-align: left; }
 .tab:last-child { border-right: 0; }
-.tab span { display: block; font-size: 11px; color: #9a9a94; letter-spacing: 0.1em; }
-.tab.on { color: #1d1d1b; box-shadow: inset 0 -3px 0 ${ORANGE}; }
-.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: #6b6b66; margin-bottom: 16px; }
+.tab span { display: block; font-size: 11px; color: var(--g-muted); letter-spacing: 0.1em; }
+.tab.on { color: var(--g-text); box-shadow: inset 0 -3px 0 ${ORANGE}; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--g-muted); margin-bottom: 16px; }
 .status { padding: 0 8px; border-left: 3px solid; }
-.status.up { border-color: ${BLUE}; } .status.down { border-color: ${ORANGE}; color: #1d1d1b; }
-.status.quiet { border-color: #9a9a94; }
-.chamber { background: #fff; border: 1px solid #c9c9c4; }
-.chamber > header { display: flex; align-items: baseline; gap: 14px; padding: 16px 20px; border-bottom: 1px solid #e3e3df; }
+.status.up { border-color: ${BLUE}; } .status.down { border-color: ${ORANGE}; color: var(--g-text); }
+.status.quiet { border-color: var(--g-muted); }
+.chamber { background: var(--g-card); border: 1px solid var(--g-line); }
+.chamber > header { display: flex; align-items: baseline; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--g-soft); }
 .number { font-size: 34px; font-weight: 200; color: ${BLUE}; line-height: 1; }
 .chamber h2 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
 .log { list-style: none; margin: 0; padding: 0; }
 .log li { display: grid; grid-template-columns: 56px 92px 1fr auto; gap: 12px; padding: 12px 20px;
-  border-bottom: 1px solid #efefec; align-items: start; font-size: 14px; }
-.log li.quiet { color: #8a8a84; }
-.time { font-variant-numeric: tabular-nums; color: #6b6b66; }
+  border-bottom: 1px solid var(--g-soft); align-items: start; font-size: 14px; }
+.log li.quiet { color: var(--g-muted); }
+.time { font-variant-numeric: tabular-nums; color: var(--g-muted); }
 .voice { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding-top: 2px; }
 .voice.her { color: ${ORANGE}; } .voice.announcer { color: ${BLUE}; }
-.after { margin-top: 4px; color: #4a4a46; font-style: italic; }
-.tag { justify-self: end; font-size: 11px; white-space: nowrap; padding: 2px 8px; border: 1px solid #d8d8d3; border-radius: 2px; }
+.after { margin-top: 4px; color: var(--g-text); font-style: italic; }
+.tag { justify-self: end; font-size: 11px; white-space: nowrap; padding: 2px 8px; border: 1px solid var(--g-line); border-radius: 2px; }
 .tag.held { border-color: #e8c9a6; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-.card { background: #fff; padding: 16px 20px; min-height: 96px; box-shadow: 0 0 0 0.5px #e3e3df; }
-.card.absent { color: #9a9a94; }
+.card { background: var(--g-card); padding: 16px 20px; min-height: 96px; box-shadow: 0 0 0 0.5px var(--g-soft); }
+.card.absent { color: var(--g-muted); }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
 .card p { margin: 4px 0; font-size: 14px; }
-.small { font-size: 12px !important; color: #6b6b66; }
-.state, .kind { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6b66; }
+.small { font-size: 12px !important; color: var(--g-muted); }
+.state, .kind { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--g-muted); }
 .state.occupied { color: ${BLUE}; } .state.asleep, .state.in-bed { color: ${ORANGE}; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th { text-align: left; font-weight: 500; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #6b6b66; }
-th, td { padding: 10px 20px; border-bottom: 1px solid #efefec; }
+th { text-align: left; font-weight: 500; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--g-muted); }
+th, td { padding: 10px 20px; border-bottom: 1px solid var(--g-soft); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
-.dot.home { background: ${BLUE}; } .dot.away { border: 1px solid #9a9a94; }
+.dot.home { background: ${BLUE}; } .dot.away { border: 1px solid var(--g-muted); }
 .actions { text-align: right; white-space: nowrap; }
 button[data-habit] { font: inherit; font-size: 12px; padding: 4px 10px; margin-left: 6px; cursor: pointer;
-  background: #fff; border: 1px solid ${BLUE}; color: ${BLUE}; border-radius: 2px; }
-button[data-habit].plain { border-color: #c9c9c4; color: #6b6b66; }
+  background: var(--g-card); border: 1px solid ${BLUE}; color: ${BLUE}; border-radius: 2px; }
+button[data-habit].plain { border-color: var(--g-line); color: var(--g-muted); }
 .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-top: 8px; }
 .switch input { accent-color: ${ORANGE}; width: 16px; height: 16px; }
-.empty, .error { padding: 20px; color: #6b6b66; }
+.empty, .error { padding: 20px; color: var(--g-muted); }
 .error { color: #b5532a; }
-.notice { margin: 0 0 12px; padding: 10px 14px; background: #fff; border-left: 3px solid ${BLUE}; font-size: 14px; }
+.notice { margin: 0 0 12px; padding: 10px 14px; background: var(--g-card); border-left: 3px solid ${BLUE}; font-size: 14px; }
 .broken { color: #b5532a !important; }
-details { border-bottom: 1px solid #e3e3df; }
+details { border-bottom: 1px solid var(--g-soft); }
 summary { cursor: pointer; padding: 14px 20px; font-size: 15px; list-style: none; display: flex; gap: 12px; align-items: baseline; }
 summary::-webkit-details-marker { display: none; }
 summary .num { color: ${BLUE}; font-weight: 300; font-size: 20px; }
 details[open] summary { box-shadow: inset 3px 0 0 ${ORANGE}; }
 form[data-section] { padding: 0 20px 16px; }
-.field { padding: 12px 0; border-top: 1px solid #f1f1ee; }
+.field { padding: 12px 0; border-top: 1px solid var(--g-soft); }
 .field > label { display: block; font-size: 14px; margin-bottom: 6px; }
-.field .opt { color: #9a9a94; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.field .opt { color: var(--g-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .field.check label { font-size: 14px; display: flex; gap: 8px; align-items: center; }
 .field input:not([type=checkbox]), .field select, .field textarea, form.add input {
-  font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid #c9c9c4; border-radius: 2px; background: #fff; width: min(100%, 420px); box-sizing: border-box; }
+  font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--g-line); border-radius: 2px; background: var(--g-card); width: min(100%, 420px); box-sizing: border-box; }
 .field input[type=number] { width: 120px; }
 .field input[type=checkbox] { accent-color: ${ORANGE}; width: 16px; height: 16px; }
-.unit { color: #6b6b66; font-size: 13px; }
+.unit { color: var(--g-muted); font-size: 13px; }
 .many { display: inline-flex; gap: 6px; margin: 0 14px 6px 0; font-size: 14px; }
-.help { margin: 6px 0 0; font-size: 12px; color: #6b6b66; max-width: 680px; }
+.help { margin: 6px 0 0; font-size: 12px; color: var(--g-muted); max-width: 680px; }
 .help.section { padding: 0 20px; }
 .save { padding-top: 12px; }
 .save button, form.add button, button[data-market] {
-  font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; background: ${BLUE}; color: #fff; border: 1px solid ${BLUE}; border-radius: 2px; }
-button.plain { background: #fff !important; color: #4a4a46 !important; border-color: #c9c9c4 !important; }
-.market-head { padding: 16px 20px 0; border-top: 1px solid #e3e3df; }
+  font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; background: ${BLUE}; color: var(--g-card); border: 1px solid ${BLUE}; border-radius: 2px; }
+button.plain { background: var(--g-card) !important; color: var(--g-text) !important; border-color: var(--g-line) !important; }
+.market-head { padding: 16px 20px 0; border-top: 1px solid var(--g-soft); }
 .market-head h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; }
-.warning { margin: 0 0 12px; font-size: 13px; padding: 10px 12px; border-left: 3px solid ${ORANGE}; background: #fdf6ee; max-width: 760px; }
+.warning { margin: 0 0 12px; font-size: 13px; padding: 10px 12px; border-left: 3px solid ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 12%, var(--g-card)); max-width: 760px; }
 form.add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .offer { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center;
-  padding: 12px 20px; border-top: 1px solid #f1f1ee; }
-.offer .what { flex: 1 1 260px; }
+  padding: 12px 20px; border-top: 1px solid var(--g-soft); }
+.offer .what { flex: 1 1 240px; }
+.icon { --mdc-icon-size: 26px; width: 26px; height: 26px; color: ${BLUE}; flex: none; }
+.icon.letter { display: inline-grid; place-items: center; border: 1.5px solid ${BLUE}; border-radius: 50%;
+  font-size: 13px; width: 24px; height: 24px; }
+.card-head { gap: 10px; align-items: center; }
+.card-head h3 { flex: 1; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.small-button { font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--g-line); border-radius: 2px; }
+.needs { margin: 6px 0 0; }
+.needs ul { margin: 2px 0 0; padding-left: 18px; }
+.needs a { color: ${BLUE}; text-decoration: none; }
+.needs a.hacs { font-size: 11px; border: 1px solid ${BLUE}; padding: 0 6px; border-radius: 2px; margin-left: 4px; white-space: nowrap; }
+details.setup { border: 0; margin-top: 4px; }
+details.setup summary { padding: 2px 0; font-size: 12px; color: ${BLUE}; box-shadow: none !important; }
+details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-text); background: var(--g-bg);
+  padding: 10px 12px; border-left: 3px solid ${BLUE}; margin: 4px 0 8px; }
+.modform { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--g-soft); }
 .offer .actions { display: flex; gap: 8px; align-items: center; }
 .market a { color: ${BLUE}; text-decoration: none; }
-.sources, .problems { margin: 4px 20px 16px; padding-left: 18px; font-size: 13px; color: #6b6b66; }
+.sources, .problems { margin: 4px 20px 16px; padding-left: 18px; font-size: 13px; color: var(--g-muted); }
 .pad { padding: 0 20px; }
 @media (max-width: 640px) {
   .log li { grid-template-columns: 48px 1fr; }

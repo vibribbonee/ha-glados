@@ -95,7 +95,7 @@ def _register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_module)
     websocket_api.async_register_command(hass, ws_habit)
     for command in (ws_market, ws_market_source, ws_market_install, ws_market_remove,
-                    ws_settings, ws_settings_save):
+                    ws_settings, ws_settings_save, ws_module_settings):
         websocket_api.async_register_command(hass, command)
 
 
@@ -147,6 +147,8 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
                         "kind": "installed" if module.key in local else "module",
                         "available": module.available(hass), "on": addon_enabled(hass, module.key),
                         "version": str((local.get(module.key) or {}).get("version") or ""),
+                        "settings": bool((local.get(module.key) or {}).get("settings")),
+                        **_described(local.get(module.key)),
                         "broken": errors.get(module.key, "")})
     for key, problem in errors.items():
         if key not in built_in:
@@ -168,7 +170,7 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
         "history": history, "rooms": rooms, "people": people,
         "habits": data.learning.overview() if data.learning else [],
         "modules": modules,
-        "today": {"empty_minutes": round(today.get("empty", 0)), "out": today.get("out", [])},
+        "today": {"empty_minutes": round(today.get("empty", 0)), "out": [_name(hass, p) for p in today.get("out", [])]},
     }
 
 
@@ -206,6 +208,17 @@ def ws_habit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     else:
         learning.set_auto(entity_id, action == "auto")
     connection.send_result(msg["id"], {"habits": learning.overview()})
+
+
+def _described(manifest: dict[str, Any] | None) -> dict[str, Any]:
+    from .modules.market import described
+    return described(manifest or {})
+
+
+def _name(hass: HomeAssistant, entity_id: str) -> str:
+    """A person's name, not their entity id."""
+    state = hass.states.get(entity_id)
+    return state.name if state else entity_id.split(".", 1)[-1].replace("_", " ").title()
 
 
 def _restart_glados(hass: HomeAssistant) -> None:
@@ -363,3 +376,23 @@ def ws_settings_save(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], "invalid", str(err))
         return
     connection.send_result(msg["id"], {"saved": msg["section"]})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/module_settings", vol.Required("key"): str,
+                                  vol.Optional("values"): dict})
+@websocket_api.require_admin
+@callback
+def ws_module_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """A module's settings form, and saving it when values are sent."""
+    from .addon import module_setting_fields, module_settings, save_module_settings
+    fields = module_setting_fields(hass, msg["key"])
+    try:
+        values = save_module_settings(hass, msg["key"], msg["values"]) if "values" in msg \
+            else module_settings(hass, msg["key"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    schema = [{k: v for k, v in f.items() if k not in ("label", "help", "default")} for f in fields]
+    connection.send_result(msg["id"], {"schema": schema, "data": values,
+                                       "labels": {f["name"]: f.get("label", f["name"]) for f in fields},
+                                       "helps": {f["name"]: f.get("help", "") for f in fields}})

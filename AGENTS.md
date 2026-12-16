@@ -21,7 +21,7 @@ Start here, in this order:
   bedroom, a housemate on another rhythm, a home with no speakers or no calendar: all
   must work. Owner-aware: a person's own phone, alarm, calendar and room.
 - **Nothing depends on anything.** Every integration she reads (Music Assistant, a label
-  printer, Bermuda room tracking, person profiles, a search agent) is optional. Missing
+  Bermuda room tracking, person profiles, a search agent) is optional. Missing
   means the feature quietly isn't offered, never an error. `tests/test_bare_house.py`
   runs every feature and tool in an empty Home Assistant.
 - **Tweakable.** Behaviour that a household might want differently is a setting
@@ -47,7 +47,7 @@ Start here, in this order:
   Announcer voice, character rewriting.
 - `rooms.py` `describe()` builds a `RoomContext` (people, presence, in bed, dark, CO2,
   temperature, windows, heaters, satellites) that most features read.
-- `llm_api.py` + `tools_more.py` + `music.py` + `labels_print.py`: her tools for the chat
+- `llm_api.py` + `tools_more.py` + `music.py`: her tools for the chat
   agent. A tool returns plain data (never instructions the model might read aloud);
   what to do with it goes in the tool's description.
 - `memory.py`: her persistent key/value memory. Keys with a `TRANSIENT` prefix are pruned
@@ -56,9 +56,12 @@ Start here, in this order:
   `departures.py`, `safety.py`, `character.py`, `welcome.py`, `events.py`, `ducking.py`,
   `volume.py`, `find.py`, … Each starts with a docstring saying what it does and why.
 - `setpieces.py`: every fixed line, in pools that are worked through before repeating.
-- `modules/`: built-in modules, features that read another integration (trains,
-  parcels), each used only when that integration is there; `modules/local.py` loads
-  modules from `/config/glados_modules/`, `modules/market.py` installs them from GitHub.
+- `modules/`: no built-in modules. `modules/local.py` loads modules from
+  `/config/glados_modules/`, `modules/market.py` installs them from GitHub repositories
+  (the default list is `modules.json`; the first modules are in the separate
+  glados-modules repository), `modules/moved.py` points houses that used one of the
+  former built-ins (trains, parcels, label printer) to the marketplace. Anything that
+  depends on what a house happens to have belongs in a module, not in her core.
   `panel.py` and `frontend/glados-panel.js`: her page in the sidebar, with her settings
   (the same list as Configure).
 - Modules and add-ons (other integrations extending her) use the interface in

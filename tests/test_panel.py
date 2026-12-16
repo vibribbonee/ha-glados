@@ -23,7 +23,7 @@ async def test_the_overview(home: Home) -> None:
     assert [r["name"] for r in seen["rooms"]] == ["Bedroom", "Office"]
     assert seen["rooms"][0]["temperature"] == "18°C"
     assert {p["name"] for p in seen["people"]} == {"morgan"}
-    assert any(m["domain"] == "trains" and not m["available"] for m in seen["modules"])
+    assert seen["modules"] == []  # no built-in modules: all come from the marketplace
     assert not seen["brain_down"]
 
 
@@ -60,7 +60,7 @@ async def test_settings_on_the_page(home: Home) -> None:
     entry, _ = await setup(hass, {})
     form = settings_form(hass)
     names = [s["name"] for s in form["sections"]]
-    assert names == ["brain", "voices", "warnings", "initiative", "days", "nights", "modules"]
+    assert names == ["brain", "voices", "warnings", "initiative", "days", "nights"]
     days = next(s for s in form["sections"] if s["name"] == "days")
     heads_up = next(f for f in days["fields"] if f["key"] == "leave_heads_up_minutes")
     assert heads_up["kind"] == "number" and heads_up["value"] == 15 and heads_up["label"]

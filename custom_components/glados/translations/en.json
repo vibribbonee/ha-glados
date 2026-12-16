@@ -263,20 +263,6 @@
               "keep_charged": "Battery sensors of other devices to charge overnight, such as a laptop or tablet. At bedtime she mentions one that is low and off the charger. Phones with an alarm are watched anyway.",
               "charge_below": "Battery level under which a device off the charger is mentioned at bedtime."
             }
-          },
-          "modules": {
-            "name": "Modules",
-            "description": "Features that read another integration. Each is used only when that integration is there, and has its own switch on her device.",
-            "data": {
-              "departure_sensors": "Trains: departure sensors",
-              "walk_minutes": "Trains: walk to the station",
-              "heads_up_minutes": "Trains: heads-up before leaving"
-            },
-            "data_description": {
-              "departure_sensors": "Timestamp sensors, one per train or route (the Dutch Railways integration, or any other). Empty: the ones from a railway integration, found by themselves.",
-              "walk_minutes": "From your door to the platform.",
-              "heads_up_minutes": "How long before leaving home she gives the heads-up; 0 for none."
-            }
           }
         },
         "description": "Everything she does, grouped. Only Brain is open by default."
@@ -518,6 +504,12 @@
         "normal": "Normal",
         "chatty": "Chatty"
       }
+    }
+  },
+  "issues": {
+    "module_moved": {
+      "title": "{name} is now a module",
+      "description": "{name} used to be part of GLaDOS. It is now a module, so houses without it carry nothing extra. Your house has what it needs, so you probably want it: open GLaDOS in the sidebar, then Modules, then Marketplace, and install {name}. Your settings carry over. This notice goes away once it is installed."
     }
   }
 }

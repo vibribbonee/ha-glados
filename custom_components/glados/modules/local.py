@@ -67,6 +67,19 @@ def scan(root: Path) -> list[tuple[Path, dict[str, Any] | None, str]]:
     return found
 
 
+def _version() -> str:
+    return json.loads((Path(__file__).parent.parent / "manifest.json").read_text(encoding="utf-8"))["version"]
+
+
+def _older(have: str, need: str) -> bool:
+    def parts(v: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+    try:
+        return parts(have) < parts(need)
+    except ValueError:
+        return False
+
+
 def _import(path: Path) -> ModuleType:
     """Import the folder as glados_modules.<key>. Runs in the executor."""
     name = f"{FOLDER}.{path.name}"
@@ -101,10 +114,14 @@ async def async_load(hass: HomeAssistant, taken: set[str]) -> list[Any]:
     loaded = hass.data.setdefault(LOADED, {})
     loaded.clear()
     modules = []
+    have = await hass.async_add_executor_job(_version)
     for path, manifest, problem in await hass.async_add_executor_job(scan, folder(hass)):
         key = path.name
         if problem:
             errors[key] = problem
+            continue
+        if (needed := str(manifest.get("glados") or "")) and _older(have, needed):
+            errors[key] = f"needs GLaDOS {needed} or newer; update GLaDOS first"
             continue
         if key in taken:
             errors[f"{key} (in {FOLDER})"] = "has the same name as a built-in module; rename the folder"

@@ -57,7 +57,7 @@ async def test_options_flow(home: Home) -> None:
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     # The form comes in sections; only Brain is open.
     sections = [k.schema for k in flow["data_schema"].schema]
-    assert sections == ["brain", "voices", "warnings", "initiative", "days", "nights", "modules"]
+    assert sections == ["brain", "voices", "warnings", "initiative", "days", "nights"]
     result = await hass.config_entries.options.async_configure(
         flow["flow_id"],
         {

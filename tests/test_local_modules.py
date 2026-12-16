@@ -54,7 +54,6 @@ async def test_local_modules(home: Home, tmp_path: Path) -> None:
     root = tmp_path
     _write(root, "letterbox", GOOD, {"name": "Letterbox", "what": "Says when there is post.", "version": "1.2"})
     _write(root, "broken", "raise RuntimeError('oops')")
-    _write(root, "trains", GOOD)  # may not take a built-in name
     (root / "glados_modules" / "Bad-Name").mkdir()
     await setup(hass, {})
     ctx = llm.LLMContext(platform="t", context=Context(), language="en", assistant="c", device_id=None)
@@ -64,7 +63,6 @@ async def test_local_modules(home: Home, tmp_path: Path) -> None:
     seen = {m["domain"]: m for m in overview(hass)["modules"]}
     assert seen["letterbox"]["kind"] == "installed" and seen["letterbox"]["version"] == "1.2"
     assert "oops" in seen["broken"]["broken"]
-    assert "built-in" in seen["trains (in glados_modules)"]["broken"] and not seen["trains"]["broken"]
     assert "Bad-Name" in seen
     assert hass.states.get("switch.glados_module_letterbox") is not None
 
@@ -116,8 +114,6 @@ async def test_the_marketplace(home: Home, tmp_path: Path, aioclient_mock) -> No
     with pytest.raises(market.MarketError):
         await market.async_install(hass, "me/mods", "letterbox", "v6.6")
     assert not (tmp_path / "escape.txt").exists() and not installed.exists()
-    with pytest.raises(market.MarketError):
-        await market.async_install(hass, "me/mods", "trains", "v1.0")  # built in
 
 
 def test_repository_names() -> None:
@@ -127,3 +123,19 @@ def test_repository_names() -> None:
     assert repo_name(" me/mods ") == "me/mods"
     with pytest.raises(MarketError):
         repo_name("../../etc")
+
+
+async def test_moved_modules_noticed(home: Home, tmp_path: Path) -> None:
+    from homeassistant.helpers import issue_registry as ir
+    from custom_components.glados.modules.moved import check
+    hass = home.hass
+    hass.config.config_dir = str(tmp_path)
+    await setup(hass, {})
+    assert check(hass, {}) == []  # a house without them: nothing
+    assert check(hass, {"departure_sensors": ["sensor.x"]}) == ["trains"]
+    assert ir.async_get(hass).async_get_issue("glados", "module_moved_trains")
+    _write(tmp_path, "trains", GOOD)
+    from custom_components.glados.modules.local import async_load
+    await async_load(hass, set())
+    assert check(hass, {"departure_sensors": ["sensor.x"]}) == []  # installed: the notice goes
+    assert not ir.async_get(hass).async_get_issue("glados", "module_moved_trains")

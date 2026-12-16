@@ -442,23 +442,6 @@ def test_plants_by_kind() -> None:
         FRESH.cast = "glados"
 
 
-async def test_parcels_module(home: Home) -> None:
-    from homeassistant.helpers import llm
-    from custom_components.glados.modules import parcels
-    hass = home.hass
-    await setup(hass, {})
-    assert not parcels.parcel_sensors(hass)  # a house without parcel tracking: no module
-    hass.states.async_set("sensor.packages_out_for_delivery", "2", {"friendly_name": "Out for delivery",
-                                                                    "packages": [{"name": "Shoes"}, {"name": "Cable"}]})
-    hass.states.async_set("sensor.postnl_parcel_shoes", "In transit", {"window": "14:00-16:00"})
-    assert parcels.briefing(hass, True) == ["2 parcels are out for delivery today."]
-    assert parcels.briefing(hass, False) == []
-    result = await parcels.Parcels(None).run(hass, {}, None)
-    assert isinstance(result, llm.ToolResult) and result.data["out_for_delivery_today"] == 2
-    assert {"name": "postnl parcel shoes", "state": "In transit", "window": "14:00-16:00"} in [
-        {**s, "name": s["name"].lower()} for s in result.data["sensors"]]
-
-
 async def test_tell_someone_and_hear_back(home: Home) -> None:
     """From the office: 'tell morgan dinner's ready'. Asked in the bedroom; the yes comes back."""
     from homeassistant.helpers import device_registry as dr, llm

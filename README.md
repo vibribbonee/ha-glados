@@ -142,14 +142,24 @@ Someone who moves in gets theirs straight away. Existing helpers keep working an
 
 ## Modules
 
-GLaDOS needs only a chat agent. Features that read another integration come built in as **modules**, used only when that integration is there, set under **Configure → Modules**, each with its own switch:
+GLaDOS needs only a chat agent. Everything that depends on what a house has is a
+**module**, installed on her page: **GLaDOS → Modules → Marketplace**. Each shows what it
+needs and how to set it up, has its own switch, and its own settings when it has any.
+The first ones, in [glados-modules](https://github.com/vibribbonee/glados-modules):
 
-| Module | Needs | Adds |
-|---|---|---|
-| Trains | Train departure sensors (the Dutch Railways integration works best; found by themselves) | Which train to catch, a heads-up, and when to leave, with live delays; replacement buses in the briefing |
-| Parcels | A parcel-tracking integration (17track, PostNL, Parcel app, AfterShip, …) | "Any parcels?", and how many are out for delivery in the morning report |
+| Module | Adds |
+|---|---|
+| Trains | Which train to catch, a heads-up and when to leave, with live delays; replacement buses in the briefing |
+| Parcels | "Any parcels?", and how many are out for delivery in the morning report |
+| Label printer | "Print a label that says Spices", on a Brother network label printer |
+| Letterbox | Says when post comes; "any post today?" |
+| 3D printer | Says when a print finishes, fails or pauses; "how's the print?" |
 
-The separate GLaDOS trains add-on is no longer needed; remove it to use the module.
+Write your own in `/config/glados_modules/` and share it on GitHub; anyone can add your
+repository on her page. How: [docs/ADDONS.md](docs/ADDONS.md).
+
+Until 0.39.0, trains, parcels and the label printer were part of GLaDOS. If your house
+used one, Repairs shows a notice: install it from her page, and your settings carry over.
 
 ## Her page
 
@@ -159,9 +169,7 @@ Administrators get a GLaDOS page in the sidebar: what she said and what she held
 
 Other integrations can extend her too, through the add-on interface:
 
-**Marketplace:** her page → Modules → Marketplace installs modules other people wrote,
-from any GitHub repository. Write your own in `/config/glados_modules/`, and share it
-by putting it on GitHub. How: [docs/ADDONS.md](docs/ADDONS.md).
+How: [docs/ADDONS.md](docs/ADDONS.md).
 
 ## Development
 

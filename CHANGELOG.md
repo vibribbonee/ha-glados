@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.39.0
+
+### Changed
+- **Nothing is built in any more.** Trains, parcels and the label printer are now modules in the marketplace, next to the new letterbox and 3D printer modules. A house carries only what it uses. If yours used one, Repairs shows a notice: open her page → Modules → Marketplace and install it. Your train settings carry over.
+- **Her page follows your Home Assistant theme,** light or dark, so the settings are easy to read.
+- The page shows people's names, not their entity ids.
+
+### Added
+- **Modules show what they need and how to set them up:** an icon, a list of what the house needs (with an "Add from Marketplace" button for an integration it needs), and the steps behind **Setup**.
+- **Module settings on her page:** a module can have its own settings, opened with **Settings** on its card, with Home Assistant's own pickers.
+- **The default marketplace list** now has the glados-modules repository: Trains, Parcels, Label printer, Letterbox and 3D printer.
+
+
 ## 0.38.1
 
 ### Changed

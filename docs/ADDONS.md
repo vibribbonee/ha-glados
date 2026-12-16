@@ -1,35 +1,38 @@
 # Modules and add-ons
 
-GLaDOS works on her own: she needs a chat agent and nothing else. Anything more (trains,
-parcels, a letterbox, a 3D printer, your own odd idea) comes as a module. There are three
-kinds, all with the same interface:
+GLaDOS works on her own: she needs a chat agent and nothing else. Anything that depends
+on what a house happens to have (trains, parcels, a label printer, a letterbox, a 3D
+printer, your own odd idea) is a module, installed from the marketplace on her page.
+Nothing is built in, so a house carries only what it uses.
 
-| | Built-in module | Your own / marketplace module | Add-on |
-|---|---|---|---|
-| Where it lives | `custom_components/glados/modules/` | `/config/glados_modules/<name>/` | Its own integration |
-| How you get it | Comes with GLaDOS | Write it, or install it on her page from a GitHub repository | Through HACS |
-| For | What most households could use | Anything at all | A module that needs its own integration (config flow, entities) |
+| | Module | Add-on |
+|---|---|---|
+| Where it lives | `/config/glados_modules/<name>/` | Its own integration |
+| How you get it | Install it on her page, or write it yourself | Through HACS or the Marketplace |
+| For | Anything at all | A module that needs its own integration (config flow, entities) |
 
-Most people want the middle one: no HACS repository, no pull request to GLaDOS, full
-freedom.
+Most people want a module: no HACS repository, no pull request to GLaDOS, full freedom.
+The first ones are in [glados-modules](https://github.com/vibribbonee/glados-modules).
 
 ## For everyone in the house: on, off, add, remove
 
 - **Switch one off or on:** every module and add-on has a switch on the GLaDOS device
-  (Settings → Devices & services → GLaDOS → the device), named **Module <name>** or **Add-on <name>**. The
+  (Settings → Devices & services → GLaDOS → the device), named **Module <name>** or
+  **Add-on <name>**. The
   same switches are on her page in the sidebar, under **Modules**. Off means she leaves
   out its tools, its instructions, its briefing lines and its background job; nothing
   else changes. The choice survives restarts.
-- **Built-in modules:** nothing to do. Install the integration it reads (a railway or a
-  parcel-tracking integration, say) and restart GLaDOS; the module appears by itself.
 - **From the marketplace:** her page → **Modules** → **Marketplace**. It lists the
-  modules in the default list and in any GitHub repository you add there. **Install**
+  modules in the default list and in any GitHub repository you add there. Each shows
+  what it needs (with a button to add an integration it needs from the Marketplace)
+  and, behind **Setup**, how to set it up. **Install**
   downloads that version and restarts GLaDOS; **Update** appears when a newer release is
   out (nothing updates by itself); **Remove** deletes it. Only administrators see this.
   A module is code that runs with full access to Home Assistant: install only from
   people you trust, and look at its source first.
 - **A broken module** (it fails to load, or throws on start) is left out and shown on
   her page with the reason. She and the other modules carry on.
+- **Its settings,** when it has any, open with **Settings** on its card on her page.
 - **Add or remove an add-on:** install or uninstall it in HACS, then add or delete its
   integration under Settings → Devices & services.
 
@@ -48,13 +51,36 @@ A folder in `/config/glados_modules/`, named like `letterbox` (a-z, 0-9, _):
 ```json
 {
   "name": "Letterbox",
+  "icon": "mdi:mailbox-outline",
   "what": "Says when there is post.",
   "version": "1.0.0",
-  "requirements": []
+  "glados": "0.39.0",
+  "requirements": [],
+  "needs": [
+    "A sensor on the letterbox flap",
+    {"name": "Some integration", "url": "https://github.com/you/some-integration",
+     "repository": "you/some-integration"}
+  ],
+  "setup": "1. Put a contact sensor on the letterbox.\n2. Install this module.",
+  "settings": [
+    {"name": "quiet_minutes", "required": true, "default": 60,
+     "selector": {"number": {"min": 0, "max": 240, "unit_of_measurement": "min"}},
+     "label": "Quiet after post", "help": "A flap that bangs twice is one delivery."}
+  ]
 }
 ```
 
-`requirements` are Python packages, installed like an integration's.
+- `icon`: any [Material Design icon](https://pictogrammers.com/library/mdi/), `mdi:…`.
+- `glados`: the oldest GLaDOS version it works with; older ones show it as needing an update.
+- `requirements`: Python packages, installed like an integration's.
+- `needs`: what the house needs, shown on its card. Plain words, or a name with a `url`
+  and a `repository` (`owner/name`) for an **Add from Marketplace** button.
+- `setup`: the steps, shown behind **Setup**. Plain text; `\n` for a new line.
+- `settings`: in Home Assistant's form format (any
+  [selector](https://www.home-assistant.io/docs/blueprint/selectors/): entity, area,
+  number, time, text, media, …), plus `label`, `help` and `default`. Her page shows them
+  with Home Assistant's own pickers; the module reads them with
+  `module_settings(hass, "letterbox")` from `custom_components.glados.addon`.
 
 `__init__.py`:
 
@@ -112,60 +138,6 @@ words to speak through her) is under "Writing an add-on" below.
 4. To be in everyone's list: a pull request adding your repository to `modules.json`
    in this repository. Look at the code you're asking people to run: it is read before
    it is listed.
-
-## Writing a built-in module
-
-1. **One file** in `custom_components/glados/modules/`, starting with a docstring that
-   says what it does for the person in the house, and what it reads.
-2. **Find what it reads by itself:** by integration platform, device class, area and
-   label, never a hard-coded entity id. A function such as `parcel_sensors(hass)`.
-3. **An `addon(hass)` function** returning an `Addon` (below): its tools, a line of
-   instructions, briefing facts, a background job.
-4. **Register it** in `modules/__init__.py`: a small `_name()` function returning a
-   `Module(key, name, what, available, addon)`, added to `MODULES`, and its key to
-   `MODULE_KEYS`. `available(hass)` is
-   True only when what it reads is there; `what` is one line for her page.
-5. **Settings, if it needs any:** a key in `const.py` (with its default in `DEFAULTS`),
-   the field in `config_flow.py` under `SECTIONS["modules"]`, and its label and
-   description in `translations/en.json` under `sections.modules`. Prefix the label
-   with the module's name ("Parcels: …"). It must work with the defaults.
-6. **Tests:** at least one for a house without it (no module, no error) and one for a
-   house with it. `tests/test_module_trains.py` and `test_parcels_module` in
-   `tests/test_any_household.py` are examples.
-7. **Docs:** a row in the README's Modules table, a line in `CHANGELOG.md`.
-
-The smallest complete example is `modules/parcels.py`:
-
-```python
-DOMAIN = "parcels"
-
-def parcel_sensors(hass): ...          # what it reads, found by itself
-
-class Parcels(GladosTool):             # a tool: returns facts, she phrases them
-    name = "parcels"
-    description = "Parcels on their way: 'any parcels?'."
-    parameters = p.Schema({})
-    async def run(self, hass, args, llm_context):
-        return llm.ToolResult(data={...})
-
-def briefing(hass, morning):           # plain sentences for the morning report
-    return ["2 parcels are out for delivery today."]
-
-def addon(hass):
-    return Addon(domain=DOMAIN, name="Parcels", tools=lambda data: [Parcels(data)],
-                 prompt=lambda hass: PROMPT, briefing=briefing)
-```
-
-and in `modules/__init__.py`:
-
-```python
-def _parcels() -> Module:
-    from . import parcels
-    return Module("parcels", "Parcels", "What is on its way and what comes today.",
-                  lambda hass: bool(parcels.parcel_sensors(hass)), parcels.addon)
-
-MODULES = [_trains, _parcels]
-```
 
 ## Writing an add-on
 
