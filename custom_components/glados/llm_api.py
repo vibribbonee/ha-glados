@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import json
+import random
 import re
 from typing import TYPE_CHECKING, Any, override
 
@@ -824,6 +825,58 @@ class WhyQuiet(GladosTool):
         return llm.ToolResult(data={"held_back": held[:6] or "nothing: everything was said"})
 
 
+CHAMBER = (  # (question, answer): short, spoken, for children and guests too
+    ("What has keys but can't open a single door?", "a piano"),
+    ("How many legs does a spider have?", "eight"),
+    ("What gets wetter the more it dries?", "a towel"),
+    ("Which planet is closest to the sun?", "Mercury"),
+    ("If you have three apples and take away two, how many do you have?", "two, the ones you took"),
+    ("What is frozen water called?", "ice"),
+    ("How many minutes are in two hours?", "120"),
+    ("What has a face and two hands but no arms or legs?", "a clock"),
+    ("Which is heavier: a kilo of feathers or a kilo of bricks?", "neither, both weigh a kilo"),
+    ("What is the largest ocean on Earth?", "the Pacific"),
+    ("What can you catch but never throw?", "a cold"),
+    ("How many sides does a hexagon have?", "six"),
+    ("What goes up but never comes down?", "your age"),
+    ("What colour do you get when you mix blue and yellow?", "green"),
+    ("I have a neck but no head. What am I?", "a bottle"),
+    ("How many days are in a leap year?", "366"),
+)
+
+
+class TestChamber(GladosTool):
+    name = "test_chamber"
+    title = "Test me"
+    description = (
+        "'Test me', 'quiz me', 'give me a riddle': she runs a spoken test chamber. Call with no "
+        "arguments for the next question and say only the question. When they answer, call with "
+        "correct true or false (judge it yourself against the answer you got) to keep score, then "
+        "tell them right or wrong and the answer, in character, and ask whether to continue. "
+        "Keep it kind for children.")
+    parameters = p.Schema({p.Optional("correct"): bool})
+
+    async def run(self, hass, args, llm_context):
+        memory = self.data.memory
+        score = json.loads(memory.get("test chamber") or "{}")
+        now = dt_util.now()
+        last = dt_util.parse_datetime(score.get("at", "")) if score else None
+        if last is None or abs(now - last) > timedelta(minutes=30):
+            score = {"asked": [], "right": 0, "done": 0}
+        score["at"] = now.isoformat()
+        if "correct" in args:
+            score["done"] += 1
+            score["right"] += 1 if args["correct"] else 0
+            memory.set("test chamber", json.dumps(score))
+            return llm.ToolResult(data={"score": f"{score['right']} out of {score['done']}"})
+        left = [i for i in range(len(CHAMBER)) if i not in score["asked"]] or list(range(len(CHAMBER)))
+        pick = random.choice(left)
+        score["asked"] = (score["asked"] + [pick])[-len(CHAMBER):]
+        memory.set("test chamber", json.dumps(score))
+        question, answer = CHAMBER[pick]
+        return llm.ToolResult(data={"chamber": score["done"] + 1, "question": question, "answer": answer})
+
+
 class Briefing(GladosTool):
     name = "briefing"
     title = "Bedtime or morning briefing"
@@ -1100,7 +1153,7 @@ class DeviceControl(GladosTool):
 
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
          SetAlarm, StopAlarm, Broadcast, TellSomeone, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
-         RepeatLast, DayLog, WhyQuiet)
+         RepeatLast, DayLog, WhyQuiet, TestChamber)
 
 
 class GladosAPI(llm.API):
@@ -1127,6 +1180,9 @@ class GladosAPI(llm.API):
         from .people import real_people
         if incidents := summary(self.data.memory, {p.entity_id: p.name.capitalize() for p in real_people(self.hass)}):
             file += " " + incidents
+        from .incidents import mood_line
+        if mood := mood_line(self.hass, self.data.memory):
+            file += " " + mood
         return (
             f"Today is {spoken_date(now)}, {_hm(now)}. Use these tools for reminders, "
             "leave times, the calendar and the permanent file. Dates and times come back "

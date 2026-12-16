@@ -192,6 +192,7 @@
               "idle_remarks": "Idle remark",
               "household_remarks": "Remarks about the household",
               "talkative": "How talkative",
+              "weekly_report": "Weekly test results",
               "talk_back": "Listen for an answer",
               "panel": "Her page in the sidebar",
               "learn_habits": "Learn habits"
@@ -204,6 +205,7 @@
               "facility_notices": "Rare, true notices by the Announcer (at most one every three days), and once a night an hour past bedtime with the lights on.",
               "idle_remarks": "Once a day at a random moment, one unprompted remark about what is going on.",
               "household_remarks": "Now and then a remark about what is really going on: someone is at work while you are home, everyone is back, nobody has been out on a fine day, the first frost, the clocks changing, her hundredth day, and a report on the first of the month. Where someone is, is only ever out, work, school or the gym.",
+              "weekly_report": "On Sunday evening, the Announcer reads the week's results: each person's sleep, and how often she spoke.",
               "talkative": "How often she speaks up for no practical reason. Rarely: about twice a week. Normal: about twice a day. Chatty: several times a day. Warnings and reminders are not affected.",
               "talk_back": "After a remark about the household, the satellite listens, so you can answer back. Only on satellites that can; a television nearby may answer for you.",
               "panel": "Shows what she said and why she stayed quiet, the rooms, sleep and the modules. Only administrators see it.",

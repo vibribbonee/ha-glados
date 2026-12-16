@@ -4,7 +4,7 @@ GLaDOS from Portal as your Home Assistant voice assistant. She's sarcastic, prec
 
 She does what you'd ask any smart speaker: timers, lights, the weather with a clothing tip, the calendar, lists, music and quick answers. She does it in character: help first, then one precise remark about you.
 
-**Early version.** The conversation agent, the personality and the services below work today. The proactive features (air quality, bedtime, morning, trains) are still being moved in from scripts. See [the plan](docs/PLAN.md).
+She speaks up on her own when it matters: mornings, bedtime, the air, reminders, leaving the house, safety. She is the GLaDOS from the games, and remembers it: now and then, never too often, a memory of Aperture, a test subject who did what you just did, or an entry from the file she keeps on you. What's next is in [the to-do list](docs/TODO.md).
 
 ## What you need
 
@@ -140,12 +140,12 @@ Someone who moves in gets theirs straight away. Existing helpers keep working an
 | `glados.remember` / `glados.recall` | Her memory, with the time each thing was stored |
 | `glados.clean_text` | Make any text safe for the voice |
 
-## Modules
+## Cores (modules)
 
 GLaDOS needs only a chat agent. Everything that depends on what a house has is a
-**module**, installed on her page: **GLaDOS → Modules → Marketplace**. Each shows what it
+**core** (a module), installed on her page: **GLaDOS → Cores**. Each shows what it
 needs and how to set it up, has its own switch, and its own settings when it has any.
-Her page starts with the [glados-modules] repository added; remove it there if you like. In it(https://github.com/vibribbonee/glados-modules):
+Her page starts with the [glados-modules](https://github.com/vibribbonee/glados-modules) repository added; remove it there if you like. In it:
 
 | Module | Adds |
 |---|---|
@@ -153,6 +153,7 @@ Her page starts with the [glados-modules] repository added; remove it there if y
 | Buses | "When's the next bus?", and when to leave for it |
 | Parcels | "Any parcels?", and how many come today in the morning briefing |
 | Letterbox | Says when post comes; "any post today?" |
+| Shopping | At a shop with things on the shopping list: the list on your phone |
 | Bins | Which bin goes out tomorrow, the evening before; "which bin is it this week?" |
 | Weather warnings | Orange and red warnings said once, with when; in the briefing |
 | Energy | The cheapest hours for the washing machine; a good moment when the sun is strong |
@@ -185,7 +186,7 @@ used one, Repairs shows a notice: install it from her page, and your settings ca
 
 ## Her page
 
-Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), the modules and add-ons with their switches, the module marketplace, and all her settings (the same as Configure, grouped the same way). Off with **Her page in the sidebar**.
+Administrators get a GLaDOS page in the sidebar: what she said and what she held back (and why), the rooms, where everyone is with their usual leave and return times and sleep, the habits she learned (let her, stop, forget), what she knows about each person and her permanent file, the cores and add-ons with their switches and the ones to install, and all her settings (the same as Configure, grouped the same way). Off with **Her page in the sidebar**.
 
 ## Add-ons
 

@@ -5,6 +5,10 @@ each is written down with its date, numbered like entries in a file. When the sa
 thing happens again at least a week later, the remark may carry the callback ("Entry
 14. You did this on 3 November too."), now and then, so it stays a running joke and
 not a nag. Kept 120 days; nothing about where anyone went.
+
+Moods that last: each incident adds to a grudge that halves every day. While it is
+high, her instructions say she is still a little put out about it, so yesterday's
+heater business colours today a little, then fades. Never in gentle mode (mood.py).
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ def record(memory, kind: str, now: datetime | None = None, rng: random.Random | 
     number = int(memory.get("incidents counted") or 0) + 1
     memory.set("incidents counted", str(number))
     memory.set(f"{PREFIX}{now.isoformat()}", json.dumps({"kind": kind, "number": number}))
+    _add_grudge(memory, kind, now)
     if not earlier or (rng or random).random() >= CHANCE:
         return ""
     first = dt_util.as_local(earlier[0])
@@ -58,3 +63,36 @@ def summary(memory, names: dict[str, str] | None = None) -> str:
     parts = [f"{label}: {len(ats)} times, last on {dt_util.as_local(max(ats)).day} "
              f"{dt_util.as_local(max(ats)).strftime('%B')}" for label, ats in counts.items()]
     return "Incidents on file, to bring up only rarely when the same thing happens again: " + "; ".join(parts) + "."
+
+
+GRUDGE = "grudge"
+HALF_LIFE = timedelta(days=1)
+FELT = 1.5  # above this she is still put out
+
+
+def _grudge(memory, now: datetime) -> tuple[float, str]:
+    raw = json.loads(memory.get(GRUDGE) or "{}")
+    at = dt_util.parse_datetime(raw.get("at", "")) if raw else None
+    if at is None:
+        return 0.0, ""
+    halves = (now - at) / HALF_LIFE
+    return float(raw.get("score", 0)) * 0.5 ** max(halves, 0), raw.get("about", "")
+
+
+def _add_grudge(memory, kind: str, now: datetime) -> None:
+    score, _ = _grudge(memory, now)
+    memory.set(GRUDGE, json.dumps({"score": score + 1, "about": kind, "at": now.isoformat()}))
+
+
+def mood_line(hass, memory, now: datetime | None = None) -> str:
+    """'Your mood: still a little put out about ...' while the grudge lasts, else ''."""
+    from .mood import gentle
+    now = now or dt_util.now()
+    score, about = _grudge(memory, now)
+    if score < FELT or gentle(hass):
+        return ""
+    what = "the heater being switched on and off" if about.startswith("fiddling") else \
+        "the late nights" if about.startswith("late night") else "recent behaviour"
+    strength = "quite put out" if score >= 3 else "still a little put out"
+    return (f"Your mood today: {strength} about {what}. Let it show in one dry aside at most, "
+            "never in useful answers.")

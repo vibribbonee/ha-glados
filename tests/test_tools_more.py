@@ -420,3 +420,12 @@ async def test_why_she_stayed_quiet(home: Home) -> None:
                            {"spoken": False, "reason": "quiet_mode"})
     [held] = (await _call(api, "why_quiet")).data["held_back"]
     assert held["why"] == "quiet mode" and "washing" in held["what"]
+
+
+async def test_test_chamber(home: Home) -> None:
+    api = await _api(home)
+    first = (await _call(api, "test_chamber")).data
+    assert first["chamber"] == 1 and first["question"] and first["answer"]
+    assert (await _call(api, "test_chamber", correct=True)).data["score"] == "1 out of 1"
+    second = (await _call(api, "test_chamber")).data
+    assert second["chamber"] == 2 and second["question"] != first["question"]

@@ -22,7 +22,7 @@ The first ones are in [glados-modules](https://github.com/vibribbonee/glados-mod
   same switches are on her page in the sidebar, under **Modules**. Off means she leaves
   out its tools, its instructions, its briefing lines and its background job; nothing
   else changes. The choice survives restarts.
-- **From the marketplace:** her page → **Modules** → **Marketplace**. It lists the
+- **From the marketplace:** her page → **Cores** (modules are called cores on her page). It lists the
   modules in the default list and in any GitHub repository you add there. Each shows
   what it needs (with a button to add an integration it needs from the Marketplace)
   and, behind **Setup**, how to set it up. **Install**

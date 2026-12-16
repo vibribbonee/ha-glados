@@ -1152,12 +1152,23 @@ HOME_LINES: dict[str, tuple[str, ...]] = {
         "talk about the rest. I'll be in the potato drawer of my memory.",
         "Today marks {years} years since I came back online. You're welcome. Again.",
     ),
+    "week": (
+        "I spoke {spoke} times this week and held back {held}. The restraint was mine. The results were yours.",
+        "That concludes this week's testing. Nobody was harmed. I checked twice, out of habit.",
+    ),
     "month": (
         "I spoke up {spoke} times. I held my tongue {held} times. You're welcome for the second number.",
         "A whole month. Nobody was lost. I've marked it as a success, with a footnote.",
     ),
 }
 HOME_ANNOUNCER: dict[str, tuple[str, ...]] = {
+    "frost": ("Attention. Outside temperature has reached {out}. The first frost of the season has "
+              "been recorded. Please dress accordingly.",),
+    "snow": ("Attention. Precipitation outside is now frozen. This is snow. Please do not eat it.",),
+    "warm": ("Attention. Outside temperature has reached {out}. Summer protocols are now in effect.",),
+    "week": (
+        "Attention. This week's test results are in.{sleep} Testing resumes tomorrow. Thank you "
+        "for your participation.",),
     "month": (
         "Attention. The facility report for {month} is complete. The building stood empty for "
         "{empty} hours.{busiest} All occupants remain accounted for. Thank you for your "

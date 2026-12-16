@@ -42,6 +42,7 @@ VOICE_ANNOUNCER = "announcer"
 
 # Options. Every one may be empty, so any home can start with only a chat agent.
 CONF_CHAT_AGENT = "chat_agent"  # answers when you talk to her
+CONF_WEEKLY_REPORT = "weekly_report"  # Sunday evening: the week's test results
 CONF_PERSONALITY = "personality"  # send her persona as an extra system prompt
 CONF_CHARACTER = "character"  # glados, ship, butler, plain or custom
 CONF_CUSTOM_CHARACTER = "custom_character"  # the custom personality, in your words
@@ -198,6 +199,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_IDLE: True,
     CONF_HOUSEHOLD: True,
     CONF_TALKATIVE: "normal",
+    CONF_WEEKLY_REPORT: True,
     CONF_TALK_BACK: False,
     CONF_PANEL: True,
     CONF_OPENINGS: True,

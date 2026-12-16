@@ -50,6 +50,7 @@ from .const import (
     CONF_CALLS,
     CONF_TALK_BACK,
     CONF_TALKATIVE,
+    CONF_WEEKLY_REPORT,
     CONF_TEASING,
     CONF_BEDTIME,
     CONF_BEDTIME_STEPS,
@@ -265,6 +266,7 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_IDLE, True, SWITCH, bool),
         (CONF_LEARN, True, SWITCH, bool),
         (CONF_HOUSEHOLD, True, SWITCH, bool),
+        (CONF_WEEKLY_REPORT, True, SWITCH, bool),
         (CONF_TALKATIVE, True, selector.SelectSelector(selector.SelectSelectorConfig(
             options=["rare", "normal", "chatty"], translation_key=CONF_TALKATIVE)), str),
         (CONF_TALK_BACK, True, SWITCH, bool),

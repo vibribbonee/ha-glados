@@ -8,6 +8,7 @@ house right now, not a joke that would fit any house:
   out on a fine day; the house stood empty for hours;
 - the year: the first frost, the first warm day, the first snow, the night the clocks
   change;
+- weekly test results: on Sunday evening, each person's sleep and how often she spoke;
 - her own anniversaries: 10 October and 19 April, the days the world first met her
   and met her again;
 - time together: a run of good nights, her first month, her hundredth day, and on the
@@ -38,7 +39,15 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
 from .announce import AnnounceRequest
-from .const import CONF_HOUSEHOLD, CONF_SCHEDULE, CONF_TALK_BACK, CONF_TALKATIVE, VOICE_ANNOUNCER, VOICE_GLADOS
+from .const import (
+    CONF_HOUSEHOLD,
+    CONF_SCHEDULE,
+    CONF_TALK_BACK,
+    CONF_TALKATIVE,
+    CONF_WEEKLY_REPORT,
+    VOICE_ANNOUNCER,
+    VOICE_GLADOS,
+)
 from .mood import easy_until, is_mourning
 from .people import Person, people_home, person_area, real_people
 from .prompts import character
@@ -296,6 +305,25 @@ class Household:
         return (FRESH.choice(HOME_ANNOUNCER["month"]).format(**fields),
                 FRESH.choice(HOME_LINES["month"]).format(**fields))
 
+    def week(self, now: datetime) -> tuple[str, str] | None:
+        """(the Announcer's weekly test results, her remark), on Sunday evening: each
+        person's sleep, and how often she spoke and held back."""
+        if now.weekday() != 6 or not 18 <= now.hour < 21:
+            return None
+        from .sleep import spoken, week as sleep_week
+        days = [d for d in self.days() if now.date() - date.fromisoformat(d["date"]) < timedelta(days=7)]
+        if len(days) < 5:
+            return None
+        sleep = []
+        for person in real_people(self.hass):
+            if summary := sleep_week(self.data.memory, person.entity_id, now):
+                sleep.append(f"{person.name.capitalize()}: {spoken(summary['asleep'])} a night")
+        sleep_line = f" Sleep: {'; '.join(sleep)}." if sleep else ""
+        fields = {"sleep": sleep_line, "spoke": sum(d["spoke"] for d in days),
+                  "held": sum(d["held"] for d in days)}
+        return (FRESH.choice(HOME_ANNOUNCER["week"]).format(**fields),
+                FRESH.choice(HOME_LINES["week"]).format(**fields))
+
     # Saying it ----------------------------------------------------------------------
 
     def _may(self, now: datetime) -> bool:
@@ -315,6 +343,13 @@ class Household:
                 or easy_until(memory) or await self._mourning()):
             self._seasons_seen(now)
             return None
+        if (self.data.options.get(CONF_WEEKLY_REPORT, True) and kind != "plain"
+                and not memory.stored_today("house said week") and (report := self.week(now))):
+            result = await self.data.announcer.async_announce(AnnounceRequest(
+                facts=report[0], voice=VOICE_ANNOUNCER, glados_line=report[1], chatter=True))
+            if result.get("spoken"):
+                memory.set("house said week", now.date().isoformat())
+            return result
         if kind != "plain" and not memory.stored_today("house said month") and (report := self.month(now)):
             result = await self.data.announcer.async_announce(AnnounceRequest(
                 facts=report[0], voice=VOICE_ANNOUNCER, glados_line=report[1], chatter=True))
@@ -363,9 +398,12 @@ class Household:
                 task="Nobody asked. Say this in your own words, as one dry remark to the person in the "
                      "room. Keep the names, places and numbers exactly. At most two short sentences.",
                 fallback=line))
+        notice = FRESH.choice(HOME_ANNOUNCER[fact.key]).format(**fact.fields) \
+            if fact.key in HOME_ANNOUNCER else ""
+        # The weather's firsts are facility events: the Announcer gives notice, she remarks.
         result = await self.data.announcer.async_announce(AnnounceRequest(
-            facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line, chatter=True,
-            listen=bool(options.get(CONF_TALK_BACK)) and not special))
+            facts=notice or line, voice=VOICE_ANNOUNCER if notice else VOICE_GLADOS, area=ctx.area,
+            glados_line=line, chatter=True, listen=bool(options.get(CONF_TALK_BACK)) and not special))
         if result.get("spoken"):
             memory = self.data.memory
             memory.set(f"house said {fact.key}", now.isoformat())

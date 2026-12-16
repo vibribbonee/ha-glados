@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.50.0
+
+### New
+- **Weekly test results.** On Sunday evening the Announcer reads the week's results: each person's sleep, and she adds how often she spoke and held back. Off with **Weekly test results** under Configure.
+- **Moods that last.** What lands in her incident file leaves a grudge that fades over a few days. While it lasts she's still a little put out, in one dry aside at most and never in a useful answer. Not in gentle mode.
+- **"Test me."** Ask for a quiz or a riddle: she runs it like a test chamber, one question at a time, and keeps the score. Kind to children.
+- **Facility notices.** The first frost, the first snow and the first warm day: the Announcer gives notice, and she adds her remark.
+
+### Changed
+- The README and the add-on guide say Cores, and the README's opening says what she does today.
+
 ## 0.49.0
 
 ### New
