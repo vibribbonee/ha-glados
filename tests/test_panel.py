@@ -86,7 +86,8 @@ async def test_the_permanent_file_on_the_page(home: Home, hass_ws_client) -> Non
     reply = await client.receive_json()
     [note] = reply["result"]["file"]
     seen = overview(hass)
-    assert seen["people"][0]["notes"] == ["Morgan is allergic to nuts"]
+    assert seen["people"][0]["notes"] == [note]
+    assert seen["file"] == []  # on Morgan's own screen, not in the general list too
     await client.send_json_auto_id({"type": "glados/note", "remove": note["key"]})
     assert (await client.receive_json())["result"]["file"] == []
 
@@ -131,3 +132,26 @@ async def test_settings_per_person_and_for_the_house(home: Home) -> None:
     await hass.services.async_call("datetime", "set_value",
                                    {"entity_id": leave, "datetime": "2000-01-01 00:00:00"}, blocking=True)
     assert shown()["Leaves home"]["value"] == ""
+
+
+async def test_notes_go_to_the_person_they_are_about(home: Home, hass_ws_client) -> None:
+    hass = home.hass
+    state = hass.states.get("person.morgan")
+    hass.states.async_set("person.morgan", state.state, {**state.attributes, "nicknames": ["Momo"]})
+    await setup(hass, {})
+    assert await async_setup_component(hass, "websocket_api", {})
+    _register_commands(hass)
+    client = await hass_ws_client(hass)
+    for message, theirs, general in (
+        ({"add": "is vegetarian", "person": "person.morgan"}, ["morgan: is vegetarian"], []),  # their own screen
+        ({"add": "Morgan likes tea", "person": "person.morgan"}, ["Morgan likes tea"], []),  # names them already
+        ({"add": "Momo plays chess"}, ["Momo plays chess"], []),  # the general list, by nickname
+        ({"add": "The spare key is in the shed"}, [], ["The spare key is in the shed"]),
+    ):
+        await client.send_json_auto_id({"type": "glados/note", **message})
+        [note] = (await client.receive_json())["result"]["file"]
+        seen = overview(hass)
+        assert [n["note"] for n in seen["people"][0]["notes"]] == theirs
+        assert [n["note"] for n in seen["file"]] == general
+        await client.send_json_auto_id({"type": "glados/note", "remove": note["key"]})
+        assert (await client.receive_json())["result"]["file"] == []

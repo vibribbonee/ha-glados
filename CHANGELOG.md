@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.1
+
+### Changed
+- **The permanent file, per resident.** A fact about someone is on their own screen, where you can also add and remove them. A fact entered in the general list goes to whoever it names, nicknames included; the rest stays in the list.
+
 ## 0.52.0
 
 ### New

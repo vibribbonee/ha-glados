@@ -388,21 +388,28 @@ class GladosPanel extends HTMLElement {
         <span class="go" aria-hidden="true"></span></div>`;
     }).join("")}</div>`;
     const file = d.file || [];
-    const notes = file.length
-      ? `<ul class="file">${file
-          .map((n) => `<li><span class="at">${esc(n.at)}</span><span class="note">${esc(n.note)}</span>
-            <button class="plain" data-note-remove="${esc(n.key)}" title="Take it out of her file">Remove</button></li>`)
-          .join("")}</ul>`
-      : `<p class="empty">Her permanent file is empty. Tell her something worth keeping ("remember that I'm allergic to nuts"), or add it here.</p>`;
     return `${list}
-      <div class="pad filehead"><h3>Permanent file</h3><p class="small">Short facts she keeps about the people here and uses when she talks to you. She writes them when you tell her something worth keeping.</p></div>
-      ${notes}
-      <form class="pad addnote" data-note-add><input name="note" maxlength="300" placeholder="Add a fact, e.g. Sam is vegetarian" aria-label="New note"><button type="submit">Add</button></form>`;
+      <div class="pad filehead"><h3>Permanent file</h3><p class="small">Short facts she keeps and uses when she talks to you. A fact that names a resident is on their own screen; the rest is here.</p></div>
+      ${this._notes(file) || `<p class="empty">Nothing here that isn't about a resident.</p>`}
+      ${this._noteForm("Add a fact, e.g. The spare key is in the shed")}`;
+  }
+
+  _notes(file, name = "") {
+    if (!file.length) return "";
+    return `<ul class="file">${file
+      .map((n) => `<li><span class="at">${esc(n.at)}</span><span class="note">${esc(name && n.note.startsWith(`${name}: `) ? n.note.slice(name.length + 2) : n.note)}</span>
+        <button class="plain" data-note-remove="${esc(n.key)}" title="Take it out of her file">Remove</button></li>`)
+      .join("")}</ul>`;
+  }
+
+  _noteForm(hint, person = "") {
+    return `<form class="pad addnote" data-note-add="${esc(person)}"><input name="note" maxlength="300" placeholder="${esc(hint)}" aria-label="New note"><button type="submit">Add</button></form>`;
   }
 
   _personScreen(p) {
     const facts = [["Where", p.where], ["Usually leaves", p.usual_leave], ["Usually back", p.usual_back], ["Sleep, last week", p.sleep]];
-    const bits = [...(p.profile || []), ...(p.notes || [])];
+    const bits = p.profile || [];
+    const notes = this._notes(p.notes || [], p.name);
     return `<div class="mscreen">
       <button class="plain back" data-person="">← All residents</button>
       <header class="mhead">${this._icon("", p.name)}<div><h2>${esc(p.name)}</h2>
@@ -411,12 +418,22 @@ class GladosPanel extends HTMLElement {
       ${(p.settings || []).length ? `<section class="msection"><h3>Settings</h3><p class="small">Saved as soon as you change them.</p>
         <div class="controls">${p.settings.map((c) => this._control(c)).join("")}</div></section>` : ""}
       <section class="msection"><h3>What she knows</h3>${bits.length
-        ? `<p>${bits.map((b) => `<span class="chip">${esc(b)}</span>`).join(" ")}</p>` : `<p class="small">Nothing yet.</p>`}</section></div>`;
+        ? `<p>${bits.map((b) => `<span class="chip">${esc(b)}</span>`).join(" ")}</p>` : ""}
+        ${notes || (bits.length ? "" : `<p class="small">Nothing yet. Tell her something worth keeping ("remember that I'm allergic to nuts"), or add it here.</p>`)}
+        ${this._noteForm(`Add a fact about ${p.name}, e.g. is vegetarian`, p.entity_id)}</section></div>`;
   }
 
   async _note(message) {
     const done = await this._call({ type: "glados/note", ...message }, "");
-    if (done) this._load();
+    if (!done) return this._render();
+    await this._load();
+    // Filed on somebody's own screen: say where it went.
+    const to = message.add && !message.person
+      ? this._data.people.filter((p) => (p.notes || []).some((n) => n.note === message.add)).map((p) => p.name) : [];
+    if (to.length) {
+      this._notice = `Filed under ${to.join(" and ")}.`;
+      this._render();
+    }
   }
 
   _habits(d) {
@@ -898,7 +915,7 @@ class GladosPanel extends HTMLElement {
       el.addEventListener("submit", (ev) => {
         ev.preventDefault();
         const text = el.querySelector("input").value.trim();
-        if (text) this._note({ add: text });
+        if (text) this._note(el.dataset.noteAdd ? { add: text, person: el.dataset.noteAdd } : { add: text });
       })
     );
     this.shadowRoot.querySelectorAll("[data-habit]").forEach((el) =>
@@ -1084,6 +1101,7 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
 .file li { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--g-soft); }
 .file .at { color: var(--g-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .file .note { flex: 1; }
+.mscreen .file, .mscreen .addnote { padding-left: 0; padding-right: 0; }
 .addnote { display: flex; gap: 8px; margin: 8px 0 20px; }
 .addnote input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--g-line); border-radius: 4px; background: var(--g-bg); color: var(--g-text); font: inherit; }
 @media (max-width: 640px) {

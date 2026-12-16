@@ -45,6 +45,7 @@ from .people import (
     has_leave_helper,
     leave_helper,
     leave_time,
+    names_of,
     person_area,
     profile_bits,
     real_people,
@@ -182,6 +183,11 @@ def house_settings(hass: HomeAssistant) -> list[dict[str, Any]]:
     return _controls(*found)
 
 
+def is_about(person: Person, note: str) -> bool:
+    """The note names this person, by any name they go by."""
+    return any(re.search(rf"\b{re.escape(name)}\b", note.lower()) for name in names_of(person))
+
+
 def overview(hass: HomeAssistant) -> dict[str, Any]:
     """Everything the page shows, as plain data."""
     data = glados_data(hass)
@@ -208,12 +214,13 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
             "open_windows": ctx.open_windows, "satellite": bool(ctx.satellite or ctx.any_satellite),
         })
     people = []
+    filed: set[str] = set()  # notes shown on somebody's own screen
     for person in real_people(hass):
         area = person_area(hass, person) if person.home else None
         slept = week(memory, person.entity_id, now)
         leave, back = usual_leave(memory, person, now), usual_return(memory, person, now)
-        name = person.name.lower()
-        mine = [n["note"] for n in memory.file() if re.search(rf"\b{re.escape(name)}\b", n["note"].lower())]
+        mine = [n for n in memory.file() if is_about(person, n["note"])]
+        filed |= {n["key"] for n in mine}
         people.append({
             "entity_id": person.entity_id, "name": person.name, "home": person.home, "notes": mine, "profile": profile_bits(hass, person),
             "settings": person_settings(hass, person),
@@ -257,7 +264,7 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
         "history": history, "rooms": rooms, "people": people,
         "habits": data.learning.overview() if data.learning else [],
         "modules": modules,
-        "file": memory.file(),
+        "file": [n for n in memory.file() if n["key"] not in filed],  # about nobody in particular
         "house_settings": house_settings(hass),
         "today": {"empty_minutes": round(today.get("empty", 0)), "out": [_name(hass, p) for p in today.get("out", [])]},
     }
@@ -281,16 +288,20 @@ def ws_module(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
 
 @websocket_api.websocket_command({
     vol.Required("type"): "glados/note", vol.Optional("add"): vol.All(str, vol.Length(min=1, max=300)),
-    vol.Optional("remove"): str})
+    vol.Optional("person"): str, vol.Optional("remove"): str})
 @websocket_api.require_admin
 @callback
 def ws_note(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Her permanent file, by hand: add a note, or take one out."""
+    """Her permanent file, by hand: add a note, or take one out. From a person's own
+    screen the note is about them, so it gets their name when it doesn't say it."""
     data = glados_data(hass)
     if data is None:
         connection.send_error(msg["id"], "not_ready", "GLaDOS is not running")
         return
     if text := (msg.get("add") or "").strip():
+        about = next((p for p in real_people(hass) if p.entity_id == msg.get("person")), None)
+        if about and not is_about(about, text):
+            text = f"{about.name}: {text}"
         data.memory.add_note(text)
     if (key := msg.get("remove", "")).startswith(NOTE_PREFIX):
         data.memory.forget(key)
