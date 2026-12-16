@@ -1212,7 +1212,7 @@ class GladosAPI(llm.API):
         extra = addon_prompts(self.hass)
         options = self.data.options
         if (asked := ASKED.get()) is not None:  # asked through GLaDOS: only what it takes
-            tools = self._tools(options)
+            tools = self.every_tool()
             if not asked.assist:
                 tools = await assist_tools(self.hass, llm_context) + tools
             return llm.APIInstance(api=self, api_prompt=f"{self.prompt(live=False)} {extra}".strip(),
@@ -1228,10 +1228,12 @@ class GladosAPI(llm.API):
             api=self,
             api_prompt="\n".join(x for x in (f"{self.prompt()} {extra}".strip(), room) if x),
             llm_context=llm_context,
-            tools=self._tools(options),
+            tools=self.every_tool(),
         )
 
-    def _tools(self, options: Any) -> list[llm.Tool]:
+    def every_tool(self) -> list[llm.Tool]:
+        """Her own, and those of the modules."""
+        options = self.data.options
         own = [HouseLookup(self.data)] + ([DeviceControl(self.data)] if options.get(CONF_OWN_CONTROL) else [])
         return ([tool(self.data) for tool in TOOLS] + own + more_tools(self.data, self.hass)
                 + addon_tools(self.hass, self.data))

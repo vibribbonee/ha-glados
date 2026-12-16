@@ -27,6 +27,7 @@ DOWN_FOR = timedelta(minutes=5)  # after a failure; twice as long after each nex
 DOWN_MOST = timedelta(hours=1)
 HEALTH = "glados_agent_health"  # hass.data: agent -> down until
 FAILS = "glados_agent_fails"  # hass.data: agent -> failures in a row
+TRYING = "glados_agents_tried_out"  # hass.data: the agents being tried right now
 PATIENCE = 30  # seconds for an answer: one that hangs is treated as down, and the next is asked
 LESS_PATIENCE = 12  # for one that failed last time, while another is ready to answer
 
@@ -34,6 +35,17 @@ LESS_PATIENCE = 12  # for one that failed last time, while another is ready to a
 def patience(hass: HomeAssistant, agent: str, others: bool) -> int:
     """How long this agent gets. A computer that crawls costs the long wait once."""
     return LESS_PATIENCE if others and hass.data.get(FAILS, {}).get(agent) else PATIENCE
+
+
+def trying(hass: HomeAssistant, agent: str, now: bool) -> None:
+    """It is being tried out (warmup.py): not for people's questions until that is over."""
+    (hass.data.setdefault(TRYING, set()).add if now else hass.data.setdefault(TRYING, set()).discard)(agent)
+
+
+def to_try_again(hass: HomeAssistant, agent: str) -> bool:
+    """It failed before, and its time away is over."""
+    return bool(hass.data.get(FAILS, {}).get(agent)) and dt_util.now() >= hass.data.get(HEALTH, {}).get(
+        agent, dt_util.now())
 
 
 def chain(hass: HomeAssistant, options: dict[str, Any], first: str = "") -> list[str]:
@@ -52,6 +64,8 @@ def chain(hass: HomeAssistant, options: dict[str, Any], first: str = "") -> list
 def usable(hass: HomeAssistant, agent: str) -> bool:
     state = hass.states.get(agent)
     if state is not None and state.state == "unavailable":
+        return False
+    if agent in hass.data.get(TRYING, ()):
         return False
     until = hass.data.get(HEALTH, {}).get(agent)
     return until is None or dt_util.now() >= until

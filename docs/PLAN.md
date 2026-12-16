@@ -17,7 +17,7 @@ It provides these services:
 | `glados.remember` / `glados.recall` | The to-do-list memory, now in HA's own storage |
 | `glados.clean_text` | The speech cleanup |
 
-It also adds a **GLaDOS conversation agent**. Pick it as the pipeline's agent: it passes every sentence to the chat agent (GLaDOS Extended), with the conversation, device and satellite, and cleans the reply for speech. This is the reply cleanup from phase 2, without waiting for her own LLM API. The one cost is that the reply is no longer streamed to the voice, so a long answer starts speaking a moment later.
+It also adds a **GLaDOS conversation agent**. Pick it as the pipeline's agent: it passes every sentence to the chat agent (GLaDOS Extended), with the conversation, device and satellite, and cleans the reply for speech. This is the reply cleanup from phase 2, without waiting for her own LLM API. The reply is streamed to the voice in whole, cleaned sentences (`aloud.py`).
 
 Since 0.2.0 it works in any home. Setup only asks for a chat agent; every other setting may stay empty. Her personality ships with the integration (`prompts.py`) and travels along as the extra system prompt, so any LLM agent becomes GLaDOS. Without an Announcer voice, her own voice reads the notices; without a schedule, she may speak up any time.
 

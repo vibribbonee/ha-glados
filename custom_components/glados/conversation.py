@@ -11,17 +11,22 @@ announcements: emoji, markdown, quotes, units and minus signs.
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import timedelta
 import logging
 from typing import Literal
 
 from homeassistant.components import conversation
 from homeassistant.components.conversation import ConversationInput, ConversationResult
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import intent
+from homeassistant.core import CoreState, HomeAssistant, callback
+from homeassistant.helpers import chat_session, intent, llm
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 
 from . import agents, request
+from .aloud import Aloud
 from .announce import AnnounceRequest
 from .const import (
     CONF_ANNOUNCER,
@@ -34,8 +39,10 @@ from .const import (
     VOICE_ANNOUNCER,
 )
 from .prompts import moment, persona
+from .ready import async_ready
 from .setpieces import offline_line
 from .speech import clean_for_speech
+from .warmup import WarmUp
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,6 +59,30 @@ def _failed(result: ConversationResult, local_agent: bool = False) -> bool:
     # The chat agent answering "I didn't understand" is still an answer.
     return response.error_code in (intent.IntentResponseErrorCode.UNKNOWN,
                                    intent.IntentResponseErrorCode.FAILED_TO_HANDLE)
+
+
+class _Alive:
+    """Called at the first word: the agent is there, so it gets its full time again."""
+
+    def __init__(self, limit: asyncio.Timeout, wait: int) -> None:
+        self._limit, self._wait = limit, wait
+        self.expired = False
+
+    def __call__(self) -> None:
+        if not self._limit.expired():
+            self._limit.reschedule(asyncio.get_running_loop().time() + max(self._wait, agents.PATIENCE))
+
+
+@asynccontextmanager
+async def _patience(wait: int):
+    """Wait this long for the first sign of life, then as long again for the answer."""
+    alive = None
+    try:
+        async with asyncio.timeout(wait) as limit:
+            alive = _Alive(limit, wait)
+            yield alive
+    except TimeoutError:
+        alive.expired = True
 
 
 async def async_setup_entry(
@@ -76,6 +107,7 @@ class GladosAgent(conversation.ConversationEntity):
 
     _attr_has_entity_name = True
     _attr_name = None
+    _attr_supports_streaming = True  # whatever the chat agent writes is passed on at once
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._entry = entry
@@ -87,6 +119,22 @@ class GladosAgent(conversation.ConversationEntity):
             "model": "Facility intelligence",
             "entry_type": "service",
         }
+
+    @property
+    def entry(self) -> ConfigEntry:
+        return self._entry
+
+    async def async_added_to_hass(self) -> None:
+        """Try out a local chat agent when it appears, before anyone asks it something."""
+        warm_up = WarmUp(self.hass, self)
+
+        @callback
+        def tick(_now) -> None:
+            if self.hass.state is CoreState.running:
+                warm_up.tick()
+
+        self.async_on_remove(async_track_time_interval(
+            self.hass, tick, timedelta(seconds=30), name="glados warm-up", cancel_on_shutdown=True))
 
     @property
     def supported_languages(self) -> list[str] | Literal["*"]:
@@ -110,7 +158,7 @@ class GladosAgent(conversation.ConversationEntity):
         ]
         return "\n\n".join(p for p in parts if p) or None
 
-    async def _ask(self, user_input: ConversationInput, brain: str) -> ConversationResult:
+    async def async_ask(self, user_input: ConversationInput, brain: str, look_up: bool = True) -> ConversationResult:
         """Ask one chat agent. One that has her tools gets the short way: a fixed part
         it can keep in memory, and what is true right now with the question."""
         apis = request.agent_apis(self.hass, brain)
@@ -120,7 +168,8 @@ class GladosAgent(conversation.ConversationEntity):
         if short:
             now, lines = moment(self.hass, self.options if self.options[CONF_PERSONALITY] else {"character": "plain"})
             lines += request.live_lines(self.hass, data, user_input.device_id, user_input.context)
-            text = request.with_live(self.hass, user_input.conversation_id, text, now, lines)
+            ready = await self._ready(user_input, data) if look_up else ""
+            text = request.with_live(self.hass, user_input.conversation_id, text, now, lines, ready)
             if user_input.language.lower().startswith("en"):  # she picks by English words
                 asked = request.Asked(user_input.text, request.ASSIST in apis,
                                       request.kept_tools(self.hass, user_input.conversation_id))
@@ -139,6 +188,41 @@ class GladosAgent(conversation.ConversationEntity):
         if asked is not None and not _failed(result):
             request.remember(self.hass, result.conversation_id, lines, asked)
         return result
+
+    async def _ready(self, user_input: ConversationInput, data) -> str:
+        """What the question plainly asks for, looked up already (ready.py)."""
+        from .llm_api import GladosAPI
+        context = llm.LLMContext(platform=DOMAIN, context=user_input.context, language=user_input.language,
+                                 assistant="conversation", device_id=user_input.device_id)
+        return await async_ready(self.hass, GladosAPI(self.hass, data).every_tool(), user_input.text, context)
+
+    async def _try(self, user_input: ConversationInput, brain: str, wait: int,
+                   chat_log: conversation.ChatLog) -> tuple[ConversationResult | None, str]:
+        """One agent's answer, passed on to the voice as it is written; None when it
+        failed. Also what was said aloud by then."""
+        before, listener = list(chat_log.content), chat_log.delta_listener
+        asked = chat_log.content[-1]
+        if asked.role == "user" and asked.content == user_input.text:
+            chat_log.content.pop()  # it goes in again, with what is true right now
+        result = None
+        async with _patience(wait) as alive:
+            aloud = chat_log.delta_listener = Aloud(listener, alive)
+            try:
+                result = await self.async_ask(user_input, brain)
+            except TimeoutError:
+                raise
+            except Exception as err:  # noqa: BLE001 - any failure: the next one, never silence
+                _LOGGER.warning("Chat agent %s failed: %s; trying the next", brain, err)
+            finally:
+                chat_log.delta_listener = listener
+        if alive.expired:
+            _LOGGER.warning("Chat agent %s took over %ss; trying the next", brain, wait)
+            result = None
+        if result is not None and not _failed(result):
+            aloud.finish(chat_log)
+        else:
+            chat_log.content[:] = before  # no half answers for the next one to read
+        return result, aloud.said
 
     async def _fallback(self, user_input: ConversationInput,
                         failed: ConversationResult | None) -> ConversationResult:
@@ -182,32 +266,35 @@ class GladosAgent(conversation.ConversationEntity):
                 user_input,
                 "My chat agent is set to myself. Pick another one under Configure.",
             )
+        with (chat_session.async_get_chat_session(self.hass, user_input.conversation_id) as session,
+              conversation.async_get_chat_log(self.hass, session) as chat_log):
+            return await self._answer(replace(user_input, conversation_id=session.conversation_id), agent, chat_log)
+
+    async def _answer(self, user_input: ConversationInput, agent: str,
+                      chat_log: conversation.ChatLog) -> ConversationResult:
+        """The first agent that answers."""
         result = None
-        main_worked: bool | None = None  # None: not asked this time
         brains = agents.chain(self.hass, self.options, agent)
         for i, brain in enumerate(brains):
             wait = agents.patience(self.hass, brain, others=i + 1 < len(brains))
-            try:
-                async with asyncio.timeout(wait):
-                    result = await self._ask(user_input, brain)
-            except TimeoutError:
-                _LOGGER.warning("Chat agent %s took over %ss; trying the next", brain, wait)
-                result = None
-            except Exception as err:  # noqa: BLE001 - any failure: the next one, never silence
-                _LOGGER.warning("Chat agent %s failed: %s; trying the next", brain, err)
-                result = None
-            if result is not None and not _failed(result):
-                agents.worked(self.hass, brain)
-                if brain == agent:
-                    main_worked = True
-                break
-            agents.failed(self.hass, brain)
-            if brain == agent:
-                main_worked = False
-        if main_worked is not None and (data := getattr(self._entry, "runtime_data", None)) is not None:
-            agents.note_main(data.memory, main_worked)
-        if result is None or _failed(result):
-            # Her brain is down (a laptop asleep, a server off): simple commands
-            # still work through Home Assistant's built-in assistant.
-            return await self._fallback(user_input, result)
-        return clean_result(result)
+            result, said = await self._try(user_input, brain, wait, chat_log)
+            worked = result is not None and not _failed(result)
+            (agents.worked if worked else agents.failed)(self.hass, brain)
+            self.note_main(brain, worked)
+            if worked:
+                return clean_result(result)
+            if said:  # cut off, but people heard the start: a second answer would only confuse
+                response = intent.IntentResponse(language=user_input.language)
+                response.async_set_speech(said.strip())
+                chat_log.async_add_assistant_content_without_tools(
+                    conversation.AssistantContent(agent_id=brain, content=said.strip()))
+                return ConversationResult(response, user_input.conversation_id)
+        # Her brain is down (a laptop asleep, a server off): simple commands
+        # still work through Home Assistant's built-in assistant.
+        return await self._fallback(user_input, result)
+
+    def note_main(self, brain: str, worked: bool) -> None:
+        """Remember how her main agent is doing, for who reports on it."""
+        data = getattr(self._entry, "runtime_data", None)
+        if brain == str(self.options[CONF_CHAT_AGENT] or "") and data is not None:
+            agents.note_main(data.memory, worked)

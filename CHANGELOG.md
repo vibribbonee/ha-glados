@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.54.0
+
+### New
+- **Looked up before she is asked.** A plain question about trains, bins, parcels, the weather, the calendar, the 3D printer or the pets is looked up straight away and sent along, so the model answers in one go instead of two. A request ("remind me to catch the train") is left to the model, and a slow look-up is skipped after four seconds.
+- **A local model warms up by itself.** When an Ollama agent appears, she has it read everything and times it, before anyone asks. Too slow, and the backup agent answers until a later try goes well, so people don't wait to find out. The trial can't use any tool. Cloud agents are never tried this way.
+
+### Changed
+- An agent that has started writing gets its full time to finish.
+
+### Fixed
+- **Spoken while it is written, cleanly.** With a voice that starts before the text is complete, the raw text was read out: emoji, asterisks, "°C". She now passes on whole, cleaned sentences.
+- When an agent stalled, its half answer could be spoken in front of the backup's, and the backup got to read the error. Now nothing of it is left. If people already heard the first sentences, she leaves it at that instead of starting over.
+- With a voice assistant, the question was sent to the model twice.
+
 ## 0.53.0
 
 ### Changed

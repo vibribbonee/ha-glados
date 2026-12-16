@@ -93,11 +93,12 @@ def kept_tools(hass: HomeAssistant, conversation_id: str | None) -> tuple[str, .
     return talk.tools if (talk := _talk(hass, conversation_id)) else ()
 
 
-def with_live(hass: HomeAssistant, conversation_id: str | None, text: str, now: str, lines: list[str]) -> str:
+def with_live(hass: HomeAssistant, conversation_id: str | None, text: str, now: str, lines: list[str],
+              ready: str = "") -> str:
     """The question with what is true right now in front; later on, only what changed."""
     before = talk.lines if (talk := _talk(hass, conversation_id)) else []
     new = [line for line in lines if line not in before]
-    return f"[Right now, from the house, not said by anyone: {now}." + "".join(f"\n{x}" for x in new) + f"]\n{text}"
+    return f"[Right now, from the house, not said by anyone: {now}." + "".join(f"\n{x}" for x in new) + f"{ready}]\n{text}"
 
 
 def remember(hass: HomeAssistant, conversation_id: str | None, lines: list[str], asked: Asked) -> None:
