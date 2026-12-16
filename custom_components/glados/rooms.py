@@ -40,7 +40,7 @@ from .people import (
     surely_in,
     tracked_by_room,
 )
-from .registry import area_entities, area_name, area_of, bed_sensor, label_entities
+from .registry import area_entities, area_name, area_of, bed_sensor, device_of, label_entities
 
 from .units import clock, state_celsius, weather_celsius
 _BED = re.compile(BED_PATTERN)
@@ -78,6 +78,8 @@ class RoomContext:
     sleeping: bool = False
     quiet: list[str] = field(default_factory=list)
     watching: list[str] = field(default_factory=list)
+    busy: list[str] = field(default_factory=list)  # "fewer remarks while" entities on here
+    focused: list[str] = field(default_factory=list)  # "only what's important while" entities on here
     may_speak: bool = False
     temperature: float | None = None  # Celsius, as is outside; see units.py
     co2: float | None = None
@@ -254,6 +256,32 @@ def is_bedroom(hass: HomeAssistant, area: str) -> bool:
     return LABEL_BEDROOM in names | set(entry.labels) or bool(_BEDROOM.search(entry.name))
 
 
+def _on_here(hass: HomeAssistant, picked: Any, area: str | None) -> list[str]:
+    """The picked entities that are on and count in this area.
+
+    One with a room counts there. One on a person's own device (the Focus sensor of
+    their phone, their laptop) counts where that person is: the quiet follows them.
+    Anything else counts everywhere."""
+    found = []
+    for entity_id in picked if isinstance(picked, list) else []:
+        state = hass.states.get(entity_id) if isinstance(entity_id, str) else None
+        if state is None or state.state in _QUIET_OFF or state.state in ("standby", "docked", "closed", "0"):
+            continue
+        where = area_of(hass, entity_id)
+        if where is None and (device := device_of(hass, entity_id)):
+            from .people import people_home, person_area, tracker_devices
+            owners = [p for p in people_home(hass) if device in tracker_devices(hass, p)]
+            if owners:
+                rooms = {person_area(hass, p) for p in owners}
+                if None not in rooms and area not in rooms:
+                    continue
+                found.append(entity_id)
+                continue
+        if where in (area, None):
+            found.append(entity_id)
+    return sorted(found)
+
+
 def describe(
     hass: HomeAssistant,
     area: str | None = None,
@@ -341,6 +369,10 @@ def describe(
         ctx.quiet.append(ON_A_CALL)
     from .addon import addon_quiet  # add-ons read rooms; asked late
     ctx.quiet += addon_quiet(hass, a)
+    from .addon import glados_data
+    options = glados_data(hass).options if glados_data(hass) else {}
+    ctx.busy = _on_here(hass, options.get("quiet_while"), a)
+    ctx.focused = _on_here(hass, options.get("focus_while"), a)
     ctx.watching = sorted(
         s.entity_id
         for s in hass.states.async_all("media_player")

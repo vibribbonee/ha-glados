@@ -281,3 +281,63 @@ async def test_the_announcer_keeps_his_voice_when_its_server_is_off(home: Home, 
     await safety._everywhere("Smoke in the kitchen.", announcer=True)
     await home.hass.async_block_till_done()
     assert calls[0].data["media_id"].startswith("media-source://tts/tts.piper?message=Smoke")
+
+
+async def test_quiet_while_the_tv_is_on(home: Home) -> None:
+    """A picked entity on: no optional remarks in its room; what matters still comes."""
+    from .sim import setup
+    hass = home.hass
+    home.entity("media_player.bedroom_tv", "on", area=home.bedroom, friendly_name="Bedroom TV")
+    entry, _ = await setup(hass, {"quiet_while": ["media_player.bedroom_tv"]})
+    announcer = entry.runtime_data.announcer
+    remark = await announcer.async_announce(AnnounceRequest(facts="A remark.", area=home.bedroom,
+                                                            anywhere=False, chatter=True, ignore_schedule=True))
+    assert not remark["spoken"] and remark["reason"] == "Bedroom TV is on"
+    hass.states.async_set("media_player.bedroom_tv", "off")
+    from custom_components.glados.rooms import describe
+    assert describe(hass, home.bedroom).busy == []
+
+
+async def test_important_comes_through_a_film_but_not_sleep(home: Home) -> None:
+    """The doorbell during a film or with the TV picked in "fewer remarks while": said.
+    In a dark bedroom: still quiet."""
+    from .sim import setup
+    hass = home.hass
+    home.entity("media_player.office_tv", "playing", area=home.office,
+                friendly_name="Office TV", media_content_type="movie")
+    entry, _ = await setup(hass, {"quiet_while": ["media_player.office_tv"]})
+    announcer = entry.runtime_data.announcer
+    plain = await announcer.async_announce(AnnounceRequest(facts="Ding.", area=home.office, anywhere=False))
+    assert not plain["spoken"] and plain["reason"] == "a video is playing"
+    with patch.object(announcer, "_play", AsyncMock()):
+        rung = await announcer.async_announce(AnnounceRequest(facts="Ding.", area=home.office,
+                                                              anywhere=False, important=True))
+    assert rung["reason"] != "a video is playing" and "Office TV" not in rung["reason"]
+
+
+async def test_only_what_matters_while_working_follows_the_person(home: Home) -> None:
+    """A Focus sensor on someone's phone: where that person is, only important things."""
+    from .sim import setup
+    hass = home.hass
+    home.entity("calendar.work_meetings", "on", area=home.office, friendly_name="Work meetings")
+    entry, _ = await setup(hass, {"focus_while": ["calendar.work_meetings"]})
+    announcer = entry.runtime_data.announcer
+    notice = await announcer.async_announce(AnnounceRequest(facts="The bins.", area=home.office, anywhere=False))
+    assert not notice["spoken"] and notice["reason"] == "Work meetings is on: only what's important"
+    with patch.object(announcer, "_play", AsyncMock()):
+        bell = await announcer.async_announce(AnnounceRequest(facts="Ding.", area=home.office,
+                                                              anywhere=False, important=True))
+    assert "only what's important" not in bell["reason"]
+
+
+async def test_a_phone_focus_counts_where_its_owner_is(home: Home) -> None:
+    from custom_components.glados.registry import device_of
+    from custom_components.glados.rooms import _on_here
+    hass = home.hass
+    phone = device_of(hass, "device_tracker.pixel_9a")
+    home.entity("binary_sensor.pixel_9a_focus", "on", device=phone)
+    # Morgan is in the bedroom (Bermuda): the Focus counts there, not in the office.
+    assert _on_here(hass, ["binary_sensor.pixel_9a_focus"], home.bedroom) == ["binary_sensor.pixel_9a_focus"]
+    assert _on_here(hass, ["binary_sensor.pixel_9a_focus"], home.office) == []
+    hass.states.async_set("binary_sensor.pixel_9a_focus", "off")
+    assert _on_here(hass, ["binary_sensor.pixel_9a_focus"], home.bedroom) == []

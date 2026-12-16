@@ -67,6 +67,8 @@ CONF_ROUTINE_MINUTES = "routine_minutes"
 CONF_CO2_ALERTS = "co2_alerts"  # announcer, glados or off
 CONF_CO2_REMINDER = "co2_reminder_minutes"  # 0: no reminder
 CONF_CO2_REPEATS = "co2_max_reminders"  # reminders per stuffy spell
+CONF_QUIET_WHILE = "quiet_while"  # entities: while one is on, no optional talk in its room
+CONF_FOCUS_WHILE = "focus_while"  # entities: while one is on, only important things there
 CONF_NEAR_ONLY = "speak_when_near"  # unprompted only where someone surely is
 CONF_SETTLE = "room_settle_seconds"  # a tracked room must hold this long
 CONF_NEAR_METRES = "near_metres"  # and the device be this close to a scanner; 0: any
@@ -153,6 +155,8 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_SAFETY: True,
     CONF_DUCK: 10,
     CONF_NEAR_ONLY: True,
+    CONF_QUIET_WHILE: [],
+    CONF_FOCUS_WHILE: [],
     CONF_SETTLE: 90,
     CONF_NEAR_METRES: 0,
     CONF_FIRE_RISK: True,

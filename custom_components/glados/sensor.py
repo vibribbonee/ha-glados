@@ -143,7 +143,7 @@ class BedtimeSensor(SensorEntity):
         state = self.hass.states.get(self._person)
         if state is None:
             return
-        person = _person(state)
+        person = _person(state, self.hass)
         bt = bedtime_for(self.hass, {**self._entry.options}, person)
         value: datetime | None = bt.bedtime if self._kind == "bedtime" else bt.last_call
         self._attr_native_value = value

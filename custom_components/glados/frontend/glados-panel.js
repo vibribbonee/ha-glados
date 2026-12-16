@@ -174,6 +174,18 @@ class GladosPanel extends HTMLElement {
       );
       if (!ok) return;
       await this._call({ type: "glados/market_install", repo, key, ref }, `${key} installed. She restarts to load it.`);
+    } else if (action === "update_all") {
+      const names = (this._market?.offers || []).filter((o) => o.installed && o.installed !== o.ref && !o.local)
+        .map((o) => `${o.name || o.key} → ${o.version}`);
+      if (!names.length || !confirm(`Update ${names.length} module${names.length > 1 ? "s" : ""}?\n\n${names.join("\n")}\n\n` +
+        "Module updates are code from their authors, with full access to your Home Assistant.")) return;
+      const done = await this._call({ type: "glados/market_update_all" }, "");
+      if (done) {
+        const failed = Object.entries(done.failed || {}).map(([k, why]) => `${k}: ${why}`);
+        this._notice = `${done.updated.length} updated. She restarts to load them.` +
+          (failed.length ? ` Not updated: ${failed.join("; ")}` : "");
+        this._render();
+      }
     } else if (action === "remove") {
       if (!confirm(`Remove ${key}? Its folder is deleted.`)) return;
       await this._call({ type: "glados/market_remove", key }, `${key} removed. She restarts.`);
@@ -253,6 +265,7 @@ class GladosPanel extends HTMLElement {
       <form class="add"><input name="repo" placeholder="Add a GitHub repository: owner/name"><button type="submit">Add</button>
       <button type="button" class="plain" data-refresh>Check again</button></form></div>`;
     if (!m) return top + `<p class="empty">Looking for modules.</p>`;
+
     const rows = m.offers.length
       ? m.offers
           .map((o) => {
@@ -591,7 +604,11 @@ class GladosPanel extends HTMLElement {
     const open = this._moduleView && d.modules.find((m) => m.domain === this._moduleView);
     if (open) return this._moduleScreen(open);
     if (!d.modules.length) return `<p class="empty">No modules installed yet. Find some in the marketplace below.</p>${this._marketplace()}`;
-    return `<div class="grid">${d.modules
+    const updates = (this._market?.offers || []).filter((o) => o.installed && o.installed !== o.ref && !o.local).length;
+    const all = updates
+      ? `<div class="update-all"><span>${updates} update${updates > 1 ? "s" : ""} available</span>
+         <button data-market="update_all" ${this._busy ? "disabled" : ""}>Update all</button></div>` : "";
+    return `${all}<div class="grid">${d.modules
       .map(
         (m) => `<div class="card clickable ${m.available ? "" : "absent"}" data-open-module="${esc(m.domain)}" title="Open ${esc(m.name)}">
           <div class="card-head">${this._icon(m.icon || (m.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), m.name, m.image)}<h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
@@ -837,6 +854,7 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
   padding: 10px 12px; border-left: 3px solid ${BLUE}; margin: 4px 0 8px; }
 .modform { margin-top: 4px; }
 .card.clickable { cursor: pointer; }
+.update-all { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; padding: 10px 14px; border: 1px solid ${BLUE}; border-radius: 8px; }
 .found { margin: 6px 0; }
 .found .chip { display: inline-block; padding: 1px 8px; margin: 2px 2px 0 0; border: 1px solid ${BLUE}; color: ${BLUE}; border-radius: 10px; font-size: 12px; }
 .works { margin: 6px 0; color: var(--g-muted); }
@@ -873,4 +891,10 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
 }
 `;
 
-customElements.define("glados-panel", GladosPanel);
+// A browser keeps the first definition of an element name for the life of the page, so
+// an app left open would keep showing the old page after an update. Each version
+// defines its own name (the one panel.py registers), and the newest one wins.
+const VERSION = new URL(import.meta.url).searchParams.get("v") || "dev";
+const NAME = `glados-panel-${VERSION.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`;
+if (!customElements.get(NAME)) customElements.define(NAME, class extends GladosPanel {});
+if (!customElements.get("glados-panel")) customElements.define("glados-panel", class extends GladosPanel {});

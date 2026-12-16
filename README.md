@@ -168,6 +168,7 @@ Her page starts with the [glados-modules] repository added; remove it there if y
 | Guests | "We have guests": the guest WiFi on, her private-things manners |
 | Appliances | "The washing machine is done", from a smart plug |
 | Welcome light | Coming home in the dark: a dim warm light already on |
+| Person profiles | Unshared bedtimes and wake-up times; food questions |
 | Label printer | "Print a label that says Spices" |
 | Receipt printer | "Print my day", "print the shopping list" |
 | 3D printer | Says when a print finishes, fails or pauses; "how's the print?" |

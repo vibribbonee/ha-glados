@@ -130,3 +130,27 @@ async def test_a_bed_sensor_offline_falls_back_to_the_phone(home: Home) -> None:
     assert not describe(hass, home.bedroom).in_bed
     hass.states.async_set("binary_sensor.bed_occupancy", "off", {"device_class": "occupancy"})
     assert not describe(hass, home.bedroom).bed_offline
+
+
+async def test_a_thing_is_called_by_its_name_not_its_model(home) -> None:
+    """No renaming needed: a sensor's own name, else its device's given name, else its room."""
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.glados.registry import spoken_name
+    hass = home.hass
+    home.entity("sensor.monstera_moisture", "40", area=home.office, friendly_name="Monstera Moisture")
+    assert spoken_name(hass, "sensor.monstera_moisture", "plant") == "Monstera"
+    source = MockConfigEntry(domain="test"); source.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    flora = devices.async_get_or_create(config_entry_id=source.entry_id, identifiers={("test", "flora")},
+                                        name="Flower care")
+    devices.async_update_device(flora.id, area_id=home.office)
+    home.entity("sensor.flower_care_moisture", "40", device=flora.id,
+                friendly_name="Flower care Moisture")
+    assert spoken_name(hass, "sensor.flower_care_moisture", "plant") == "office plant"
+    devices.async_update_device(flora.id, name_by_user="Basil")
+    assert spoken_name(hass, "sensor.flower_care_moisture", "plant") == "Basil"
+    home.entity("sensor.plug_3_power", "2", friendly_name="Smart Plug 3 Power")
+    assert spoken_name(hass, "sensor.plug_3_power", "appliance") == "Smart Plug 3"
+    home.entity("sensor.ts011f_power", "2", area=home.bedroom, friendly_name="TS011F Power")
+    assert spoken_name(hass, "sensor.ts011f_power", "appliance") == "bedroom appliance"

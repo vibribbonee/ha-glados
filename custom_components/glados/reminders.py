@@ -147,7 +147,7 @@ class Reminders:
         if home:
             result = await self.data.announcer.async_announce(
                 AnnounceRequest(facts=f"{name}Reminder: {what}.", voice=VOICE_ANNOUNCER,
-                                area=area, ignore_schedule=True)
+                                area=area, ignore_schedule=True, important=True)
             )
         if not result.get("spoken"):
             await self._to_phone(person, what)

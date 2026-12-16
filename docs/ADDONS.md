@@ -158,6 +158,7 @@ An add-on gets three things from GLaDOS, and reuses her instead of copying her:
 | A background job | `start`: a function that starts it and returns its stop function. It runs while GLaDOS is loaded |
 | Facts for the morning and bedtime briefing | `briefing`: a function `(hass, morning)` that returns plain sentences, such as "Replacement buses run between Hoogkarspel and Hoorn." She picks what matters. Since `API_VERSION = 2` |
 | Quiet rooms | `quiet`: a function `(hass)` that returns `{area id or "*": reason}`. She says nothing unprompted there while it is in the result (a focus timer, a meeting). Since `API_VERSION = 3` |
+| Profiles | `profile`: a function `(hass, person entity id)` that returns profile fields: `preferred_name`, `nicknames`, `pronoun_subject` / `_object` / `_possessive` / `_reflexive`, `birthday`, `bedtime`, `wake_time`, `bedroom`, `notify_entity`, `preferred_temperature`, `lives_here`. They fill in what the person entity's own attributes leave out, so profiles can live anywhere: a calendar, a file, another integration. Since `API_VERSION = 4` |
 
 And it can use her parts:
 
@@ -233,6 +234,13 @@ The add-on's tools appear in her own LLM API (the **GLaDOS** option under the ch
 - **Return facts, not prose.** Tools return the data spelled out ("08:12", "in 3 days"); she phrases it. Never make the model calculate a date.
 - **Set pieces for what must land.** A warning or a "leave now" uses fixed lines, not improvised ones. Write your own lines: nothing from the games (see docs/VOICE.md).
 - **Speak through `async_announce`.** Then the quiet rules (sleep, Do Not Disturb, a video) and the speaking schedule hold for the add-on too.
+- **Say how much it matters.** `chatter=True` for a remark nobody asked for: it waits while
+  something in "Fewer remarks while" is on, or someone sleeps elsewhere. `important=True`
+  for what matters now (a visitor at the door, a warning, a train to catch): it comes
+  through a film, the schedule, "Only what's important while" and modules' quiet. Sleep,
+  calls and Do Not Disturb still hold. Use it sparingly: important for everything is
+  important for nothing. Only `wake=True` (alarms, safety) rings past everything. Needs
+  GLaDOS 0.42.0.
 - **No hard-coded entities.** Find things through settings, areas and labels.
 - **Optional, always.** Missing what it reads means it isn't offered, never an error.
 - **Ask, don't act.** Anything that switches something on for people (heating, a light,

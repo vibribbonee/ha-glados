@@ -93,3 +93,38 @@ def bed_sensor(hass: HomeAssistant, entity_id: str) -> bool:
         return True
     state = hass.states.get(entity_id)
     return bool(state is not None and state.name and re.search(BED_PATTERN, state.name.lower().replace(" ", "_")))
+
+
+# Names that say what a thing is made by or measures, not what it is: "Flower care",
+# "Smart plug 3", "TS011F", "Soil moisture", "Shelly Plug S 1A2B".
+_GENERIC = re.compile(
+    r"^(the\s+)?((smart\s+)?(plug|socket|outlet|switch|sensor|meter|relay|device|power|energy|"
+    r"moisture|soil|humidity|temperature|contact|vibration|door|window|light|lamp|bulb|"
+    r"flower\s*care|mi\s*flora|plant\s*sensor|fyta|tuya|shelly|sonoff|tapo|kasa|aqara|xiaomi|"
+    r"ikea|hue|zigbee|z-?wave|ble|wifi|mini|pro|s|[0-9a-f]{2,}|ts\d+\w*|[a-z]{1,4}\d+\w*|\d+)"
+    r"[\s_\-.:()#]*)+$", re.I)
+_MEASURE = re.compile(
+    r"\s*\b(soil\s*)?(moisture|humidity|power|energy|consumption|current|voltage|battery|"
+    r"contact|opening|vibration|occupancy|state|status|vocht(igheid)?|feuchtigkeit|vermogen)\s*$",
+    re.I)
+
+
+def spoken_name(hass: HomeAssistant, entity_id: str, kind: str = "") -> str:
+    """What to call a thing out loud, without asking anyone to rename it.
+
+    Its own name ("Monstera moisture" → "Monstera"); when that only says what it is
+    made by or measures ("Flower care", "Smart plug 3 power"), the name given to its
+    device; else, with kind, its room and kind ("kitchen plant"); else its own name.
+    """
+    state = hass.states.get(entity_id)
+    own = _MEASURE.sub("", state.name if state and state.name else "").strip()
+    if own and not _GENERIC.match(own):
+        return own
+    if (device_id := device_of(hass, entity_id)) and (
+            device := dr.async_get(hass).async_get(device_id)):
+        given = _MEASURE.sub("", device.name_by_user or "").strip()
+        if given and not _GENERIC.match(given):
+            return given
+    if kind and (area := area_of(hass, entity_id)) and (room := area_name(hass, area)):
+        return f"{room.lower()} {kind}"
+    return own or kind or entity_id.split(".", 1)[-1].replace("_", " ")

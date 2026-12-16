@@ -59,6 +59,8 @@ async def test_never_before_the_real_bedtime_nor_past_last_call(home: Home, free
     assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "01:30"
     hass.config_entries.async_update_entry(entry, options={**entry.options, "bedtime_steps": False})
     assert bedtime_for(hass, entry.options, morgan).bedtime.strftime("%H:%M") == "23:30"
+    await hass.async_block_till_done()  # the options change reloads her: let it finish
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_each_person_their_own_log(home: Home, freezer) -> None:

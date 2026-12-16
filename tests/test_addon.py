@@ -150,3 +150,25 @@ async def test_an_addon_installed_later_gets_its_switch(home: Home) -> None:
     async_register_addon(hass, Addon(domain="glados_parcels", name="Parcels"))
     await hass.async_block_till_done()
     assert any("parcels" in s.entity_id for s in hass.states.async_all("switch"))
+
+
+async def test_a_module_can_give_profiles(home) -> None:
+    """Pronouns, a bedtime and a birthday from a module: filling in what the person
+    entity leaves out, never overriding what it says."""
+    from datetime import date
+    from custom_components.glados.addon import Addon, async_register_addon
+    from custom_components.glados.people import person_birthday, profile, real_people
+    from .sim import setup
+    hass = home.hass
+    await setup(hass, {})
+    state = hass.states.get("person.morgan")
+    hass.states.async_set("person.morgan", state.state, {**state.attributes, "bedtime": "22:30"})
+    remove = async_register_addon(hass, Addon(domain="profiles_test", name="Profiles", profile=lambda h, pid: {
+        "pronoun_subject": "they", "pronoun_object": "them", "pronoun_possessive": "their",
+        "pronoun_reflexive": "themself", "bedtime": "01:00", "birthday": "1990-04-02"} if pid == "person.morgan" else {}))
+    morgan = next(p for p in real_people(hass) if p.entity_id == "person.morgan")
+    assert morgan.pronouns[0] == "they"
+    assert profile(hass, morgan, "bedtime") == "22:30"  # the entity's own answer stays
+    assert person_birthday(hass, morgan) == date(1990, 4, 2)
+    remove()
+    assert person_birthday(hass, morgan) is None

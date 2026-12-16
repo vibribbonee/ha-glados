@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.42.0
+
+### Added
+- **Two kinds of quiet, from anything you pick** (Configure → Voices, or on her page):
+  - **Fewer remarks while:** the TV, a console, a projector. While one is on, her own remarks stay out of its room.
+  - **Only what's important while:** your phone's Focus, your work laptop, a meetings calendar, a switch. While one is on, only the doorbell, your reminders, warnings, safety and alarms come through.
+  - Something with a room counts there. Something of a person (their phone's Focus, their laptop) counts **where that person is**, so the quiet follows you around the house.
+- **Important things come through a film:** the doorbell, weather warnings, "leave now" for your train and your own reminders are no longer held back by a playing video or the speaking schedule. Sleep, calls and Do Not Disturb still hold, and safety rings past everything as before.
+- **Recipes can be important** too: a new switch on a recipe.
+- **No renaming for her sake:** modules call things by what they are. A plant sensor named after the plant ("Monstera") is the Monstera; one that only has a model name ("Flower care") is called by its device's name if you gave it one, else "the office plant". The same for appliances: no more "Smart plug 3 has completed its cycle". Plants, Appliances, Letterbox, Bed warmer, Routines and Welcome light are set up with pickers now; the old labels and naming rules still work but are no longer needed. For module writers: `spoken_name(hass, entity_id, kind)`.
+- **Her page shows a new version straight away.** After an update, an app left open kept the old page until it was fully reloaded (that's why the Recipes tab could be missing after 0.41.0). Each version now loads as its own page.
+- **Update all:** when modules have updates, the Modules tab says how many, with one button that updates them all and restarts her once.
+- **Profiles from anywhere:** a module can now give people's profiles (pronouns, preferred name, birthday, bedtime, bedroom, phone), filling in what the person entity doesn't say. Person Profiles (or any integration that puts these on the person entity) still works as before; nothing needs it.
+- **Modules can say something is important:** `AnnounceRequest(important=True)` (see ADDONS.md). The doorbell, weather warnings and trains modules do.
+
 ## 0.41.0
 
 ### Added

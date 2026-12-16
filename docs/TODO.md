@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.41.0)
+## Status (version 0.42.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -28,21 +28,71 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 1. **Live checks.** One good morning a day, said to the end on an Echo; no heater remarks
    while a heater cycles by itself with the window open; a satellite moved to the backup
    voice assistant while the Ollama/Whisper/Piper computer is off, and back after.
+2. **Modules show what they found.** On a module's screen: "Found: Filament Dryer, P1S
+   status", with the picker right there to correct it.
+3. **How much a module matters, per module.** One standard setting on every module (quiet,
+   normal, important), handled by her core, instead of each module deciding.
+4. **One way to offer a button.** A core helper for "push to the phone with a button" (bed
+   warmer, 3D printer, recipes each have their own copy), that also works when someone is
+   home without a phone.
+5. **Bed warmer uses the bed sensor:** off once someone has been in bed for a while,
+   instead of only a timer.
+
+## Modules: improvements
+
+- **Find by type, not by name.** Feeder, letterbox, dryer detection still falls back on
+  words in names. Prefer device class, the integration, and `spoken_name`; names last.
+- **Modules that know about each other:** Appliances + Energy ("start the dishwasher at
+  14:00, cheapest then"); Bins + Weather warnings (storm: put the bin out in the
+  morning); Label printer + 3D printer ("PLA, dried 16 Dec"); Music + Person profiles
+  (favourite artists); Guests + Screens (the guest WiFi QR on a display).
+- **Her voice in more modules:** letterbox, pets and bins only speak as the Announcer; a
+  GLaDOS remark now and then, from pools that don't repeat.
+- **Parcels:** read a deliveries calendar (PostNL makes one), not only tracking sensors.
+- **Pets:** a pet's tracker tag ("is the dog home?"), and the pet in Find.
+- **Focus:** pick up an existing work or pomodoro timer, not only her own.
+- **Appliances:** "the washing has been sitting there for two hours", once.
+- **Trains and buses:** one public transport core underneath, two faces.
+- **Check the `uses` lists** against the real integrations' domains (some, like Vinted
+  Go, Dreame and Parcel, were filled in from memory).
 
 
 ## Module ideas
 
-Done: recipes (0.41.0), bed warmer, guests, appliances, welcome light; in 0.40.0: routines, bins, energy, doorbell, vacuum, car, weather warnings, receipt
+Done: person profiles, printer plug and filament dryer (0.42.0); recipes (0.41.0), bed warmer, guests, appliances, welcome light; in 0.40.0: routines, bins, energy, doorbell, vacuum, car, weather warnings, receipt
 printer, pets, buses, focus, music, plants. Next ones:
 
-- **Birthdays and person profiles** as modules, through two new hooks: `profile` (a
-  module answers "what are this person's pronouns, bedroom, bedtime") and `morning` (a
-  module adds to someone's greeting: the birthday song).
+- Profiles: her core reads them from the person entity or from any module (`profile`
+  hook, 0.42.0); she depends on no profile integration. Birthdays follow from profiles.
 - **Gaming** (Steam, PlayStation, Nintendo, VR headsets: quiet in that room while in VR),
   **Computer** (a PC left on at bedtime, "shut down my PC"), **Shopping** (store tags print
   the list), **Toothbrush** (Oral-B), **Network** (speed, outages, AdGuard pause),
   **Messaging** (Telegram, Discord), **Photos** (photo of the day on displays), **Light
   signals** (a lamp pulses when she must stay quiet).
+- **Screens** (View Assist displays, a TV): the doorbell camera when it rings, the timer,
+  the shopping list, a print's cover image. **Light signals** onto matrix and LED
+  displays. **Gaming** also: "is Yari online?", a console's bedtime alarm in her bedtime.
+  **Scale** (Bodymiscale): a weekly trend in the morning, off by default.
+- **From the maintainer's own integrations:** **Family control** (screen time and
+  bedtimes for the kids' devices, said in her voice), **Desk phone** (Yealink: "the
+  office phone is ringing", quiet during a call), **Party** (Music Assistant party: music,
+  lights, the guest WiFi QR, her remarks kept out), **TV** (pause the film for the
+  doorbell, eye comfort at night, the camera on the TV).
+- **What many houses have:** **Garden** (skip the sprinklers before rain, frost for plants
+  outside, good drying weather), **Security** (an alarm panel such as Alarmo: arming
+  offered with a button when everyone has left, never disarmed by voice), **Locks** ("did
+  I lock the front door?", unlocked at bedtime offered as a button; never unlocked by
+  voice), **Covers** (close on hot afternoons, open with the sunrise on workdays),
+  **Kitchen** (the fridge or freezer door left open, a warm freezer, the coffee machine
+  left on), **Medicine** ("did you take your pills?", private to that person), **Baby**
+  (crying on the monitor: quiet in the nursery, a message to the parent at home), **Away**
+  (lights as if someone's home, a summary when back), **Commute** (travel time,
+  "traffic is bad, leave ten minutes early"), **Outdoors** (pollen, UV, outdoor air when it
+  matters), **Chores** (whose turn it is), **Water** (usage, a dripping tap at night).
+  First: Family control, Locks, Covers, Commute.
+- **Out of core, maybe:** news and web search (they need a source or search agent), and
+  the characters (butler, ship's computer, plain) as installable packs that others can
+  write. Characters are the biggest: their lines are woven through her setpieces.
 
 Keep in her core what any house has: people, rooms, phones, lights, air, safety,
 calendar, the Announcer.

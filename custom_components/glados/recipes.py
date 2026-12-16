@@ -70,6 +70,8 @@ FIELDS: list[dict[str, Any]] = [
      "help": "Empty: where people are."},
     {"name": "everywhere", "default": False, "selector": {"boolean": {}}, "label": "Everywhere",
      "help": "Every room someone is in."},
+    {"name": "important", "default": False, "selector": {"boolean": {}}, "label": "Important",
+     "help": "Also during a film, outside speaking hours and while things in \"Fewer remarks while\" are on. Never past sleep or Do Not Disturb."},
     {"name": "push", "default": False, "selector": {"boolean": {}}, "label": "Push to phones",
      "help": "To everyone at home (everyone, when nobody is). Also when nobody heard her."},
     {"name": "run", "default": [], "selector": {"entity": {"multiple": True, "domain": sorted(RUNS_ON)}},
@@ -237,7 +239,8 @@ class Recipes:
             heard = await async_announce(self.hass, AnnounceRequest(
                 facts=say, voice=str(recipe.get("voice") or VOICE_GLADOS),
                 area=recipe.get("area") or None, anywhere=not recipe.get("area"),
-                glados_line=say if recipe.get("voice", VOICE_GLADOS) == VOICE_GLADOS else ""))
+                glados_line=say if recipe.get("voice", VOICE_GLADOS) == VOICE_GLADOS else "",
+                important=bool(recipe.get("important"))))
             spoken = bool(heard.get("spoken"))
             result["spoken"] = spoken
         run = [e for e in recipe.get("run") or [] if self.hass.states.get(e) is not None]

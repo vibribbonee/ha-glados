@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-API_VERSION = 3  # 2: Addon.briefing
+API_VERSION = 4  # 2: Addon.briefing; 3: quiet; 4: profile
 
 __all__ = [
     "API_VERSION",
@@ -92,6 +92,10 @@ class Addon:
     # Her quiet rules then keep unprompted talk out of them (alarms and safety still
     # get through). Since API_VERSION = 3.
     quiet: Callable[[HomeAssistant], dict[str, str]] | None = None
+    # Profile fields for a person entity: {"pronoun_subject": "they", "bedtime": "23:00",
+    # "birthday": "1990-04-02", "bedroom": "<area id>", "notify_entity": ...}. They fill in
+    # what the person entity's own attributes leave out. Since API_VERSION = 4.
+    profile: Callable[[HomeAssistant, str], dict[str, Any]] | None = None
 
 
 @dataclass
@@ -212,6 +216,21 @@ def addon_tools(hass: HomeAssistant, data: GladosData) -> list[llm.Tool]:
 
 
 QUIET_PREFIX = "addon: "
+
+
+def addon_profile(hass: HomeAssistant, person_id: str) -> dict[str, Any]:
+    """Profile fields the add-ons give for this person. One that fails is left out."""
+    fields: dict[str, Any] = {}
+    for addon in registered_addons(hass):
+        if addon.profile is None:
+            continue
+        try:
+            for key, value in (addon.profile(hass, person_id) or {}).items():
+                if value not in (None, "", []):
+                    fields.setdefault(str(key), value)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The %s add-on's profile failed", addon.name)
+    return fields
 
 
 def addon_quiet(hass: HomeAssistant, area: str | None) -> list[str]:

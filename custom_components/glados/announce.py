@@ -116,11 +116,15 @@ class AnnounceRequest:
     chime: bool = True  # the beep first; off when it follows something that already had one
     listen: bool = False  # hear the answer, on a satellite that can (a remark to reply to)
     chatter: bool = False  # optional talk (remarks, notices, repeats): not while someone sleeps
+    # Something that matters now (the doorbell, a storm warning, the train to catch): past
+    # the speaking schedule, a video, "fewer remarks while", modules' quiet and the
+    # near-only rule. Sleep, calls and Do Not Disturb still hold.
+    important: bool = False
 
 
 def blocked_reason(
     ctx: RoomContext, ignore_schedule: bool, anywhere: bool, awake: bool = False,
-    awake_in_bed: bool = False,
+    awake_in_bed: bool = False, important: bool = False,
 ) -> str:
     """Why she must stay quiet in this room, or '' when she may speak.
 
@@ -130,7 +134,7 @@ def blocked_reason(
     """
     if not ctx.anyone_home:
         return "nobody is home"  # a pet on the presence sensor is no audience
-    if not ignore_schedule and not ctx.may_speak:
+    if not ignore_schedule and not important and not ctx.may_speak:
         return "outside speaking hours"
     if ctx.in_bed and not awake_in_bed and not (ctx.lights_on and len(ctx.people) <= 1):
         # The light on with one person in the room: in bed, not asleep. With two,
@@ -142,11 +146,11 @@ def blocked_reason(
         return f"people may be asleep until the {ctx.before_alarm} alarm"
     if "on a call" in ctx.quiet:
         return "someone is on a call"
-    if module := next((q for q in ctx.quiet if q.startswith("addon: ")), None):
+    if (module := next((q for q in ctx.quiet if q.startswith("addon: ")), None)) and not important:
         return module.removeprefix("addon: ")
-    if ctx.quiet:
+    if [q for q in ctx.quiet if not q.startswith("addon: ")]:
         return "do not disturb is on"
-    if ctx.watching:
+    if ctx.watching and not important:
         return "a video is playing"
     if not ctx.satellite and not (anywhere and ctx.any_satellite):
         return "no free voice satellite"
@@ -342,12 +346,18 @@ class Announcer:
         else:
             reason = blocked_reason(
                 ctx, req.ignore_schedule, req.anywhere or bool(req.satellite), req.awake,
-                req.awake_in_bed,
+                req.awake_in_bed, req.important,
             )
+        if not reason and not req.important and ctx.focused:
+            focus = self.hass.states.get(ctx.focused[0])
+            reason = f"{focus.name if focus else ctx.focused[0]} is on: only what's important"
+        if not reason and req.chatter and ctx.busy:
+            busy = self.hass.states.get(ctx.busy[0])
+            reason = f"{busy.name if busy else ctx.busy[0]} is on"
         if not reason and req.chatter and (sleeper := self._someone_asleep(ctx)):
             # Someone is asleep elsewhere in the house: the optional talk waits.
             reason = f"{sleeper} is asleep"
-        if (not reason and not req.wake and not req.satellite
+        if (not reason and not req.wake and not req.satellite and not req.important
                 and self.options.get(CONF_NEAR_ONLY, True) and ctx.verifiable and not ctx.sure):
             # Unprompted, she speaks only where someone surely is: not to a room a
             # tracker guessed while they were on the stairs.

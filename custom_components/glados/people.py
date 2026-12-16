@@ -72,13 +72,25 @@ class Person:
         return self.state == STATE_NOT_HOME
 
 
-def _person(state: State) -> Person:
-    """A person, with what a profile puts on their entity (Person Profiles, say).
+def profile_attrs(hass: HomeAssistant | None, state: State) -> dict[str, Any]:
+    """A person's profile: their entity's attributes (Person Profiles, or any integration
+    that puts them there), with what modules add filling the gaps."""
+    attrs = dict(state.attributes)
+    if hass is not None:
+        from .addon import addon_profile
+        for key, value in addon_profile(hass, state.entity_id).items():
+            if attrs.get(key) in (None, "", []):
+                attrs[key] = value
+    return attrs
 
-    Read live from the entity's attributes and never required: without a profile
-    it is their entity name and no pronouns.
+
+def _person(state: State, hass: HomeAssistant | None = None) -> Person:
+    """A person, with what a profile gives: preferred name, nicknames, pronouns.
+
+    Read live and never required: without a profile it is their entity name and no
+    pronouns.
     """
-    attrs = state.attributes
+    attrs = profile_attrs(hass, state)
     preferred = str(attrs.get("preferred_name") or "").strip()
     nicknames = attrs.get("nicknames") or []
     if isinstance(nicknames, str):
@@ -106,13 +118,13 @@ def pronoun(person: Person, form: str = "object") -> str:
 def profile(hass: HomeAssistant, person: Person, key: str) -> Any:
     """One shared profile field from the person entity, or None."""
     state = hass.states.get(person.entity_id)
-    value = state.attributes.get(key) if state else None
+    value = profile_attrs(hass, state).get(key) if state else None
     return None if value in (None, "", []) else value
 
 
 def all_people(hass: HomeAssistant) -> list[Person]:
     """Every person entity."""
-    return [_person(s) for s in hass.states.async_all("person")]
+    return [_person(s, hass) for s in hass.states.async_all("person")]
 
 
 def real_people(hass: HomeAssistant) -> list[Person]:
@@ -129,12 +141,12 @@ def real_people(hass: HomeAssistant) -> list[Person]:
     for state in hass.states.async_all("person"):
         if state.entity_id in not_people:
             continue
-        lives_here = state.attributes.get("lives_here")
+        lives_here = profile_attrs(hass, state).get("lives_here")
         if isinstance(lives_here, bool):  # a profile says so: that is the answer
             if lives_here:
-                found.append(_person(state))
+                found.append(_person(state, hass))
         elif state.attributes.get("device_trackers") or state.attributes.get("user_id"):
-            found.append(_person(state))
+            found.append(_person(state, hass))
     return found
 
 
@@ -199,7 +211,7 @@ def person_area(hass: HomeAssistant, person: Person | str) -> str | None:
         state = hass.states.get(person)
         if state is None:
             return None
-        person = _person(state)
+        person = _person(state, hass)
     for sensor in _device_matches(hass, person, _AREA_SENSOR):
         state = hass.states.get(sensor)
         if state and (area := resolve_area(hass, state.state)):
@@ -511,8 +523,9 @@ def person_birthday(hass: HomeAssistant, person: Person) -> date | None:
     state = hass.states.get(person.entity_id)
     if state is None:
         return None
+    attrs = profile_attrs(hass, state)
     for key in _BIRTHDAY_KEYS:
-        value = state.attributes.get(key)
+        value = attrs.get(key)
         if isinstance(value, date):
             return value
         if isinstance(value, str) and value:

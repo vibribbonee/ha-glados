@@ -18,6 +18,7 @@ and one blue accent. Our own drawing and words; nothing from the games.
 from __future__ import annotations
 
 import json
+import re
 import logging
 from pathlib import Path
 from typing import Any
@@ -69,7 +70,7 @@ async def async_setup_panel(hass: HomeAssistant, options: dict[str, Any]) -> boo
         frontend.async_remove_panel(hass, URL_PATH)
     version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
     await panel_custom.async_register_panel(
-        hass, webcomponent_name=COMPONENT, frontend_url_path=URL_PATH,
+        hass, webcomponent_name=f"{COMPONENT}-{re.sub(r'[^a-z0-9]', '-', version.lower())}", frontend_url_path=URL_PATH,
         module_url=f"{STATIC}/glados-panel.js?v={version}",
         sidebar_title="GLaDOS", sidebar_icon="mdi:eye-circle-outline", require_admin=True,
         config={"version": version})
@@ -94,7 +95,7 @@ def _register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_overview)
     websocket_api.async_register_command(hass, ws_module)
     websocket_api.async_register_command(hass, ws_habit)
-    for command in (ws_market, ws_market_source, ws_market_install, ws_market_remove,
+    for command in (ws_market, ws_market_source, ws_market_install, ws_market_update_all, ws_market_remove,
                     ws_settings, ws_settings_save, ws_module_settings, ws_recipes):
         websocket_api.async_register_command(hass, command)
 
@@ -265,6 +266,31 @@ async def ws_market_source(hass: HomeAssistant, connection: websocket_api.Active
     async def work():
         (add_source if msg["add"] else remove_source)(data.memory, msg["repo"])
         return await async_catalog(hass, data.memory, refresh=True)
+
+    await _market_reply(hass, connection, msg["id"], work)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/market_update_all"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_market_update_all(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Every installed module with a newer version: updated, then one restart."""
+    from .modules.market import MarketError, async_catalog, async_install
+    data = glados_data(hass)
+
+    async def work():
+        catalog = await async_catalog(hass, data.memory, refresh=True)
+        updated, failed = [], {}
+        for offer in catalog.get("offers", []):
+            if offer.get("installed") and offer["installed"] != offer["ref"] and not offer.get("local"):
+                try:
+                    await async_install(hass, offer["repo"], offer["key"], offer["ref"])
+                    updated.append(offer["key"])
+                except MarketError as err:  # one failing never stops the others
+                    failed[offer["key"]] = str(err)
+        if updated:
+            _restart_glados(hass)
+        return {"updated": updated, "failed": failed}
 
     await _market_reply(hass, connection, msg["id"], work)
 
