@@ -83,7 +83,10 @@ async def test_do_not_disturb_label(home: Home) -> None:
 
 async def test_heaters_in_the_room_or_unplaced(home: Home) -> None:
     home.entity("switch.blanket", "off", labels={"glados_heating"})
-    assert describe(home.hass, home.bedroom, SCHEDULE).heaters == ["switch.blanket"]
+    ctx = describe(home.hass, home.bedroom, SCHEDULE)
+    assert ctx.heaters == [] and ctx.bed_warmers == ["switch.blanket"]  # warms a bed, not the room
+    home.entity("switch.oil_heater", "off", labels={"glados_heating"})
+    assert describe(home.hass, home.bedroom, SCHEDULE).heaters == ["switch.oil_heater"]
     home.entity("switch.bedroom_heater", "off", area=home.bedroom, labels={"glados_heating"})
     assert describe(home.hass, home.bedroom, SCHEDULE).heaters == ["switch.bedroom_heater"]
 

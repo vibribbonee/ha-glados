@@ -52,6 +52,10 @@ _NOT_VIDEO = ("music", "podcast", "")
 _FEATURE_START_CONVERSATION = 2
 
 
+# An electric blanket or heated mattress pad: it warms a bed, not the room, so an open
+# window wastes nothing and "too cold in here" is not its job.
+BED_WARMER = re.compile(r"blanket|deken|heizdecke|couverture|mattress|matras|bed ?warm|bedwarm|underblanket", re.I)
+
 @dataclass
 class RoomContext:
     """One room, as the proactive features see it."""
@@ -82,6 +86,7 @@ class RoomContext:
     open_windows: list[str] = field(default_factory=list)
     outside: float | None = None
     heaters: list[str] = field(default_factory=list)
+    bed_warmers: list[str] = field(default_factory=list)  # blankets, heated mattresses: warm a bed, not the air
     coolers: list[str] = field(default_factory=list)
     satellite: str = ""
     ask_satellite: str = ""
@@ -334,6 +339,8 @@ def describe(
     )
     if (busy := _call_rooms(hass)) and (EVERYWHERE in busy or a in busy):
         ctx.quiet.append(ON_A_CALL)
+    from .addon import addon_quiet  # add-ons read rooms; asked late
+    ctx.quiet += addon_quiet(hass, a)
     ctx.watching = sorted(
         s.entity_id
         for s in hass.states.async_all("media_player")
@@ -392,7 +399,9 @@ def describe(
                 here.append(e)
         if not here:
             here.extend(nowhere)
-    ctx.heaters, ctx.coolers = heaters, coolers
+    beds = [e for e in heaters if BED_WARMER.search(f"{e} {(s.name if (s := hass.states.get(e)) else '')}")]
+    ctx.heaters, ctx.coolers = [e for e in heaters if e not in beds], coolers
+    ctx.bed_warmers = beds
 
     # Voice satellites that are free
     preferred = label_entities(hass, LABEL_SPEAKER)

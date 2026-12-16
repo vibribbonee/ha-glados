@@ -254,27 +254,6 @@ async def test_she_learns_the_desk_lamp(home: Home, freezer) -> None:
     assert json.loads(entry.runtime_data.memory.get("habit light.desk_lamp"))["yes"] == 1
 
 
-async def test_a_thirsty_plant(home: Home, freezer) -> None:
-    from custom_components.glados.plants import Plants
-    hass = home.hass
-    freezer.move_to(NOW.replace(hour=11))
-    entry, run = await setup(hass, {})
-    home.entity("sensor.monstera_soil_moisture", "12", area=home.bedroom, device_class="moisture",
-                unit_of_measurement="%", friendly_name="Monstera soil moisture")
-    home.entity("sensor.bathroom_moisture", "80", area=home.office, device_class="moisture")  # a leak sensor
-    plants = Plants(hass, entry.runtime_data)
-    first = await plants.async_tick()
-    assert first["spoken"] and "Monstera" in first["speech"]
-    assert await plants.async_tick() is None  # once a day
-    freezer.tick(timedelta(days=1))
-    assert (await plants.async_tick())["spoken"]
-    freezer.tick(timedelta(days=1))
-    assert await plants.async_tick() is None  # twice at most
-    hass.states.async_set("sensor.monstera_soil_moisture", "60", {"device_class": "moisture"})
-    await plants.async_tick()
-    assert entry.runtime_data.memory.get("plant sensor.monstera_soil_moisture") is None  # watered
-
-
 async def test_lights_off_after_the_phone_goes_on_its_charger(home: Home, freezer) -> None:
     hass = home.hass
     from homeassistant.core import SupportsResponse

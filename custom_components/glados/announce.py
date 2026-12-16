@@ -142,6 +142,8 @@ def blocked_reason(
         return f"people may be asleep until the {ctx.before_alarm} alarm"
     if "on a call" in ctx.quiet:
         return "someone is on a call"
+    if module := next((q for q in ctx.quiet if q.startswith("addon: ")), None):
+        return module.removeprefix("addon: ")
     if ctx.quiet:
         return "do not disturb is on"
     if ctx.watching:
@@ -320,6 +322,10 @@ class Announcer:
         self, req: AnnounceRequest, context: Context | None = None
     ) -> dict[str, Any]:
         """Announce, or explain why not. Every outcome is kept in the history."""
+        from dataclasses import replace
+        from .speech import one_not_ones
+        req = replace(req, facts=one_not_ones(req.facts),
+                      glados_line=one_not_ones(req.glados_line) if req.glados_line else req.glados_line)
         async with self._turn:
             return self._record(req, await self._announce(req, context))
 

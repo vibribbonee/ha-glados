@@ -79,6 +79,8 @@ CONF_AWAY_OFF = "away_shutdown"  # minutes after the left-on push before she swi
 CONF_AWAY_COMFORT = "away_comfort_off"  # the same for heaters, AC and fans, sooner; 0: with the rest
 CONF_DEVICE_HEALTH = "device_health"  # a push when a safety sensor or satellite goes quiet
 CONF_OFFLINE_MINUTES = "offline_minutes"  # offline this long before the push
+CONF_BED_WARM_ABOVE = "bed_warm_above"  # a bed warmer switched on in a room at least this warm: said
+CONF_BED_WARMER_OFF = "bed_warmer_off"  # and switched off again
 CONF_HEAT_LEAK_OFF = "heat_leak_off"  # minutes a window is open before heating goes off; 0: never
 CONF_WELCOME_LIGHT = "welcome_light"  # percent for glados_welcome lights in the dark; 0: off
 CONF_VOLUME_STEPS = "volume_steps"  # "08:00 35, 23:00 7": satellite volume through the day
@@ -104,7 +106,6 @@ CONF_HOUSEHOLD = "household_remarks"  # about who is home, the seasons, the mont
 CONF_TALKATIVE = "talkative"  # rare, normal or chatty
 CONF_OPENINGS = "open_doors"  # a fridge, an outside door, rain or heat coming in
 CONF_BATTERIES = "low_batteries"  # a push, twice at most per battery
-CONF_PLANTS = "plants"  # thirsty plants
 CONF_CALLS = "calls"  # quiet and the music paused during a phone call
 CONF_LEARN = "learn_habits"  # offer what someone always does, then ask to take it over
 CONF_PANEL = "panel"  # her page in the sidebar, for administrators
@@ -164,6 +165,8 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_DEVICE_HEALTH: True,
     CONF_OFFLINE_MINUTES: 60,
     CONF_HEAT_LEAK_OFF: 0,
+    CONF_BED_WARM_ABOVE: 21,
+    CONF_BED_WARMER_OFF: False,
     CONF_WELCOME_LIGHT: 30,
     CONF_NIGHT_VOLUME: 0,
     CONF_VOLUME_STEPS: "",
@@ -196,7 +199,6 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_OPENINGS: True,
     CONF_BATTERIES: True,
     CONF_LEARN: True,
-    CONF_PLANTS: True,
     CONF_CALLS: True,
     CONF_BEDTIME: True,
     CONF_SLEEP_GOAL: 8,

@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-API_VERSION = 2  # 2: Addon.briefing
+API_VERSION = 3  # 2: Addon.briefing
 
 __all__ = [
     "API_VERSION",
@@ -88,6 +88,10 @@ class Addon:
     # Facts for the morning (True) or bedtime (False) briefing, in plain sentences:
     # "Replacement buses run between Hoogkarspel and Hoorn." Since API_VERSION 2.
     briefing: Callable[[HomeAssistant, bool], list[str]] | None = None
+    # Rooms that should be quiet now, and why: {area id or "*": "someone is focusing"}.
+    # Her quiet rules then keep unprompted talk out of them (alarms and safety still
+    # get through). Since API_VERSION = 3.
+    quiet: Callable[[HomeAssistant], dict[str, str]] | None = None
 
 
 @dataclass
@@ -108,6 +112,9 @@ def glados_data(hass: HomeAssistant) -> GladosData | None:
     """GLaDOS's running data, or None while she is not loaded."""
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         return entry.runtime_data
+    for entry in hass.config_entries.async_entries(DOMAIN):  # starting: modules read their settings
+        if (data := getattr(entry, "runtime_data", None)) is not None and hasattr(data, "memory"):
+            return data
     return None
 
 
@@ -202,6 +209,24 @@ def addon_tools(hass: HomeAssistant, data: GladosData) -> list[llm.Tool]:
             tool.integration = addon.domain
             tools.append(tool)
     return tools
+
+
+QUIET_PREFIX = "addon: "
+
+
+def addon_quiet(hass: HomeAssistant, area: str | None) -> list[str]:
+    """The add-ons' reasons for this room to be quiet now. One that fails is left out."""
+    reasons: list[str] = []
+    for addon in registered_addons(hass):
+        if addon.quiet is None:
+            continue
+        try:
+            for where, why in (addon.quiet(hass) or {}).items():
+                if where in ("*", area):
+                    reasons.append(QUIET_PREFIX + str(why))
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("The %s add-on's quiet rule failed", addon.name)
+    return reasons
 
 
 def addon_briefing(hass: HomeAssistant, morning: bool) -> list[str]:

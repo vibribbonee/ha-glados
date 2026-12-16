@@ -71,6 +71,8 @@ A folder in `/config/glados_modules/`, named like `letterbox` (a-z, 0-9, _):
 ```
 
 - `icon`: any [Material Design icon](https://pictogrammers.com/library/mdi/), `mdi:…`.
+- `image`: your own icon instead, a file in the module's folder (`icon.svg` or a `.png`,
+  at most 30 kB). Shown as a picture, square, about 30 pixels.
 - `glados`: the oldest GLaDOS version it works with; older ones show it as needing an update.
 - `requirements`: Python packages, installed like an integration's.
 - `needs`: what the house needs, shown on its card. Plain words, or a name with a `url`
@@ -80,7 +82,10 @@ A folder in `/config/glados_modules/`, named like `letterbox` (a-z, 0-9, _):
   [selector](https://www.home-assistant.io/docs/blueprint/selectors/): entity, area,
   number, time, text, media, …), plus `label`, `help` and `default`. Her page shows them
   with Home Assistant's own pickers; the module reads them with
-  `module_settings(hass, "letterbox")` from `custom_components.glados.addon`.
+  `module_settings(hass, "letterbox")` from `custom_components.glados.addon`. Saving
+  them restarts GLaDOS, so a module can read them once when it starts.
+  Tip: when a module finds things by itself, give it an entity picker too ("empty: found
+  by themselves"), for the house where names don't match.
 
 `__init__.py`:
 
@@ -149,6 +154,7 @@ An add-on gets three things from GLaDOS, and reuses her instead of copying her:
 | Lines in her tool instructions | `prompt`: a function that returns a short paragraph |
 | A background job | `start`: a function that starts it and returns its stop function. It runs while GLaDOS is loaded |
 | Facts for the morning and bedtime briefing | `briefing`: a function `(hass, morning)` that returns plain sentences, such as "Replacement buses run between Hoogkarspel and Hoorn." She picks what matters. Since `API_VERSION = 2` |
+| Quiet rooms | `quiet`: a function `(hass)` that returns `{area id or "*": reason}`. She says nothing unprompted there while it is in the result (a focus timer, a meeting). Since `API_VERSION = 3` |
 
 And it can use her parts:
 
@@ -164,7 +170,7 @@ And it can use her parts:
 
 Every add-on gets an on/off switch on the GLaDOS device by itself; nothing to do for it. While it is off, GLaDOS leaves out its tools, prompt, briefing and job.
 
-Only what `custom_components.glados.addon` exports is the stable interface (`API_VERSION = 2`). Everything else in GLaDOS can change between versions.
+Only what `custom_components.glados.addon` exports is the stable interface (`API_VERSION = 3`). Everything else in GLaDOS can change between versions.
 
 ## A minimal add-on
 

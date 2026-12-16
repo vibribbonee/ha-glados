@@ -40,11 +40,19 @@ _UNITS = (
 _PPM = re.compile(r"\s?ppm\b")
 
 
+_ONE = re.compile(r"\b1 (minute|hour|degree|day|second)s\b")
+
+
+def one_not_ones(text: str) -> str:
+    """'open for 1 minutes' reads as 'open for 1 minute'."""
+    return _ONE.sub(r"1 \1", text) if text else text
+
+
 def clean_for_speech(text: str) -> str:
     """Return ``text`` as one line of plain spoken words."""
     if not text:
         return ""
-    out = _EMOJI.sub("", text)
+    out = _EMOJI.sub("", one_not_ones(text))
     out = _LIST_MARKER.sub("", out)
     out = _QUOTES.sub("", out)
     out = _MARKDOWN.sub(" ", out)

@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.39.0)
+## Status (version 0.40.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -12,14 +12,14 @@ the morning report, reminders (with or without a to-do list), leave times, calen
 events, CO2 and window warnings, heating off with a window open, safety alarms, fire
 risks, a house left on, welcome home and welcome light, ducking, satellite volume through
 the day, quiet while someone sleeps, the Announcer, Character (GLaDOS, plain, custom),
-her tools (weather, search, news, media, music, find and ring, labels, alarms, calendar,
+her tools (weather, search, news, media, find and ring, alarms, calendar,
 volume, broadcast, …), the brain set-up at install, backup chat agents and the offline
 fallback, satellites moved to a working voice assistant when part of theirs is down (and the
 Announcer reporting it), device health pushes, the bed sensor falling back to the phone,
 the household diary and remarks, things left open, airing by the weather, batteries,
-thirsty plants, learned habits (on entry, at a time, after the phone's charger), patience
+learned habits (on entry, at a time, after the phone's charger), patience
 with ignored remarks, other characters, language and units of any household, an empty
-bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave and return times per weekday, her page in the sidebar, modules (trains, parcels), quiet during a call, plants by kind, "tell Sam …" with the answer brought back, the warm-up offer before someone is back, her settings on her page, the module marketplace and your own modules; nothing built in (trains, parcels and the label printer are marketplace modules).
+bedroom switched off while its owner is out, the Announcer reporting her chat agent down, the usual leave and return times per weekday, her page in the sidebar, modules (trains, parcels), quiet during a call, plants by kind, "tell Sam …" with the answer brought back, the warm-up offer before someone is back, her settings on her page, the module marketplace and your own modules; nothing built in: eighteen marketplace modules (trains, buses, parcels, letterbox, bins, weather warnings, energy, car, vacuum, doorbell, pets, routines, focus, music, plants, label, receipt and 3D printers), each with its own screen, settings and icon; the modules repository added by default; bed warmers apart from room heaters.
 
 A full simulated year (`tests/test_a_year.py`) runs clean.
 
@@ -32,29 +32,17 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 
 ## Module ideas
 
-For glados-modules. Each: found by itself, optional, its settings on her page.
+Done in 0.40.0: routines, bins, energy, doorbell, vacuum, car, weather warnings, receipt
+printer, pets, buses, focus, music, plants. Next ones:
 
-- **Routines:** pick a script, scene or automation on her page and give it a few
-  phrases ("movie time", "we're leaving"); she runs it, and suggests new ones from
-  the habits she learned. Also: "after she says the post came, run …".
-- **Bins:** "the paper bin goes out tonight", from Waste Collection Schedule or a
-  calendar.
-- **Energy prices and solar:** the cheap hours for the dishwasher and the car; "now's
-  a good time to run the washer".
-- **Doorbell:** who is at the door, from the camera with an image-capable agent; said
-  in the rooms where people are.
-- **Vacuum:** "start cleaning when we've all left"; what got stuck.
-- **Car:** charge level, locked or not, "is the car charged for tomorrow?".
-- **Weather warnings:** official warnings (Meteoalarm and others) said plainly, first.
-- **Receipt printer** (ha-epson-receipt-printer): the morning briefing or a to-do list
-  on paper.
-- **Pets:** feeder and litter box; "has the cat been fed?".
-- **Buses and trams:** like trains, for any public transport sensor.
-- **Focus timer:** "25 minutes of focus", with quiet in that room meanwhile.
+- **Birthdays and person profiles** as modules, through two new hooks: `profile` (a
+  module answers "what are this person's pronouns, bedroom, bedtime") and `morning` (a
+  module adds to someone's greeting: the birthday song).
+- **Washing machine / dishwasher:** "the washing is done", from a power drop.
+- **Recipes:** no-code modules made on her page.
 
-Settings that could move into modules, so her core stays small: **music** (needs Music
-Assistant), **plants**, **birthday song**. Keep in her core what any house has: people,
-rooms, phones, lights, air, safety, calendar.
+Keep in her core what any house has: people, rooms, phones, lights, air, safety,
+calendar, the Announcer.
 
 ## After that
 
@@ -62,7 +50,6 @@ rooms, phones, lights, air, safety, calendar.
 - **More sequences:** "after X you always do Y" beyond the phone's charger (leaving
   the house, a TV going off), learned the same way and asked once.
 
-- **More modules:** 3D printer moved out of core, pets (a tag's last room, the last walk), focus timer, buses.
 - **Recipes:** no-code modules made on her page ("when the washer's power drops, say it
 in the kitchen"), shared by copy and paste.
 - **More marketplace modules** in glados-modules: see "Module ideas" below.

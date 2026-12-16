@@ -69,6 +69,7 @@ class Offer:
     installed: str = ""  # the ref installed now, "" when not
     local: bool = False  # in the folder but not from this repository
     icon: str = ""  # mdi:...
+    image: str = ""  # a picture's address: the module's own icon.svg
     needs: list[str] | None = None  # what the house needs, in plain words
     setup: str = ""  # how to set it up, plain text with line breaks
 
@@ -85,11 +86,19 @@ def _need(item: Any) -> dict[str, str] | None:
             "repository": repo if _REPO.match(repo) else ""}
 
 
+def _image_url(repo: str, ref: str, key: str, manifest: dict[str, Any]) -> str:
+    name = str(manifest.get("image") or "")
+    if not re.fullmatch(r"[a-z0-9_-]{1,40}\.(svg|png)", name):
+        return ""
+    return RAW.format(repo=repo, ref=ref, path=f"{FOLDER}/{key}/{name}")
+
+
 def described(manifest: dict[str, Any]) -> dict[str, Any]:
     """Icon, needs and setup from a module's manifest, checked."""
     icon = str(manifest.get("icon") or "")
     needs = manifest.get("needs") or []
     return {"icon": icon if re.fullmatch(r"mdi:[a-z0-9-]{1,60}", icon) else "",
+            "image": str(manifest.get("image_data") or ""),
             "needs": [n for n in map(_need, needs if isinstance(needs, list) else []) if n][:10],
             "setup": str(manifest.get("setup") or "")[:4000]}
 
@@ -103,8 +112,18 @@ def repo_name(text: str) -> str:
     return text
 
 
+DEFAULT_SOURCES = ["vibribbonee/glados-modules"]  # added on a new install; removable like any
+FORGOTTEN = "market forgotten"  # repositories removed on her page: kept out of the default list too
+
+
 def sources(memory: Any) -> list[str]:
-    return list(json.loads(memory.get(SOURCES) or "[]"))
+    """The repositories added on her page. A new install starts with the GLaDOS modules."""
+    stored = memory.get(SOURCES)
+    return list(DEFAULT_SOURCES) if stored is None else list(json.loads(stored or "[]"))
+
+
+def forgotten(memory: Any) -> set[str]:
+    return set(json.loads(memory.get(FORGOTTEN) or "[]"))
 
 
 def add_source(memory: Any, repo: str) -> list[str]:
@@ -112,12 +131,14 @@ def add_source(memory: Any, repo: str) -> list[str]:
     if (repo := repo_name(repo)) not in found:
         found.append(repo)
         memory.set(SOURCES, json.dumps(found))
+    memory.set(FORGOTTEN, json.dumps(sorted(forgotten(memory) - {repo})))
     return found
 
 
 def remove_source(memory: Any, repo: str) -> list[str]:
     found = [r for r in sources(memory) if r != repo]
     memory.set(SOURCES, json.dumps(found))
+    memory.set(FORGOTTEN, json.dumps(sorted(forgotten(memory) | {repo})))
     return found
 
 
@@ -160,7 +181,8 @@ async def _offers(session: aiohttp.ClientSession, repo: str) -> list[Offer]:
         if not isinstance(manifest, dict):
             continue
         offers.append(Offer(repo, key, str(manifest.get("name") or key), str(manifest.get("what") or ""),
-                            str(manifest.get("version") or ref[:7]), ref, **described(manifest)))
+                            str(manifest.get("version") or ref[:7]), ref, **{**described(manifest),
+                            "image": _image_url(repo, ref, key, manifest)}))
     return offers
 
 
@@ -177,7 +199,8 @@ async def async_catalog(hass: HomeAssistant, memory: Any, refresh: bool = False)
         except (MarketError, aiohttp.ClientError, TimeoutError, ValueError) as err:
             problems["the default list"] = str(err) or "not reachable"
         offers: list[Offer] = []
-        for repo in dict.fromkeys(listed + sources(memory)):
+        gone = forgotten(memory)
+        for repo in dict.fromkeys(sources(memory) + [r for r in listed if r not in gone]):
             try:
                 offers += await _offers(session, repo)
             except (MarketError, aiohttp.ClientError, TimeoutError, ValueError) as err:

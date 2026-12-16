@@ -274,3 +274,37 @@ async def test_no_owner_known_nothing_switched(home: Home, freezer) -> None:
     hass.states.async_set("binary_sensor.bedroom_presence", "off", {"device_class": "presence"})
     freezer.tick(timedelta(hours=2))
     assert await Safety(hass, entry.runtime_data).async_rooms_left(dt_util.now()) == [] and not off
+
+
+async def test_the_blanket_is_not_a_room_heater(home: Home, freezer) -> None:
+    """An open window never switches the electric blanket off; a warm night is said."""
+    hass = home.hass
+    freezer.move_to(NOW)
+    entry, _ = await setup(hass, {"heat_leak_off": 5})
+    async_mock_service(hass, "assist_satellite", "announce")
+    off = async_mock_service(hass, "homeassistant", "turn_off")
+    home.entity("switch.electric_blanket", "on", area=home.bedroom, labels={"glados_heating"},
+                friendly_name="Electric blanket")
+    ctx = describe(hass, home.bedroom)
+    assert ctx.bed_warmers == ["switch.electric_blanket"] and "switch.electric_blanket" not in ctx.heaters
+    watch = AirWatch(hass, entry.runtime_data)
+    hass.states.async_set("binary_sensor.bedroom_window", "on",
+                          {"device_class": "window", "friendly_name": "Bedroom window"})
+    freezer.tick(timedelta(minutes=30))
+    assert await watch.async_heat_off(describe(hass, home.bedroom), 5) is None
+    assert not off
+    # A cold bedroom (the test house is 17.9 degrees): nothing to say.
+    assert await watch.async_check_bed_warmer(describe(hass, home.bedroom)) is None
+    # A warm one: said once, the cooler mentioned, switched off only when that is set.
+    hass.states.async_set("sensor.bedroom_temperature", "25",
+                          {"device_class": "temperature", "unit_of_measurement": "°C"})
+    home.entity("climate.bedroom_ac", "off", area=home.bedroom, hvac_modes=["off", "cool"],
+                friendly_name="Airco")
+    result = await watch.async_check_bed_warmer(describe(hass, home.bedroom))
+    assert result is not None and not off
+    assert await watch.async_check_bed_warmer(describe(hass, home.bedroom)) is None  # once
+    entry.runtime_data.options["bed_warmer_off"] = True
+    hass.states.async_set("switch.electric_blanket", "off")
+    hass.states.async_set("switch.electric_blanket", "on")
+    await watch.async_check_bed_warmer(describe(hass, home.bedroom))
+    assert off[-1].data["entity_id"] == "switch.electric_blanket"

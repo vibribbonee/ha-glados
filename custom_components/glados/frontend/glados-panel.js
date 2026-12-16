@@ -177,6 +177,7 @@ class GladosPanel extends HTMLElement {
     } else if (action === "remove") {
       if (!confirm(`Remove ${key}? Its folder is deleted.`)) return;
       await this._call({ type: "glados/market_remove", key }, `${key} removed. She restarts.`);
+      this._moduleView = null;
     } else if (action === "drop") {
       await this._call({ type: "glados/market_source", repo, add: false }, "");
     }
@@ -263,7 +264,7 @@ class GladosPanel extends HTMLElement {
               ? `${update ? `<button data-market="update" ${data}>Update to ${esc(o.version)}</button>` : `<span class="small">installed</span>`}
                  <button class="plain" data-market="remove" ${data}>Remove</button>`
               : `<button data-market="install" ${data}>Install</button>`;
-            return `<div class="offer">${this._icon(o.icon || "mdi:puzzle-outline", o.name)}<div class="what"><strong>${esc(o.name)}</strong> <span class="small">${esc(o.version)}</span>
+            return `<div class="offer">${this._icon(o.icon || "mdi:puzzle-outline", o.name, o.image)}<div class="what"><strong>${esc(o.name)}</strong> <span class="small">${esc(o.version)}</span>
               <div class="small">${esc(o.what)}</div>${this._about(o)}
               <div class="small">from <a href="https://github.com/${esc(o.repo)}" target="_blank" rel="noreferrer">${esc(o.repo)}</a></div></div>
               <div class="actions">${buttons}</div></div>`;
@@ -364,7 +365,10 @@ class GladosPanel extends HTMLElement {
       .join("")}</tbody></table>`;
   }
 
-  _icon(icon, name) {
+  _icon(icon, name, image) {
+    // A module's own picture, as an image: an SVG in an <img> can't run anything.
+    if (image && /^(data:image\/(svg\+xml|png);base64,|https:\/\/raw\.githubusercontent\.com\/)/.test(image))
+      return `<img class="icon picture" src="${esc(image)}" alt="">`;
     if (icon && customElements.get("ha-icon")) return `<ha-icon class="icon" icon="${esc(icon)}"></ha-icon>`;
     return `<span class="icon letter">${esc((name || "?").slice(0, 1).toUpperCase())}</span>`;
   }
@@ -386,17 +390,57 @@ class GladosPanel extends HTMLElement {
     return needs + setup;
   }
 
-  async _openModuleSettings(key) {
+  async _openModule(key) {
+    // Each module has its own screen: what it does, what it needs, setup, its settings.
+    this._moduleView = key;
+    this._notice = "";
     this._modSettings = this._modSettings || {};
-    if (this._modSettings[key]) {
-      delete this._modSettings[key];
-      this._render();
-      return;
-    }
-    const [found, haForm] = await Promise.all([this._call({ type: "glados/module_settings", key }, ""), loadHaForm()]);
+    this._render();
+    const m = (this._data?.modules || []).find((x) => x.domain === key);
+    const work = [loadHaForm(), m?.settings ? this._hass.callWS({ type: "glados/module_settings", key }) : null];
+    if (!this._market) work.push(this._hass.callWS({ type: "glados/market", refresh: false }).catch(() => null));
+    const [haForm, found, market] = await Promise.all(work);
     this._haForm = haForm;
     if (found) this._modSettings[key] = found;
+    if (market) this._market = market;
     this._render();
+  }
+
+  _closeModule() {
+    this._moduleView = null;
+    this._notice = "";
+    this._render();
+  }
+
+  _moduleScreen(m) {
+    const offer = (this._market?.offers || []).find((o) => o.key === m.domain && o.installed);
+    const data = offer ? `data-repo="${esc(offer.repo)}" data-key="${esc(offer.key)}" data-ref="${esc(offer.ref)}"` : "";
+    const update = offer && offer.installed !== offer.ref
+      ? `<button data-market="update" ${data}>Update to ${esc(offer.version)}</button>` : "";
+    const remove = m.kind === "installed"
+      ? `<button class="plain" data-market="remove" data-key="${esc(m.domain)}" data-repo="" data-ref="">Remove</button>` : "";
+    const source = offer
+      ? `from <a href="https://github.com/${esc(offer.repo)}" target="_blank" rel="noreferrer">${esc(offer.repo)}</a>`
+      : m.kind === "installed" ? "in /config/glados_modules" : "an add-on integration";
+    const status = m.broken
+      ? `<p class="broken">Broken: ${esc(m.broken)}</p>`
+      : m.available
+        ? `<label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>`
+        : `<p class="small">Not active yet: what it needs isn't in the house. See below.</p>`;
+    const needs = (m.needs || []).length || m.setup
+      ? `<section class="msection"><h3>What it needs</h3>${this._about({ ...m, setup: "" })}
+         ${m.setup ? `<h3>Setup</h3><div class="steps">${esc(m.setup)}</div>` : ""}</section>` : "";
+    const settings = m.settings
+      ? `<section class="msection"><h3>Settings</h3>${this._modSettings?.[m.domain]
+          ? this._moduleForm(m.domain) : `<p class="small">Loading.</p>`}</section>`
+      : `<section class="msection"><h3>Settings</h3><p class="small">This module has no settings.</p></section>`;
+    return `<div class="mscreen">
+      <button class="plain back" data-back>← All modules</button>
+      <header class="mhead">${this._icon(m.icon || "mdi:puzzle-outline", m.name, m.image)}
+        <div><h2>${esc(m.name)}</h2><p class="small">${m.version ? `version ${esc(m.version)} · ` : ""}${source}</p></div></header>
+      <p>${esc(m.what || "")}</p>
+      <div class="row">${status}${update}${remove}</div>
+      ${needs}${settings}</div>`;
   }
 
   async _saveModuleSettings(key) {
@@ -415,7 +459,8 @@ class GladosPanel extends HTMLElement {
         else values[item.name] = el.value.trim();
       }
     }
-    const saved = await this._call({ type: "glados/module_settings", key, values }, "Saved.");
+    const saved = await this._call({ type: "glados/module_settings", key, values },
+      "Saved. She restarts for a moment to use it.");
     if (saved) this._modSettings[key] = saved;
     this._render();
   }
@@ -456,21 +501,22 @@ class GladosPanel extends HTMLElement {
   }
 
   _modules(d) {
+    const open = this._moduleView && d.modules.find((m) => m.domain === this._moduleView);
+    if (open) return this._moduleScreen(open);
     if (!d.modules.length) return `<p class="empty">No modules installed yet. Find some in the marketplace below.</p>${this._marketplace()}`;
     return `<div class="grid">${d.modules
       .map(
-        (m) => `<div class="card ${m.available ? "" : "absent"}">
-          <div class="card-head">${this._icon(m.icon || (m.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), m.name)}<h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
+        (m) => `<div class="card clickable ${m.available ? "" : "absent"}" data-open-module="${esc(m.domain)}" title="Open ${esc(m.name)}">
+          <div class="card-head">${this._icon(m.icon || (m.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), m.name, m.image)}<h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
           <p class="small">${esc(m.what) || "&nbsp;"}${m.version ? ` · ${esc(m.version)}` : ""}</p>
           ${m.broken ? `<p class="small broken">Broken: ${esc(m.broken)}</p>` : ""}
           ${
             m.broken ? "" : m.available
               ? `<div class="row"><label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>
-                 ${m.settings ? `<button class="plain small-button" data-modsettings="${esc(m.domain)}">${this._modSettings?.[m.domain] ? "Close settings" : "Settings"}</button>` : ""}</div>`
-              : `<p class="small">Not in this house yet: what it reads is missing.</p>`
+                 <button class="plain small-button" data-modsettings="${esc(m.domain)}">${m.settings ? "Settings" : "Open"}</button></div>`
+              : `<p class="small">Not active yet: open it to see what it needs.</p>
+                 <button class="plain small-button" data-modsettings="${esc(m.domain)}">${m.settings ? "Settings" : "Open"}</button>`
           }
-          ${m.broken || !m.available ? this._about(m) : ""}
-          ${this._moduleForm(m.domain)}
         </div>`
       )
       .join("")}</div>${this._marketplace()}`;
@@ -526,6 +572,7 @@ class GladosPanel extends HTMLElement {
       el.addEventListener("click", () => {
         this._tab = el.dataset.tab;
         this._notice = "";
+        this._moduleView = null;
         if (this._tab === "settings" && !this._settings) this._loadSettings();
         if (this._tab === "modules" && !this._market) this._loadMarket();
         this._render();
@@ -534,7 +581,19 @@ class GladosPanel extends HTMLElement {
     this._mountForms();
     this._mountModuleForms();
     this.shadowRoot.querySelectorAll("[data-modsettings]").forEach((el) =>
-      el.addEventListener("click", () => this._openModuleSettings(el.dataset.modsettings))
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this._openModule(el.dataset.modsettings);
+      })
+    );
+    this.shadowRoot.querySelectorAll("[data-open-module]").forEach((el) =>
+      el.addEventListener("click", (ev) => {
+        if (ev.target.closest("label, input, button, a")) return; // the switch stays a switch
+        this._openModule(el.dataset.openModule);
+      })
+    );
+    this.shadowRoot.querySelectorAll("[data-back]").forEach((el) =>
+      el.addEventListener("click", () => this._closeModule())
     );
     this.shadowRoot.querySelectorAll("[data-modsave]").forEach((el) =>
       el.addEventListener("click", () => this._saveModuleSettings(el.dataset.modsave))
@@ -663,6 +722,8 @@ form.add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   padding: 12px 20px; border-top: 1px solid var(--g-soft); }
 .offer .what { flex: 1 1 240px; }
 .icon { --mdc-icon-size: 26px; width: 26px; height: 26px; color: ${BLUE}; flex: none; }
+.icon.picture { width: 30px; height: 30px; }
+.mhead .icon.picture { width: 48px; height: 48px; }
 .icon.letter { display: inline-grid; place-items: center; border: 1.5px solid ${BLUE}; border-radius: 50%;
   font-size: 13px; width: 24px; height: 24px; }
 .card-head { gap: 10px; align-items: center; }
@@ -677,7 +738,24 @@ details.setup { border: 0; margin-top: 4px; }
 details.setup summary { padding: 2px 0; font-size: 12px; color: ${BLUE}; box-shadow: none !important; }
 details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-text); background: var(--g-bg);
   padding: 10px 12px; border-left: 3px solid ${BLUE}; margin: 4px 0 8px; }
-.modform { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--g-soft); }
+.modform { margin-top: 4px; }
+.card.clickable { cursor: pointer; }
+.card.clickable:hover { box-shadow: inset 3px 0 0 ${ORANGE}; }
+.mscreen { padding: 16px 20px 24px; }
+.mscreen .back { font: inherit; font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--g-line); margin-bottom: 14px; }
+.mhead { display: flex; gap: 14px; align-items: center; }
+.mhead .icon { --mdc-icon-size: 40px; width: 40px; height: 40px; }
+.mhead .icon.picture { width: 30px; height: 30px; }
+.mhead .icon.picture { width: 48px; height: 48px; }
+.icon.letter { width: 38px; height: 38px; font-size: 18px; }
+.mhead h2 { margin: 0; font-size: 22px; font-weight: 400; }
+.mhead p { margin: 2px 0 0; }
+.mhead a, .mscreen a { color: ${BLUE}; text-decoration: none; }
+.mscreen .row { margin: 12px 0 4px; }
+.mscreen .row button { font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; border-radius: 2px; }
+.msection { border-top: 1px solid var(--g-soft); margin-top: 18px; padding-top: 6px; }
+.msection h3 { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; color: var(--g-muted); margin: 12px 0 6px; }
+.msection .steps { white-space: pre-wrap; font-size: 14px; background: var(--g-bg); padding: 12px 14px; border-left: 3px solid ${BLUE}; }
 .offer .actions { display: flex; gap: 8px; align-items: center; }
 .market a { color: ${BLUE}; text-decoration: none; }
 .sources, .problems { margin: 4px 20px 16px; padding-left: 18px; font-size: 13px; color: var(--g-muted); }

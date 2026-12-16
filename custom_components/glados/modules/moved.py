@@ -1,7 +1,7 @@
 """Modules that used to be built in: a notice where the house used one.
 
-Trains, parcels and the label printer were part of GLaDOS until 0.39.0; now they are
-marketplace modules. A house that has what one of them reads gets a Repairs notice
+Trains, parcels and the label printer were part of GLaDOS until 0.39.0, music and
+plants until 0.40.0; now they are marketplace modules. A house that has what one of them reads gets a Repairs notice
 saying so, with the one step: install it from her page. The notice goes away once it
 is installed, or when the house no longer has what it reads.
 """
@@ -21,12 +21,17 @@ MOVED = {
     "trains": ("Trains", RAIL),
     "parcels": ("Parcels", PARCELS),
     "label_printer": ("Label printer", {"brother_label_printer"}),
+    "music": ("Music", {"music_assistant"}),
+    "plants": ("Plants", {"plant"}),
 }
 
 
 def _has(hass: HomeAssistant, key: str, domains: set[str], options: dict) -> bool:
     if key == "trains" and options.get("departure_sensors"):
         return True  # picked in her old settings
+    if key == "plants" and (hass.states.async_entity_ids("plant") or any(
+            s.attributes.get("device_class") == "moisture" for s in hass.states.async_all("sensor"))):
+        return True
     if any(hass.config_entries.async_entries(domain) for domain in domains):
         return True
     return any(entry.platform in domains for entry in er.async_get(hass).entities.values())

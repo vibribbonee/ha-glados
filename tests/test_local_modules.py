@@ -91,6 +91,7 @@ async def test_the_marketplace(home: Home, tmp_path: Path, aioclient_mock) -> No
     hass.config.config_dir = str(tmp_path)
     entry, _ = await setup(hass, {})
     memory = entry.runtime_data.memory
+    memory.set(market.SOURCES, "[]")  # only the repository this test serves
     aioclient_mock.get(market.INDEX_URL, text=json.dumps({"repositories": ["me/mods"]}))
     aioclient_mock.get("https://api.github.com/repos/me/mods/releases/latest", text=json.dumps({"tag_name": "v1.0"}))
     aioclient_mock.get("https://api.github.com/repos/me/mods/contents/glados_modules?ref=v1.0",
@@ -139,3 +140,18 @@ async def test_moved_modules_noticed(home: Home, tmp_path: Path) -> None:
     await async_load(hass, set())
     assert check(hass, {"departure_sensors": ["sensor.x"]}) == []  # installed: the notice goes
     assert not ir.async_get(hass).async_get_issue("glados", "module_moved_trains")
+
+
+def test_the_glados_modules_are_added_by_default() -> None:
+    from custom_components.glados.modules import market
+
+    class Memory(dict):
+        def set(self, key, value):
+            self[key] = value
+
+    memory = Memory()
+    assert market.sources(memory) == ["vibribbonee/glados-modules"]  # a new install
+    market.remove_source(memory, "vibribbonee/glados-modules")
+    assert market.sources(memory) == [] and "vibribbonee/glados-modules" in market.forgotten(memory)
+    market.add_source(memory, "vibribbonee/glados-modules")
+    assert market.sources(memory) == ["vibribbonee/glados-modules"] and not market.forgotten(memory)

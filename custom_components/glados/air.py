@@ -34,6 +34,8 @@ from .const import (
     CONF_CO2_REMINDER,
     CONF_CO2_REPEATS,
     CONF_COLD_OUTSIDE,
+    CONF_BED_WARM_ABOVE,
+    CONF_BED_WARMER_OFF,
     CONF_HEAT_LEAK_OFF,
     CONF_SCHEDULE,
     DEFAULTS,
@@ -176,6 +178,7 @@ class AirWatch:
                                             self.style, reminder, ctx)
             await self.async_check_windows_here(ctx)
             await self.async_check_heat_leak(ctx)
+            await self.async_check_bed_warmer(ctx)
             if heat_off or self.data.memory.get(PAUSED_HEAT.format(area.id)):
                 await self.async_heat_off(ctx, heat_off)
         await self.async_check_loose_windows(rooms)
@@ -340,6 +343,40 @@ class AirWatch:
         return await self.data.announcer.async_announce(AnnounceRequest(
             facts=line, voice=VOICE_GLADOS, area=ctx.area, glados_line=line,
             ignore_schedule=True))
+
+    async def async_check_bed_warmer(self, ctx: RoomContext) -> dict[str, Any] | None:
+        """A bed warmer switched on in a warm room: said once, and switched off if wanted.
+
+        Once per switch-on. The room's air conditioning, if it has one, is mentioned:
+        on a hot night that is what helps. Never anything switched on.
+        """
+        options = self.data.options
+        warm = float(options.get(CONF_BED_WARM_ABOVE, DEFAULTS[CONF_BED_WARM_ABOVE]))
+        if ctx.temperature is None or ctx.temperature < warm:
+            return None
+        for entity_id in ctx.bed_warmers:
+            state = self.hass.states.get(entity_id)
+            if state is None or not _running(self.hass, entity_id, _HEAT_ON):
+                continue
+            key = f"bed warmer {entity_id}"
+            if self.data.memory.get(key) == state.last_changed.isoformat():
+                continue
+            self.data.memory.set(key, state.last_changed.isoformat())
+            off = bool(options.get(CONF_BED_WARMER_OFF, DEFAULTS[CONF_BED_WARMER_OFF]))
+            if off:
+                await _switch(self.hass, [entity_id], None)
+            name = _short(state.name)
+            cooler = next((self.hass.states.get(e) for e in ctx.coolers
+                           if not _running(self.hass, e, _COOL_ON)), None)
+            line = (f"The {name} is on, and it is already {degrees(ctx.temperature)} in here. "
+                    + ("I switched it off. " if off else "")
+                    + (f"The {_short(cooler.name)} would do more for you tonight." if cooler is not None
+                       else ("" if off else "You may not need it tonight.")))
+            if not ctx.occupied:
+                return {"spoken": False, "switched_off": [entity_id] if off else []}
+            return await self.data.announcer.async_announce(AnnounceRequest(
+                facts=line.strip(), voice=VOICE_GLADOS, area=ctx.area, glados_line=line.strip()))
+        return None
 
     async def async_heat_off(self, ctx: RoomContext, after_minutes: int) -> dict[str, Any] | None:
         """A window open this long with the heating or cooling on: switch it off.

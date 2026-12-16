@@ -110,7 +110,7 @@ Nothing is hard-coded. She works it out from your areas, labels and names. Her l
 
 While a voice satellite listens or speaks, the speakers playing in its room go down (**Lower music to**, 10%) and come back to their own volume after, unless you changed it meanwhile.
 
-Smoke, gas, carbon monoxide and water-leak sensors need no label: any sensor of that kind sets off the safety alarm on every speaker and phone. 3D printers with a `…print_status` sensor are found the same way.
+Smoke, gas, carbon monoxide and water-leak sensors need no label: any sensor of that kind sets off the safety alarm on every speaker and phone.
 
 She stays quiet when someone is in bed, before a morning alarm, in a dark bedroom, on Do Not Disturb, or while a video plays in that room.
 
@@ -145,14 +145,27 @@ Someone who moves in gets theirs straight away. Existing helpers keep working an
 GLaDOS needs only a chat agent. Everything that depends on what a house has is a
 **module**, installed on her page: **GLaDOS → Modules → Marketplace**. Each shows what it
 needs and how to set it up, has its own switch, and its own settings when it has any.
-The first ones, in [glados-modules](https://github.com/vibribbonee/glados-modules):
+Her page starts with the [glados-modules] repository added; remove it there if you like. In it(https://github.com/vibribbonee/glados-modules):
 
 | Module | Adds |
 |---|---|
 | Trains | Which train to catch, a heads-up and when to leave, with live delays; replacement buses in the briefing |
-| Parcels | "Any parcels?", and how many are out for delivery in the morning report |
-| Label printer | "Print a label that says Spices", on a Brother network label printer |
+| Buses | "When's the next bus?", and when to leave for it |
+| Parcels | "Any parcels?", and how many come today in the morning briefing |
 | Letterbox | Says when post comes; "any post today?" |
+| Bins | Which bin goes out tomorrow, the evening before; "which bin is it this week?" |
+| Weather warnings | Orange and red warnings said once, with when; in the briefing |
+| Energy | The cheapest hours for the washing machine; a good moment when the sun is strong |
+| Car | Battery, range, charging, locked or not; a low battery at bedtime |
+| Vacuum | "Start the vacuum", "where is it?"; an error said; an offer to clean when everyone is out |
+| Doorbell | "Someone is at the front door" in the rooms where people are; who it is, with a camera and an AI task |
+| Pets | "I fed the cat", "has the cat been fed?"; a reminder when a feeding is missed |
+| Routines | "Movie night", "start dinner": your scripts, scenes and automations by name |
+| Focus | "Focus for 25 minutes": that room stays quiet, then "Focus time is over" |
+| Music | "Play some jazz", "play my favourites", on the speaker in your room |
+| Plants | A thirsty plant, said in its room; a push in the evening |
+| Label printer | "Print a label that says Spices" |
+| Receipt printer | "Print my day", "print the shopping list" |
 | 3D printer | Says when a print finishes, fails or pauses; "how's the print?" |
 
 Write your own in `/config/glados_modules/` and share it on GitHub; anyone can add your

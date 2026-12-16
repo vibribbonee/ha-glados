@@ -389,6 +389,8 @@ def ws_module_settings(hass: HomeAssistant, connection: websocket_api.ActiveConn
     try:
         values = save_module_settings(hass, msg["key"], msg["values"]) if "values" in msg \
             else module_settings(hass, msg["key"])
+        if "values" in msg:
+            _restart_glados(hass)  # what a module offers and watches can depend on its settings
     except ValueError as err:
         connection.send_error(msg["id"], "invalid", str(err))
         return

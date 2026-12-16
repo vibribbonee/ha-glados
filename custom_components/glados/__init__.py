@@ -51,7 +51,6 @@ from .batteries import Batteries
 from .bedtime import Bedtimes
 from .learning import Learning
 from .openings import Openings
-from .plants import Plants
 from .rhythm import Rhythm
 from .calls import Calls
 from .character import Character
@@ -270,7 +269,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     entry.async_on_unload(run.learning.start())
     heart.add("doors", Openings(hass, run).async_tick)
     heart.add("batteries", Batteries(hass, run).async_tick)
-    heart.add("plants", Plants(hass, run).async_tick)
     run.household = Household(hass, run)
     heart.add("the household", run.household.async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)

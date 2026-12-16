@@ -432,14 +432,10 @@ def _tools():
 
 
 def more_tools(data, hass=None) -> list[llm.Tool]:
-    """Her extra tools; the web search only when a search agent is set, music only
-    with Music Assistant."""
+    """Her extra tools; the web search only when a search agent is set. Music is a
+    module (glados-modules), like everything that needs a particular integration."""
     forecast, search, media, find, news = _tools()
     tools = [forecast(data), media(data), find(data)]
-    if hass is not None:
-        from .music import _tool as music_tool, ma_entry
-        if ma_entry(hass):
-            tools.append(music_tool()(data))
     if data.options.get(CONF_SEARCH_AGENT):
         tools += [search(data), news(data)]
     return tools

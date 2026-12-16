@@ -48,7 +48,6 @@ from .const import (
     CONF_OPENINGS,
     CONF_BATTERIES,
     CONF_LEARN,
-    CONF_PLANTS,
     CONF_CALLS,
     CONF_TALK_BACK,
     CONF_TALKATIVE,
@@ -74,6 +73,8 @@ from .const import (
     CONF_OFFLINE_MINUTES,
     CONF_FIRE_GRACE,
     CONF_HEAT_LEAK_OFF,
+    CONF_BED_WARM_ABOVE,
+    CONF_BED_WARMER_OFF,
     CONF_NIGHT_FROM,
     CONF_NIGHT_UNTIL,
     CONF_NIGHT_VOLUME,
@@ -238,12 +239,13 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_FIRE_RISK, True, SWITCH, bool),
         (CONF_FIRE_GRACE, True, _number(1, 120, 1, "min"), int),
         (CONF_HEAT_LEAK_OFF, True, _number(0, 120, 1, "min"), int),
+        (CONF_BED_WARM_ABOVE, True, _number(15, 30, 0.5, "°C"), float),
+        (CONF_BED_WARMER_OFF, True, SWITCH, bool),
         (CONF_LEFT_ON, True, SWITCH, bool),
         (CONF_AWAY_COMFORT, True, _number(0, 240, 5, "min"), int),
         (CONF_AWAY_OFF, True, _number(0, 240, 5, "min"), int),
         (CONF_OPENINGS, True, SWITCH, bool),
         (CONF_BATTERIES, True, SWITCH, bool),
-        (CONF_PLANTS, True, SWITCH, bool),
         (CONF_CALLS, True, SWITCH, bool),
         (CONF_DEVICE_HEALTH, True, SWITCH, bool),
         (CONF_OFFLINE_MINUTES, True, _number(5, 1440, 5, "min"), int),
@@ -295,7 +297,8 @@ SECTIONS: dict[str, list[Field]] = {
     ],
 }
 # Kept in Celsius; shown and asked for in what the home uses.
-DEGREES = {CONF_COLD_OUTSIDE: (-20, 25), CONF_COLD_BELOW: (5, 25), CONF_WARM_ABOVE: (18, 35)}
+DEGREES = {CONF_COLD_OUTSIDE: (-20, 25), CONF_COLD_BELOW: (5, 25), CONF_WARM_ABOVE: (18, 35),
+           CONF_BED_WARM_ABOVE: (15, 30)}
 
 
 def shown_degrees(options: dict[str, Any]) -> dict[str, Any]:

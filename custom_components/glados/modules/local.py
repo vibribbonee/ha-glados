@@ -44,8 +44,24 @@ def read_manifest(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"{MANIFEST} is not an object")
     installed = path / INSTALLED
-    return {**data, "key": path.name,
+    image = _image(path, str(data.get("image") or ""))
+    return {**data, "key": path.name, "image_data": image,
             "source": json.loads(installed.read_text(encoding="utf-8")) if installed.exists() else None}
+
+
+IMAGE_MAX = 30_000  # bytes: an icon, not a photo
+
+
+def _image(path: Path, name: str) -> str:
+    """The module's own icon as a data URL, shown as an image (never as live markup)."""
+    import base64
+    if not re.fullmatch(r"[a-z0-9_-]{1,40}\.(svg|png)", name):
+        return ""
+    file = path / name
+    if not file.is_file() or file.stat().st_size > IMAGE_MAX:
+        return ""
+    kind = "image/svg+xml" if name.endswith(".svg") else "image/png"
+    return f"data:{kind};base64,{base64.b64encode(file.read_bytes()).decode()}"
 
 
 def scan(root: Path) -> list[tuple[Path, dict[str, Any] | None, str]]:

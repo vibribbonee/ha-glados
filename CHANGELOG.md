@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.40.0
+
+### Added
+- **Thirteen new modules** in the marketplace: Bins, Weather warnings, Energy (cheapest hours, sunny moments), Car, Vacuum, Doorbell, Pets, Buses, Routines (run your scripts and scenes by name), Focus (a quiet room for a while), Receipt printer, and Music and Plants (below). Each is only offered when the house has what it reads.
+- **Every module is configurable,** with its own screen: open a module card for what it does, what it needs, the setup steps and its settings. Modules that find things by themselves also let you pick the entities yourself.
+- **Each module has its own icon.**
+- **The GLaDOS modules repository is added by default** on a new install. Remove it on her page if you like; it stays removed.
+- **Bed warmers on a warm night:** an electric blanket or heated mattress switched on while the bedroom is warm (21 °C by default) gets a remark, with the air conditioning mentioned if the room has one. Optionally she switches it off again. Both in Configure → Air and heating.
+
+### Changed
+- **An open window no longer switches off an electric blanket** (or a heated mattress, anything named blanket, mattress, deken, …). It warms the bed, not the room. It no longer counts as a room heater for "too cold in here" either.
+- **Music (Music Assistant) and Plants are now modules,** like trains and parcels. If your house uses them, Repairs shows a notice; install them from the marketplace. Pausing, volume and the sleep timer stay built in.
+- Saving a module's settings restarts GLaDOS for a moment so the module uses them.
+- Modules that depend on their own settings (such as Pets with names) now start correctly.
+
+### For module writers
+- `quiet` hook (`API_VERSION = 3`): a module can keep a room quiet for a reason.
+- `image` in the manifest: your own icon file.
+
 ## 0.39.0
 
 ### Changed

@@ -140,6 +140,8 @@
               "fire_risk": "Fire risks",
               "fire_risk_grace": "Fire risk: switch off after the warning",
               "heat_leak_off": "Heating off with a window open after",
+              "bed_warm_above": "Bed warmer on a warm night: from",
+              "bed_warmer_off": "Bed warmer on a warm night: switch it off",
               "left_on_push": "Left on when nobody's home",
               "away_shutdown": "Switch off when nobody comes back after",
               "away_comfort_off": "Switch heaters, AC and fans off after",
@@ -147,7 +149,6 @@
               "offline_minutes": "Offline for",
               "open_doors": "Doors, rain and heat",
               "low_batteries": "Low batteries",
-              "plants": "Thirsty plants",
               "calls": "Quiet during a phone call"
             },
             "data_description": {
@@ -158,6 +159,8 @@
               "safety_alarm": "Smoke, gas, carbon monoxide or a water leak (any sensor of that kind): the Announcer warns on every speaker, past every quiet rule, and every occupant's phone gets it. Repeats until it clears; then the all-clear.",
               "fire_risk": "Anything labelled glados_fire_risk (a soldering iron, a space heater) on past its own Fire risk limit. Its Fire risk select says what then: warn in its room and switch off a while later (default), only warn, or switch off straight away. At night, or when she must stay quiet, she switches it off and tells the phones.",
               "fire_risk_grace": "With a device's Fire risk select on Warn, then switch off: minutes after her warning before she switches it off and tells the phones.",
+              "bed_warm_above": "An electric blanket or heated mattress (named blanket, mattress, deken, …, labelled heating) switched on while its room is this warm: she says so, and mentions the air conditioning if the room has one. An open window never switches a bed warmer off: it warms the bed, not the air.",
+              "bed_warmer_off": "On a warm night she also switches the bed warmer off again, and says so.",
               "heat_leak_off": "A window open this many minutes while the room's heating or cooling runs: she switches it off, and puts it back when the windows are shut unless someone changed it. 0: she only remarks.",
               "left_on_push": "Nobody home for 5 minutes: a push with what is still on (glados_left_on, glados lights) and which windows are open, with a Switch it all off button.",
               "away_shutdown": "Still nobody home this many minutes after that push, and nobody pressed the button: she switches it all off herself and tells the phones. 0: never.",
@@ -166,7 +169,6 @@
               "offline_minutes": "How long a device must be offline before the push.",
               "open_doors": "A fridge or freezer open for three minutes, an outside door for five, the garage for twenty, a window open when it starts to rain or when it is hotter outside than in, and at bedtime what is still open or not locked. Twice at most; a door you leave open on purpose she stops mentioning. The label GLaDOS door marks any outside door, GLaDOS ignore leaves a sensor alone.",
               "low_batteries": "One push in the daytime when batteries that you have to replace are low, and one more when they are nearly empty. Never more than twice.",
-              "plants": "A soil moisture sensor named after a plant (or the Plant integration) that reports dry: said in its room in the daytime, twice at most, else one push in the evening.",
               "calls": "While your phone is on a call (the Home Assistant app on Android reports it) or a desk phone's \"on a call\" sensor is on, the music in that room pauses and she says nothing there. The music plays again after."
             }
           },
