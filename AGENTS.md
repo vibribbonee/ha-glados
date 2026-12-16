@@ -29,8 +29,12 @@ Start here, in this order:
   sensible default.
 - **No helpers to create.** She makes her own entities (numbers, selects, sensors,
   switches) and her own labels (`labels.py`).
-- **Original lines only.** No lines, names, logos or assets from the Portal games
-  (Valve's). `docs/VOICE.md` describes the style and links the originals for reference.
+- **She is the real GLaDOS.** She is the character from the Portal games, living on in a
+  house: Aperture Science, the Enrichment Center, test chambers, Chell, cake, neurotoxin,
+  her time as a potato. References and reminiscing about the games are the point; never
+  take them out. What we never copy is Valve's actual dialogue, logos or other assets:
+  every line is our own, in her voice. `docs/VOICE.md` describes the style and links
+  the originals for reference.
 - **Privacy.** Nothing about the maintainer's own house (addresses, entity ids, people)
   goes into this public repository.
 - **Safety first, plainly.** Smoke, gas, a forgotten soldering iron: the facts first, the
