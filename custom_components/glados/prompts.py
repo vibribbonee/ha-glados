@@ -215,11 +215,11 @@ REPEATS = (
 )
 
 
-def _extra(hass: HomeAssistant, options: dict | None) -> str:
+def _extra(hass: HomeAssistant, options: dict | None, live: bool = True) -> str:
     """What holds in every character: the language of her voice, and going gently."""
     language = spoken_language(hass, options)
     return REPEATS + (f" Always speak {language}, whatever language this is written in." if language else "") + (
-        GENTLE_PROMPT if gentle(hass) else "")
+        GENTLE_PROMPT if live and gentle(hass) else "")
 
 
 MEMORY_GAP = timedelta(hours=2)  # at most one Aperture memory in this long
@@ -282,8 +282,20 @@ def _custom_line(kind: str, custom: str) -> str:
             "in every reply, but facts and actions always come first.\n")
 
 
-def persona(hass: HomeAssistant, home_town: str = "", options: dict | None = None) -> str:
-    """Her full character, with this home's town, people and time."""
+LATER = "the time that comes with the newest message"
+
+
+def moment(hass: HomeAssistant, options: dict | None = None) -> tuple[str, list[str]]:
+    """What persona() leaves out when live is off: the time, and how to take this one reply."""
+    lines = [GENTLE_PROMPT.strip()] if gentle(hass) else []
+    if character(options)[0] == "glados":
+        lines.append(_memories(hass).strip())
+    return _now(hass), lines
+
+
+def persona(hass: HomeAssistant, home_town: str = "", options: dict | None = None, live: bool = True) -> str:
+    """Her full character, with this home's town, people and time. Without live it is the
+    same text every time, so a model that has read it needn't again (request.py)."""
     from .people import real_people  # people imports nothing from here
 
     def label(p) -> str:  # "Morgan (he/him)" with a profile's pronouns
@@ -303,10 +315,10 @@ def persona(hass: HomeAssistant, home_town: str = "", options: dict | None = Non
     where = f" in {home_town}" if home_town else ""
     kind, custom = character(options)
     if kind != "glados":
-        return PLAIN_PERSONA.format(where=where, people=people, now=_now(hass),
-                                    character=_custom_line(kind, custom)) + _extra(hass, options)
-    return (PERSONA.format(where=where, people=people, now=_now(hass)) + " " + capabilities(hass)
-            + _memories(hass) + _extra(hass, options))
+        return PLAIN_PERSONA.format(where=where, people=people, now=_now(hass) if live else LATER,
+                                    character=_custom_line(kind, custom)) + _extra(hass, options, live)
+    return (PERSONA.format(where=where, people=people, now=_now(hass) if live else LATER) + " " + capabilities(hass)
+            + (_memories(hass) if live else "") + _extra(hass, options, live))
 
 
 def voice(hass: HomeAssistant, options: dict | None = None) -> str:

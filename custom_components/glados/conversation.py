@@ -21,7 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import agents
+from . import agents, request
 from .announce import AnnounceRequest
 from .const import (
     CONF_ANNOUNCER,
@@ -33,13 +33,12 @@ from .const import (
     DOMAIN,
     VOICE_ANNOUNCER,
 )
-from .prompts import persona
+from .prompts import moment, persona
 from .setpieces import offline_line
 from .speech import clean_for_speech
 
 
 _LOGGER = logging.getLogger(__name__)
-BRAIN_TIMEOUT = 30  # seconds: a chat agent that hangs is treated as down, and the next is asked
 LOCAL_AGENT = "conversation.home_assistant"
 
 
@@ -103,13 +102,43 @@ class GladosAgent(conversation.ConversationEntity):
         response.async_set_error(intent.IntentResponseErrorCode.UNKNOWN, text)
         return ConversationResult(response, user_input.conversation_id)
 
-    def _instructions(self, user_input: ConversationInput) -> str | None:
+    def _instructions(self, user_input: ConversationInput, live: bool = True) -> str | None:
         opts = self.options
         parts = [
-            persona(self.hass, str(opts[CONF_HOME_TOWN] or ""), opts) if opts[CONF_PERSONALITY] else "",
+            persona(self.hass, str(opts[CONF_HOME_TOWN] or ""), opts, live) if opts[CONF_PERSONALITY] else "",
             user_input.extra_system_prompt or "",
         ]
         return "\n\n".join(p for p in parts if p) or None
+
+    async def _ask(self, user_input: ConversationInput, brain: str) -> ConversationResult:
+        """Ask one chat agent. One that has her tools gets the short way: a fixed part
+        it can keep in memory, and what is true right now with the question."""
+        apis = request.agent_apis(self.hass, brain)
+        data = getattr(self._entry, "runtime_data", None)
+        short = apis is not None and DOMAIN in apis and data is not None
+        text, lines, asked, token = user_input.text, [], None, None
+        if short:
+            now, lines = moment(self.hass, self.options if self.options[CONF_PERSONALITY] else {"character": "plain"})
+            lines += request.live_lines(self.hass, data, user_input.device_id, user_input.context)
+            text = request.with_live(self.hass, user_input.conversation_id, text, now, lines)
+            if user_input.language.lower().startswith("en"):  # she picks by English words
+                asked = request.Asked(user_input.text, request.ASSIST in apis,
+                                      request.kept_tools(self.hass, user_input.conversation_id))
+            else:
+                asked = request.Asked("", request.ASSIST in apis, everything=True)
+            token = request.ASKED.set(asked)
+        try:
+            result = await conversation.async_converse(
+                self.hass, text, user_input.conversation_id, user_input.context,
+                language=user_input.language, agent_id=brain, device_id=user_input.device_id,
+                satellite_id=user_input.satellite_id,
+                extra_system_prompt=self._instructions(user_input, live=not short))
+        finally:
+            if token is not None:
+                request.ASKED.reset(token)
+        if asked is not None and not _failed(result):
+            request.remember(self.hass, result.conversation_id, lines, asked)
+        return result
 
     async def _fallback(self, user_input: ConversationInput,
                         failed: ConversationResult | None) -> ConversationResult:
@@ -155,22 +184,14 @@ class GladosAgent(conversation.ConversationEntity):
             )
         result = None
         main_worked: bool | None = None  # None: not asked this time
-        for brain in agents.chain(self.hass, self.options, agent):
+        brains = agents.chain(self.hass, self.options, agent)
+        for i, brain in enumerate(brains):
+            wait = agents.patience(self.hass, brain, others=i + 1 < len(brains))
             try:
-                async with asyncio.timeout(BRAIN_TIMEOUT):
-                    result = await conversation.async_converse(
-                        self.hass,
-                        user_input.text,
-                        user_input.conversation_id,
-                        user_input.context,
-                        language=user_input.language,
-                        agent_id=brain,
-                        device_id=user_input.device_id,
-                        satellite_id=user_input.satellite_id,
-                        extra_system_prompt=self._instructions(user_input),
-                    )
+                async with asyncio.timeout(wait):
+                    result = await self._ask(user_input, brain)
             except TimeoutError:
-                _LOGGER.warning("Chat agent %s took over %ss; trying the next", brain, BRAIN_TIMEOUT)
+                _LOGGER.warning("Chat agent %s took over %ss; trying the next", brain, wait)
                 result = None
             except Exception as err:  # noqa: BLE001 - any failure: the next one, never silence
                 _LOGGER.warning("Chat agent %s failed: %s; trying the next", brain, err)

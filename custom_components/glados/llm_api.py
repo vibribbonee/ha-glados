@@ -35,6 +35,7 @@ from .audio import audible_player, find_player
 from .addon import addon_prompts, addon_tools
 from .tools_more import more_tools
 from .announce import AnnounceRequest, blocked_reason
+from .request import ASKED, assist_tools, choose
 from .setpieces import Own
 from .briefing import async_briefing
 from .departures import still_on
@@ -1163,7 +1164,9 @@ class GladosAPI(llm.API):
         super().__init__(hass=hass, id=API_ID, name=API_NAME)
         self.data = data
 
-    def prompt(self) -> str:
+    def prompt(self, live: bool = True) -> str:
+        """Her instructions. Without live, only what stays the same: the rest then
+        travels with the question (request.py)."""
         now = dt_util.now()
         notes, used = [], 0
         for note in self.data.memory.notes():
@@ -1181,10 +1184,15 @@ class GladosAPI(llm.API):
         if incidents := summary(self.data.memory, {p.entity_id: p.name.capitalize() for p in real_people(self.hass)}):
             file += " " + incidents
         from .incidents import mood_line
-        if mood := mood_line(self.hass, self.data.memory):
+        if live and (mood := mood_line(self.hass, self.data.memory)):
             file += " " + mood
         return (
-            f"Today is {spoken_date(now)}, {_hm(now)}. Use these tools for reminders, "
+            (f"Today is {spoken_date(now)}, {_hm(now)}. " if live else
+             "The time, the live house and the devices in the room come with the newest message, between "
+             "square brackets: use them, and never read them out or mention them. "
+             "To operate one device, pass its name exactly as listed and nothing else: no area, no device class. "
+             "Only for a whole room pass the area with the domain, such as light. ")
+            + "Use these tools for reminders, "
             "leave times, the calendar and the permanent file. Dates and times come back "
             "already worked out: say them as given and never calculate one yourself. "
             "Report only what a tool returned; if it failed, say so. When told to be "
@@ -1196,13 +1204,19 @@ class GladosAPI(llm.API):
             + (f"\nHouse notes: {notes_text}" if (notes_text := str(
                 self.data.options.get(CONF_HOUSE_NOTES) or "").strip()) else "")
             + (f"\n{shared}" if (shared := people_profiles(self.hass)) else "")
-            + (f"\n{house_state(self.hass)}" if self.data.options.get(CONF_LIVE_HOUSE, True) else "")
+            + (f"\n{house_state(self.hass)}" if live and self.data.options.get(CONF_LIVE_HOUSE, True) else "")
         )
 
     @override
     async def async_get_api_instance(self, llm_context: llm.LLMContext) -> llm.APIInstance:
         extra = addon_prompts(self.hass)
         options = self.data.options
+        if (asked := ASKED.get()) is not None:  # asked through GLaDOS: only what it takes
+            tools = self._tools(options)
+            if not asked.assist:
+                tools = await assist_tools(self.hass, llm_context) + tools
+            return llm.APIInstance(api=self, api_prompt=f"{self.prompt(live=False)} {extra}".strip(),
+                                   llm_context=llm_context, tools=choose(tools, asked))
         room = ""
         if options.get(CONF_ROOM_DEVICES, True):
             from .lookup import room_lines
@@ -1210,11 +1224,14 @@ class GladosAPI(llm.API):
             if area is None and (person := _who(self.hass, llm_context)):
                 area = person_area(self.hass, person)  # typed in the app: the room they're in
             room = room_lines(self.hass, area)
-        own = [HouseLookup(self.data)] + ([DeviceControl(self.data)] if options.get(CONF_OWN_CONTROL) else [])
         return llm.APIInstance(
             api=self,
             api_prompt="\n".join(x for x in (f"{self.prompt()} {extra}".strip(), room) if x),
             llm_context=llm_context,
-            tools=[tool(self.data) for tool in TOOLS] + own + more_tools(self.data, self.hass)
-            + addon_tools(self.hass, self.data),
+            tools=self._tools(options),
         )
+
+    def _tools(self, options: Any) -> list[llm.Tool]:
+        own = [HouseLookup(self.data)] + ([DeviceControl(self.data)] if options.get(CONF_OWN_CONTROL) else [])
+        return ([tool(self.data) for tool in TOOLS] + own + more_tools(self.data, self.hass)
+                + addon_tools(self.hass, self.data))

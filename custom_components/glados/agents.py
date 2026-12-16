@@ -8,8 +8,9 @@ set under "Backup chat agents", without anyone noticing more than a moment.
 When the main one fails twice in a row, her main systems count as down (the Announcer
 says so, voices_backup.py) until it answers again.
 
-An agent that failed is skipped for a few minutes, so the next request doesn't wait
-for it again; after that it is tried again, and used again as soon as it answers.
+An agent that failed is skipped for five minutes, and longer each time it fails again
+(an hour at most), so the next request doesn't wait for it; after that it is tried
+again, briefly, and used again as soon as it answers.
 """
 
 from __future__ import annotations
@@ -22,8 +23,17 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_BACKUP_AGENTS, CONF_CHAT_AGENT
 
-DOWN_FOR = timedelta(minutes=5)
+DOWN_FOR = timedelta(minutes=5)  # after a failure; twice as long after each next one
+DOWN_MOST = timedelta(hours=1)
 HEALTH = "glados_agent_health"  # hass.data: agent -> down until
+FAILS = "glados_agent_fails"  # hass.data: agent -> failures in a row
+PATIENCE = 30  # seconds for an answer: one that hangs is treated as down, and the next is asked
+LESS_PATIENCE = 12  # for one that failed last time, while another is ready to answer
+
+
+def patience(hass: HomeAssistant, agent: str, others: bool) -> int:
+    """How long this agent gets. A computer that crawls costs the long wait once."""
+    return LESS_PATIENCE if others and hass.data.get(FAILS, {}).get(agent) else PATIENCE
 
 
 def chain(hass: HomeAssistant, options: dict[str, Any], first: str = "") -> list[str]:
@@ -48,11 +58,15 @@ def usable(hass: HomeAssistant, agent: str) -> bool:
 
 
 def failed(hass: HomeAssistant, agent: str) -> None:
-    hass.data.setdefault(HEALTH, {})[agent] = dt_util.now() + DOWN_FOR
+    fails = hass.data.setdefault(FAILS, {})
+    fails[agent] = fails.get(agent, 0) + 1
+    away = min(DOWN_FOR * 2 ** (fails[agent] - 1), DOWN_MOST) if fails[agent] < 10 else DOWN_MOST
+    hass.data.setdefault(HEALTH, {})[agent] = dt_util.now() + away
 
 
 def worked(hass: HomeAssistant, agent: str) -> None:
     hass.data.setdefault(HEALTH, {}).pop(agent, None)
+    hass.data.setdefault(FAILS, {}).pop(agent, None)
 
 
 def down(hass: HomeAssistant) -> dict[str, datetime]:

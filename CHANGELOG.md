@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.53.0
+
+### Changed
+- **Much less to read per question.** A model reads the whole request before it answers, and a local one only keeps what it has read up to the first change. The clock, the live house and a random line used to sit near the front, so everything was read again every time. Now what never changes goes first, and what is true right now travels with the question; later in a conversation, only what changed.
+- **Only the tools a question is about.** She has over forty, and every core adds more. A small set is always there, the best matches for the question join it, and `other_ability` reaches the rest, so nothing is lost. Cores need no change. In another language than English, every tool is still sent.
+- An agent with only GLaDOS ticked, not Assist, can now operate devices too, and never switches all of a room's sockets at once. Keep Assist ticked for a small model: it chose the right action more often in our tests.
+- A chat agent that is too slow costs the long wait (30 seconds) once. After that it gets 12 seconds when a backup is ready, and is tried less often while it keeps failing.
+
+A chat agent that uses her tools without going through GLaDOS gets everything at once, as before.
+
 ## 0.52.2
 
 ### Fixed
