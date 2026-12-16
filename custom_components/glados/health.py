@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import BED_CLASSES, BED_PATTERN, CONF_DEVICE_HEALTH, CONF_OFFLINE_MINUTES, DEFAULTS
 from .people import phones, real_people
-from .registry import area_name, area_of
+from .registry import area_name, area_of, bed_sensor
 from .rooms import is_room_sensor
 
 if TYPE_CHECKING:
@@ -60,7 +60,7 @@ class DeviceHealth:
     def _watched(self) -> list[State]:
         found = [s for s in self.hass.states.async_all("binary_sensor")
                  if s.attributes.get("device_class") in SAFETY_CLASSES
-                 or (s.attributes.get("device_class") in BED_CLASSES and _BED.search(s.entity_id))]
+                 or (s.attributes.get("device_class") in BED_CLASSES and bed_sensor(self.hass, s.entity_id))]
         return sorted([*found, *self.hass.states.async_all("assist_satellite")],
                       key=lambda s: s.entity_id)
 

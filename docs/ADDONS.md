@@ -77,6 +77,9 @@ A folder in `/config/glados_modules/`, named like `letterbox` (a-z, 0-9, _):
 - `requirements`: Python packages, installed like an integration's.
 - `needs`: what the house needs, shown on its card. Plain words, or a name with a `url`
   and a `repository` (`owner/name`) for an **Add from Marketplace** button.
+- `uses`: the integrations it works with, `{"domain": "hvcgroep", "name": "HVC Groep"}`.
+  Her page marks the ones a house has ("In your house: ✓ HVC Groep"), on the module and
+  in the Marketplace, so people see what suits them.
 - `setup`: the steps, shown behind **Setup**. Plain text; `\n` for a new line.
 - `settings`: in Home Assistant's form format (any
   [selector](https://www.home-assistant.io/docs/blueprint/selectors/): entity, area,

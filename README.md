@@ -164,9 +164,17 @@ Her page starts with the [glados-modules] repository added; remove it there if y
 | Focus | "Focus for 25 minutes": that room stays quiet, then "Focus time is over" |
 | Music | "Play some jazz", "play my favourites", on the speaker in your room |
 | Plants | A thirsty plant, said in its room; a push in the evening |
+| Bed warmer | A warm bed before bedtime, off on a timer; not on warm nights |
+| Guests | "We have guests": the guest WiFi on, her private-things manners |
+| Appliances | "The washing machine is done", from a smart plug |
+| Welcome light | Coming home in the dark: a dim warm light already on |
 | Label printer | "Print a label that says Spices" |
 | Receipt printer | "Print my day", "print the shopping list" |
 | 3D printer | Says when a print finishes, fails or pauses; "how's the print?" |
+
+### Recipes
+
+No code at all: on her page, **Recipes** → **New recipe**. When something happens (or at a time), only if someone is home, she says it, pushes it or runs something. Share a recipe as text; paste someone else's.
 
 Write your own in `/config/glados_modules/` and share it on GitHub; anyone can add your
 repository on her page. How: [docs/ADDONS.md](docs/ADDONS.md).

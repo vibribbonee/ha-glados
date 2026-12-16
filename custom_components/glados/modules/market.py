@@ -72,6 +72,7 @@ class Offer:
     image: str = ""  # a picture's address: the module's own icon.svg
     needs: list[str] | None = None  # what the house needs, in plain words
     setup: str = ""  # how to set it up, plain text with line breaks
+    uses: list[dict[str, str]] | None = None  # integrations it can use: {"domain", "name"}
 
 
 def _need(item: Any) -> dict[str, str] | None:
@@ -100,7 +101,27 @@ def described(manifest: dict[str, Any]) -> dict[str, Any]:
     return {"icon": icon if re.fullmatch(r"mdi:[a-z0-9-]{1,60}", icon) else "",
             "image": str(manifest.get("image_data") or ""),
             "needs": [n for n in map(_need, needs if isinstance(needs, list) else []) if n][:10],
-            "setup": str(manifest.get("setup") or "")[:4000]}
+            "setup": str(manifest.get("setup") or "")[:4000],
+            "uses": _uses(manifest.get("uses"))}
+
+
+def _uses(items: Any) -> list[dict[str, str]]:
+    """Integrations a module can use: domains, or {"domain", "name"}."""
+    found = []
+    for item in items if isinstance(items, list) else []:
+        domain = item.get("domain") if isinstance(item, dict) else item
+        if isinstance(domain, str) and re.fullmatch(r"[a-z0-9_]{1,64}", domain):
+            name = str(item.get("name") or domain) if isinstance(item, dict) else domain
+            found.append({"domain": domain, "name": name[:60]})
+    return found[:40]
+
+
+def found_here(hass: Any, uses: list[dict[str, str]] | None) -> list[str]:
+    """The names of the integrations it can use that this house has."""
+    from homeassistant.helpers import entity_registry as er
+    platforms = {e.platform for e in er.async_get(hass).entities.values()}
+    return [u["name"] for u in uses or []
+            if hass.config_entries.async_entries(u["domain"]) or u["domain"] in platforms]
 
 
 def repo_name(text: str) -> str:

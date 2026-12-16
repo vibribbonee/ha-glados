@@ -7,7 +7,6 @@ from datetime import timedelta
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from custom_components.glados.appliances import Appliances
 from custom_components.glados.safety import Safety
 
 from pytest_homeassistant_custom_component.common import async_mock_service
@@ -132,21 +131,6 @@ async def test_left_on_with_a_switch_off_button(home: Home, freezer) -> None:
     assert calls["off"][0].data["entity_id"] == ["light.bedroom_main"]
     freezer.tick(timedelta(minutes=10))
     assert await safety.async_left_on(dt_util.now()) is None  # once per absence
-
-
-async def test_a_3d_print_done(home: Home, freezer) -> None:
-    hass = home.hass
-    freezer.move_to(NOW)
-    entry, _ = await setup(hass, {})
-    async_mock_service(hass, "assist_satellite", "announce")
-    appliances = Appliances(hass, entry.runtime_data)
-    hass.states.async_set("sensor.p1s_print_status", "running")
-    hass.states.async_set("sensor.p1s_task_name", "Benchy")
-    assert await appliances.async_tick() == []
-    hass.states.async_set("sensor.p1s_print_status", "finish")
-    [done] = await appliances.async_tick()
-    assert "The 3D print Benchy has finished." in done["speech"]
-    assert await appliances.async_tick() == []
 
 
 def test_the_number_to_call_is_the_countrys() -> None:

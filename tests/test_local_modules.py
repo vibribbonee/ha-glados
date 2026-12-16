@@ -155,3 +155,13 @@ def test_the_glados_modules_are_added_by_default() -> None:
     assert market.sources(memory) == [] and "vibribbonee/glados-modules" in market.forgotten(memory)
     market.add_source(memory, "vibribbonee/glados-modules")
     assert market.sources(memory) == ["vibribbonee/glados-modules"] and not market.forgotten(memory)
+
+
+async def test_a_module_shows_the_integrations_this_house_has(home) -> None:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.glados.modules.market import described, found_here
+    hass = home.hass
+    MockConfigEntry(domain="hvcgroep").add_to_hass(hass)
+    uses = described({"uses": [{"domain": "hvcgroep", "name": "HVC Groep"}, "afvalwijzer", "Bad Domain!"]})["uses"]
+    assert [u["domain"] for u in uses] == ["hvcgroep", "afvalwijzer"]
+    assert found_here(hass, uses) == ["HVC Groep"]

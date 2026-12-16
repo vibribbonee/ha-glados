@@ -95,7 +95,7 @@ def _register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_module)
     websocket_api.async_register_command(hass, ws_habit)
     for command in (ws_market, ws_market_source, ws_market_install, ws_market_remove,
-                    ws_settings, ws_settings_save, ws_module_settings):
+                    ws_settings, ws_settings_save, ws_module_settings, ws_recipes):
         websocket_api.async_register_command(hass, command)
 
 
@@ -149,6 +149,7 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
                         "version": str((local.get(module.key) or {}).get("version") or ""),
                         "settings": bool((local.get(module.key) or {}).get("settings")),
                         **_described(local.get(module.key)),
+                        "found": _found(hass, local.get(module.key)),
                         "broken": errors.get(module.key, "")})
     for key, problem in errors.items():
         if key not in built_in:
@@ -210,6 +211,11 @@ def ws_habit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     connection.send_result(msg["id"], {"habits": learning.overview()})
 
 
+def _found(hass: HomeAssistant, manifest: dict[str, Any] | None) -> list[str]:
+    from .modules.market import described, found_here
+    return found_here(hass, described(manifest or {})["uses"])
+
+
 def _described(manifest: dict[str, Any] | None) -> dict[str, Any]:
     from .modules.market import described
     return described(manifest or {})
@@ -228,8 +234,13 @@ def _restart_glados(hass: HomeAssistant) -> None:
 
 async def _market_reply(hass: HomeAssistant, connection, msg_id: int, work) -> None:
     from .modules.market import MarketError
+    from .modules.market import found_here
     try:
-        connection.send_result(msg_id, await work())
+        result = await work()
+        for offer in (result or {}).get("offers", []) if isinstance(result, dict) else []:
+            if isinstance(offer, dict):
+                offer["found"] = found_here(hass, offer.get("uses"))
+        connection.send_result(msg_id, result)
     except MarketError as err:
         connection.send_error(msg_id, "market", str(err))
 
@@ -398,3 +409,50 @@ def ws_module_settings(hass: HomeAssistant, connection: websocket_api.ActiveConn
     connection.send_result(msg["id"], {"schema": schema, "data": values,
                                        "labels": {f["name"]: f.get("label", f["name"]) for f in fields},
                                        "helps": {f["name"]: f.get("help", "") for f in fields}})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "glados/recipes",
+                                  vol.Optional("save"): dict, vol.Optional("delete"): str,
+                                  vol.Optional("paste"): str, vol.Optional("run"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_recipes(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """The recipes, their form, and saving, deleting, pasting or trying one."""
+    import json
+    from . import recipes as rc
+    data = glados_data(hass)
+    if data is None:
+        connection.send_error(msg["id"], "not_loaded", "GLaDOS is not loaded")
+        return
+    found = rc.load(data.memory)
+    try:
+        if "paste" in msg:
+            pasted = json.loads(msg["paste"])
+            if not isinstance(pasted, dict):
+                raise ValueError("That isn't a recipe.")
+            pasted.pop("id", None)
+            found.append(rc.clean(pasted))
+        if "save" in msg:
+            recipe = rc.clean(msg["save"])
+            found = [recipe if r["id"] == recipe["id"] else r for r in found]
+            if recipe not in found:
+                found.append(recipe)
+        if "delete" in msg:
+            found = [r for r in found if r["id"] != msg["delete"]]
+    except (ValueError, TypeError) as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    result: dict[str, Any] = {}
+    if any(k in msg for k in ("paste", "save", "delete")):
+        rc.save(data.memory, found)
+        if data.recipes is not None:
+            data.recipes.reload()
+    if "run" in msg and data.recipes is not None:
+        recipe = next((r for r in found if r["id"] == msg["run"]), None)
+        result["ran"] = await data.recipes.fire(recipe) if recipe else {"ran": False}
+    schema = [{k: v for k, v in f.items() if k not in ("label", "help", "default")} for f in rc.FIELDS]
+    connection.send_result(msg["id"], {
+        **result, "recipes": [{**r, "shared": rc.shared(r)} for r in found], "schema": schema,
+        "defaults": {f["name"]: f["default"] for f in rc.FIELDS if "default" in f},
+        "labels": {f["name"]: f["label"] for f in rc.FIELDS},
+        "helps": {f["name"]: f.get("help", "") for f in rc.FIELDS}})

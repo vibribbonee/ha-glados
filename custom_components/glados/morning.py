@@ -69,7 +69,7 @@ from .people import (
     routine_minutes,
     tracker_devices,
 )
-from .registry import area_name, area_entities, area_of, device_of, label_entities
+from .registry import area_name, area_entities, area_of, bed_sensor, device_of, label_entities
 from .rooms import describe
 from .setpieces import and_list, birthday_line, birthday_notice, morning_report
 from .sleep import log_night, spoken, week
@@ -280,7 +280,7 @@ class Mornings:
         if down is None or (up is not None and up >= down):
             return False
         area = person_area(self.hass, person)
-        if area and any(e.startswith("binary_sensor.") and _BED.search(e)
+        if area and any(e.startswith("binary_sensor.") and bed_sensor(self.hass, e)
                         for e in area_entities(self.hass, area)):
             room = describe(self.hass, area, None)
             if not room.bed_offline:

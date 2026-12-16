@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.41.0
+
+### Added
+- **Recipes:** little rules you make on her page, without code, on the new Recipes tab. *When* something changes (a sensor, a switch, a tag scanned, a number going above or below a value, for a while) or at a time of day; *only if* someone is home or between two times; then she *says* it (in a room, where people are, or everywhere, in her voice or the Announcer's), *pushes* it, and *runs* scripts, scenes, automations or devices. "Ask first" makes the run a button on the phone. **Try** runs one now; **Share** copies it as text, and **Paste a recipe** adds one from someone else. Her quiet rules still hold, and a recipe never unlocks a door.
+- **New modules:** Bed warmer (a warm bed before bedtime, off on a timer, skipped on warm nights with the air conditioning offered; "warm my bed"), Guests (guest mode with the guest WiFi), and Appliances and Welcome light (moved out of her core).
+- **Modules show which of your integrations they use:** "In your house: ✓ HVC Groep" on the module and in the Marketplace, so you see what suits your house.
+- **Bins** knows the HVC Groep integration and Dutch dates, and mentions street cleaning ("a car parked outside may need to move").
+
+### Changed
+- **Bed sensors are recognised by their name too,** not only their entity id: "Bed Sensor Seat 1" counts even when its id says something else.
+- **Appliances ("the washing machine is done") and the welcome light are modules now.** Repairs shows a notice if your house uses them. Your welcome light brightness carries over.
+- A 3D print finishing is no longer said twice when the 3D printer module is installed.
+- "Open for 1 minutes" is now "open for 1 minute".
+
 ## 0.40.0
 
 ### Added

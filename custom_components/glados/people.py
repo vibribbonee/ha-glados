@@ -34,7 +34,7 @@ from .const import (
     ROUTINE_HELPER_PREFIX,
     SHARED_LIST,
 )
-from .registry import area_of, device_entities, device_of, resolve_area
+from .registry import area_of, bed_sensor, device_entities, device_of, resolve_area
 
 _AREA_SENSOR = re.compile(r"^sensor\..*_area$")
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
@@ -217,7 +217,7 @@ def _occupied_rooms(hass: HomeAssistant) -> list[str]:
     for state in hass.states.async_all("binary_sensor"):
         if (state.state == "on"
                 and state.attributes.get("device_class") in ("occupancy", "presence", "motion")
-                and not _BED.search(state.entity_id)
+                and not bed_sensor(hass, state.entity_id)
                 and (area := area_of(hass, state.entity_id))):
             rooms.add(area)
     return sorted(rooms)

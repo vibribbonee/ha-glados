@@ -40,7 +40,7 @@ from .people import (
     surely_in,
     tracked_by_room,
 )
-from .registry import area_entities, area_name, area_of, label_entities
+from .registry import area_entities, area_name, area_of, bed_sensor, label_entities
 
 from .units import clock, state_celsius, weather_celsius
 _BED = re.compile(BED_PATTERN)
@@ -130,7 +130,7 @@ def _pick_room(hass: HomeAssistant) -> str:
         (
             s
             for s in hass.states.async_all("binary_sensor")
-            if _is_presence(s, PRESENCE_CLASSES) and not _BED.search(s.entity_id)
+            if _is_presence(s, PRESENCE_CLASSES) and not bed_sensor(hass, s.entity_id)
         ),
         key=lambda s: s.last_changed,
         reverse=True,
@@ -276,13 +276,13 @@ def describe(
         if e.startswith("binary_sensor.")
         and (s := hass.states.get(e))
         and _is_presence(s, PRESENCE_CLASSES)
-        and not _BED.search(e)
+        and not bed_sensor(hass, e)
     ]
     if since:
         start = min(since)
         # A bedroom's presence sensor stays on all night: time in the room counts
         # from getting out of bed, so sleep is never "stationary for 17 hours".
-        up = [st.last_changed for e in ents if e.startswith("binary_sensor.") and _BED.search(e)
+        up = [st.last_changed for e in ents if e.startswith("binary_sensor.") and bed_sensor(hass, e)
               and (st := hass.states.get(e)) is not None and st.state == "off"]
         if up and max(up) > start:
             start = max(up)
@@ -293,7 +293,7 @@ def describe(
     presence_here = [
         s for e in ents if e.startswith("binary_sensor.")
         and (s := hass.states.get(e)) and _device_class(s) in PRESENCE_CLASSES
-        and not _BED.search(e)
+        and not bed_sensor(hass, e)
     ]
     home_now = people_home(hass)
     ctx.sure = bool(since) or any(
@@ -304,7 +304,7 @@ def describe(
     beds = [
         s for s in hass.states.async_all("binary_sensor")
         if _is_presence(s, BED_CLASSES)
-        and _BED.search(s.entity_id)
+        and bed_sensor(hass, s.entity_id)
         and area_of(hass, s.entity_id) in (a, None)
     ]
     ctx.in_bed = bool(beds)
@@ -322,7 +322,7 @@ def describe(
     # A bed sensor that dropped off the network says nothing, which is not "up":
     # a phone on its wireless charger in the dark bedroom then means in bed.
     here = [s for s in hass.states.async_all("binary_sensor")
-            if _device_class(s) in BED_CLASSES and _BED.search(s.entity_id)
+            if _device_class(s) in BED_CLASSES and bed_sensor(hass, s.entity_id)
             and area_of(hass, s.entity_id) == a] if a else []
     ctx.bed_sensor = any(s.state in ("on", "off") for s in here)
     ctx.bed_offline = bool(here) and not ctx.bed_sensor

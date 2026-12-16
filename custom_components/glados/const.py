@@ -82,7 +82,6 @@ CONF_OFFLINE_MINUTES = "offline_minutes"  # offline this long before the push
 CONF_BED_WARM_ABOVE = "bed_warm_above"  # a bed warmer switched on in a room at least this warm: said
 CONF_BED_WARMER_OFF = "bed_warmer_off"  # and switched off again
 CONF_HEAT_LEAK_OFF = "heat_leak_off"  # minutes a window is open before heating goes off; 0: never
-CONF_WELCOME_LIGHT = "welcome_light"  # percent for glados_welcome lights in the dark; 0: off
 CONF_VOLUME_STEPS = "volume_steps"  # "08:00 35, 23:00 7": satellite volume through the day
 CONF_NIGHT_VOLUME = "night_volume"  # percent for the satellites' speakers at night; 0: off
 CONF_NIGHT_FROM = "night_volume_from"
@@ -110,7 +109,6 @@ CONF_CALLS = "calls"  # quiet and the music paused during a phone call
 CONF_LEARN = "learn_habits"  # offer what someone always does, then ask to take it over
 CONF_PANEL = "panel"  # her page in the sidebar, for administrators
 CONF_TALK_BACK = "talk_back"  # listen for an answer after such a remark
-CONF_APPLIANCES = "appliance_notices"  # "the washing machine is done"
 CONF_WELCOME = "welcome_home"  # coming home: what you missed
 CONF_MORNING = "morning_greeting"  # wake-up greeting, birthday, how long they slept
 CONF_BIRTHDAY_SONG = "birthday_song"  # media id, played before the birthday line
@@ -167,7 +165,6 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_HEAT_LEAK_OFF: 0,
     CONF_BED_WARM_ABOVE: 21,
     CONF_BED_WARMER_OFF: False,
-    CONF_WELCOME_LIGHT: 30,
     CONF_NIGHT_VOLUME: 0,
     CONF_VOLUME_STEPS: "",
     CONF_NIGHT_FROM: "23:00:00",
@@ -185,7 +182,6 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_WARM_UP: True,
     CONF_MORNING: True,
     CONF_WELCOME: True,
-    CONF_APPLIANCES: True,
     CONF_COMFORT: True,
     CONF_COLD_BELOW: 16,
     CONF_WARM_ABOVE: 25,

@@ -1,7 +1,7 @@
 """Modules that used to be built in: a notice where the house used one.
 
 Trains, parcels and the label printer were part of GLaDOS until 0.39.0, music and
-plants until 0.40.0; now they are marketplace modules. A house that has what one of them reads gets a Repairs notice
+plants until 0.40.0, appliances and the welcome light until 0.41.0; now they are marketplace modules. A house that has what one of them reads gets a Repairs notice
 saying so, with the one step: install it from her page. The notice goes away once it
 is installed, or when the house no longer has what it reads.
 """
@@ -23,6 +23,8 @@ MOVED = {
     "label_printer": ("Label printer", {"brother_label_printer"}),
     "music": ("Music", {"music_assistant"}),
     "plants": ("Plants", {"plant"}),
+    "appliances": ("Appliances", set()),
+    "welcome_light": ("Welcome light", set()),
 }
 
 
@@ -32,8 +34,14 @@ def _has(hass: HomeAssistant, key: str, domains: set[str], options: dict) -> boo
     if key == "plants" and (hass.states.async_entity_ids("plant") or any(
             s.attributes.get("device_class") == "moisture" for s in hass.states.async_all("sensor"))):
         return True
+    if key in ("appliances", "welcome_light"):
+        from ..const import LABEL_APPLIANCE, LABEL_WELCOME
+        from ..registry import label_entities
+        return bool(label_entities(hass, LABEL_APPLIANCE if key == "appliances" else LABEL_WELCOME))
     if any(hass.config_entries.async_entries(domain) for domain in domains):
         return True
+    if not domains:
+        return False
     return any(entry.platform in domains for entry in er.async_get(hass).entities.values())
 
 

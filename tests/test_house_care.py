@@ -11,7 +11,6 @@ from custom_components.glados.air import AirWatch
 from custom_components.glados.rooms import describe
 from custom_components.glados.safety import Safety
 from custom_components.glados.volume import NightVolume
-from custom_components.glados.welcome_light import WelcomeLight
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -88,35 +87,6 @@ async def test_away_shutdown(home: Home, freezer) -> None:
     assert await safety.async_left_on(dt_util.now()) is None  # once
 
 
-async def test_welcome_light_in_the_dark(home: Home, freezer) -> None:
-    hass = home.hass
-    freezer.move_to(NOW)
-    entry, _ = await setup(hass, {})
-    from homeassistant.helpers import label_registry as lr
-    lr.async_get(hass).async_create("glados_welcome")
-    home.entity("light.hall", "off", area=home.office, labels={"glados_welcome"},
-                supported_color_modes=["color_temp"])
-    lit = async_mock_service(hass, "light", "turn_on")
-    light = WelcomeLight(hass, entry.runtime_data)
-    attrs = hass.states.get("person.morgan").attributes
-    await light.async_tick()
-    hass.states.async_set("person.morgan", "not_home", attrs)
-    await light.async_tick()
-    freezer.tick(timedelta(minutes=30))
-    hass.states.async_set("sun.sun", "above_horizon")
-    hass.states.async_set("person.morgan", "home", attrs)
-    assert await light.async_tick() == []  # daylight
-    hass.states.async_set("person.morgan", "not_home", attrs)
-    await light.async_tick()
-    freezer.tick(timedelta(minutes=30))
-    hass.states.async_set("sun.sun", "below_horizon")
-    hass.states.async_set("person.morgan", "home", attrs)
-    [done] = await light.async_tick()
-    assert done["welcome_light"] == ["light.hall"]
-    assert lit[-1].data == {"entity_id": "light.hall", "brightness_pct": 30,
-                            "color_temp_kelvin": 2700}
-
-
 async def test_night_volume(home: Home, freezer) -> None:
     hass = home.hass
     freezer.move_to(NOW.replace(hour=22, minute=50))
@@ -142,42 +112,6 @@ async def test_night_volume(home: Home, freezer) -> None:
     await night.async_tick()
     assert volume[-1].data == {"entity_id": "media_player.puck_3", "volume_level": 0.6}
     assert len(volume) == 2
-
-
-async def test_welcome_light_waits_for_the_room(home: Home, freezer) -> None:
-    hass = home.hass
-    freezer.move_to(NOW)
-    entry, _ = await setup(hass, {"welcome_light": 20})
-    from homeassistant.helpers import label_registry as lr
-    lr.async_get(hass).async_create("glados_welcome")
-    home.entity("light.under_bed", "off", area=home.bedroom, labels={"glados_welcome"},
-                supported_color_modes=["xy"])
-    hass.states.async_set("binary_sensor.bedroom_presence", "off", {"device_class": "presence"})
-    hass.states.async_set("light.bedroom_main", "off")
-    hass.states.async_set("sun.sun", "below_horizon")
-    lit = async_mock_service(hass, "light", "turn_on")
-    light = WelcomeLight(hass, entry.runtime_data)
-    attrs = hass.states.get("person.morgan").attributes
-    hass.states.async_set("person.morgan", "not_home", attrs)
-    await light.async_tick()
-    freezer.tick(timedelta(minutes=30))
-    hass.states.async_set("person.morgan", "home", attrs)
-    assert await light.async_tick() == [] and not lit  # still at the door
-    hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
-    [done] = await light.async_tick()
-    assert done["welcome_light"] == ["light.under_bed"]
-    assert lit[-1].data == {"entity_id": "light.under_bed", "brightness_pct": 20,
-                            "rgb_color": [255, 147, 41]}
-    # Next time the main light is already on: left alone.
-    lit.clear()
-    hass.states.async_set("binary_sensor.bedroom_presence", "off", {"device_class": "presence"})
-    hass.states.async_set("person.morgan", "not_home", attrs)
-    await light.async_tick()
-    freezer.tick(timedelta(minutes=30))
-    hass.states.async_set("person.morgan", "home", attrs)
-    hass.states.async_set("light.bedroom_main", "on")
-    hass.states.async_set("binary_sensor.bedroom_presence", "on", {"device_class": "presence"})
-    assert await light.async_tick() == [] and not lit
 
 
 async def test_volume_through_the_day(home: Home, freezer) -> None:

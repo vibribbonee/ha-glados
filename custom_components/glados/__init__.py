@@ -41,7 +41,6 @@ from .addon import async_start_addons
 from .modules import async_setup_modules
 from .panel import async_remove_panel, async_setup_panel
 from .air import AirWatch
-from .appliances import Appliances
 from .alarms import AlarmClock
 from .departures import Departures
 from .health import DeviceHealth
@@ -62,7 +61,6 @@ from .safety import Safety, fire_risks
 from .voices_backup import VoiceBackup
 from .volume import NightVolume
 from .welcome import Welcome
-from .welcome_light import WelcomeLight
 from .announce import AnnounceRequest, Announcer
 from .briefing import async_briefing, async_facts
 from .const import (
@@ -215,6 +213,7 @@ class GladosData:
     ducking: Ducking | None = None
     household: Household | None = None
     learning: Learning | None = None
+    recipes: Any = None  # recipes.Recipes
 
 
 type GladosConfigEntry = ConfigEntry[GladosData]
@@ -272,10 +271,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     run.household = Household(hass, run)
     heart.add("the household", run.household.async_tick)
     heart.add("welcome home", Welcome(hass, run).async_tick)
-    heart.add("welcome light", WelcomeLight(hass, run).async_tick)
     heart.add("night volume", NightVolume(hass, run).async_tick)
     heart.add("calendar events", Events(hass, run).async_tick)
-    heart.add("appliances", Appliances(hass, run).async_tick)
     run.ducking = Ducking(hass, run)
     entry.async_on_unload(run.ducking.start())
     safety = Safety(hass, run)
@@ -323,6 +320,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
 
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_labels))
     entry.async_on_unload(await async_setup_modules(hass, dict(entry.options)))
+    from .recipes import Recipes
+    entry.runtime_data.recipes = Recipes(hass, entry.runtime_data)
+    entry.async_on_unload(entry.runtime_data.recipes.start())
     if await async_setup_panel(hass, options):
         entry.async_on_unload(lambda: async_remove_panel(hass))
     entry.async_on_unload(async_start_addons(hass, entry.runtime_data))

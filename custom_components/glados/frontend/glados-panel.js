@@ -385,9 +385,13 @@ class GladosPanel extends HTMLElement {
     };
     const needs = (item.needs || []).length
       ? `<div class="small needs">Needs:<ul>${item.needs.map(need).join("")}</ul></div>` : "";
+    const found = (item.found || []).length
+      ? `<div class="small found">In your house: ${item.found.map((n) => `<span class="chip">✓ ${esc(n)}</span>`).join(" ")}</div>` : "";
+    const works = (item.uses || []).length && !(item.found || []).length
+      ? `<div class="small works">Works with ${item.uses.slice(0, 8).map((u) => esc(u.name)).join(", ")}${item.uses.length > 8 ? ", …" : ""}</div>` : "";
     const setup = item.setup
       ? `<details class="setup"><summary>Setup</summary><div class="steps">${esc(item.setup)}</div></details>` : "";
-    return needs + setup;
+    return found + works + needs + setup;
   }
 
   async _openModule(key) {
@@ -427,7 +431,7 @@ class GladosPanel extends HTMLElement {
       : m.available
         ? `<label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>`
         : `<p class="small">Not active yet: what it needs isn't in the house. See below.</p>`;
-    const needs = (m.needs || []).length || m.setup
+    const needs = (m.needs || []).length || m.setup || (m.uses || []).length
       ? `<section class="msection"><h3>What it needs</h3>${this._about({ ...m, setup: "" })}
          ${m.setup ? `<h3>Setup</h3><div class="steps">${esc(m.setup)}</div>` : ""}</section>` : "";
     const settings = m.settings
@@ -459,10 +463,93 @@ class GladosPanel extends HTMLElement {
         else values[item.name] = el.value.trim();
       }
     }
+    if (key.startsWith("recipe:")) {
+      const id = key.slice(7);
+      const result = await this._call({ type: "glados/recipes", save: { ...values, id: id === "new" ? undefined : id, on: form.on ?? true } },
+        "Recipe saved.");
+      if (result) {
+        this._recipes = result;
+        delete this._modSettings[key];
+      }
+      this._render();
+      return;
+    }
     const saved = await this._call({ type: "glados/module_settings", key, values },
       "Saved. She restarts for a moment to use it.");
     if (saved) this._modSettings[key] = saved;
     this._render();
+  }
+
+  async _loadRecipes() {
+    const [found, haForm] = await Promise.all([this._hass.callWS({ type: "glados/recipes" }).catch((e) => ({ error: e.message })), loadHaForm()]);
+    this._haForm = haForm;
+    this._recipes = found;
+    this._render();
+  }
+
+  _editRecipe(id) {
+    const r = this._recipes;
+    const recipe = id === "new" ? { ...r.defaults } : r.recipes.find((x) => x.id === id);
+    this._modSettings = this._modSettings || {};
+    this._modSettings[`recipe:${id}`] = { schema: r.schema, data: { ...recipe }, labels: r.labels, helps: r.helps, on: recipe.on };
+    this._render();
+  }
+
+  async _recipeAction(action, id) {
+    if (action === "delete") {
+      if (!confirm("Delete this recipe?")) return;
+      this._recipes = (await this._call({ type: "glados/recipes", delete: id }, "Deleted.")) || this._recipes;
+    } else if (action === "toggle") {
+      const recipe = this._recipes.recipes.find((x) => x.id === id);
+      this._recipes = (await this._call({ type: "glados/recipes", save: { ...recipe, on: !recipe.on } }, recipe.on ? "Off." : "On.")) || this._recipes;
+    } else if (action === "run") {
+      const result = await this._call({ type: "glados/recipes", run: id }, "");
+      if (result) {
+        const ran = result.ran || {};
+        this._notice = !ran.ran ? `Not now: ${ran.why || "its conditions don't hold"}.` : ran.spoken ? "Done, and said." : "Done.";
+        this._recipes = result;
+      }
+    } else if (action === "share") {
+      const recipe = this._recipes.recipes.find((x) => x.id === id);
+      try { await navigator.clipboard.writeText(recipe.shared); this._notice = "Copied. Paste it on someone else's GLaDOS page."; }
+      catch (e) { prompt("Copy this recipe:", recipe.shared); }
+    } else if (action === "paste") {
+      const text = prompt("Paste a recipe:");
+      if (!text) return;
+      this._recipes = (await this._call({ type: "glados/recipes", paste: text }, "Recipe added.")) || this._recipes;
+    } else if (action === "cancel") {
+      delete this._modSettings[`recipe:${id}`];
+    }
+    this._render();
+  }
+
+  _recipesTab() {
+    const r = this._recipes;
+    if (!r) return `<p class="empty">Loading recipes.</p>`;
+    if (r.error) return `<p class="error">${esc(r.error)}</p>`;
+    const editing = Object.keys(this._modSettings || {}).find((k) => k.startsWith("recipe:"));
+    if (editing) {
+      const id = editing.slice(7);
+      return `<div class="mscreen"><button class="plain back" data-recipe="cancel" data-id="${esc(id)}">← All recipes</button>
+        <h2 class="rtitle">${id === "new" ? "New recipe" : esc(this._modSettings[editing].data.name || "Recipe")}</h2>
+        <p class="small">When something happens, she says it, pushes it or runs something. Her quiet rules still hold: a recipe never wakes anyone.</p>
+        ${this._moduleForm(editing)}</div>`;
+    }
+    const when = (x) => x.trigger === "time" ? `at ${esc(String(x.at || "").slice(0, 5))}`
+      : `when ${esc(x.entity)}${x.to ? ` becomes ${esc(x.to)}` : x.below != null ? ` drops below ${esc(x.below)}` : x.above != null ? ` goes above ${esc(x.above)}` : " changes"}`;
+    const does = (x) => [x.say ? `says “${esc(x.say)}”` : "", x.push ? "pushes" : "", (x.run || []).length ? `${x.ask ? "asks to run" : "runs"} ${esc(x.run.join(", "))}` : ""].filter(Boolean).join(", ");
+    const list = r.recipes.length
+      ? `<div class="grid">${r.recipes.map((x) => `<div class="card ${x.on ? "" : "absent"}">
+          <div class="card-head">${this._icon("mdi:chef-hat", x.name)}<h3>${esc(x.name)}</h3></div>
+          <p class="small">${when(x)}: ${does(x)}</p>
+          <div class="row"><label class="switch"><input type="checkbox" data-recipe="toggle" data-id="${esc(x.id)}" ${x.on ? "checked" : ""}><span>${x.on ? "On" : "Off"}</span></label>
+          <button class="plain small-button" data-recipe="edit" data-id="${esc(x.id)}">Edit</button>
+          <button class="plain small-button" data-recipe="run" data-id="${esc(x.id)}">Try</button>
+          <button class="plain small-button" data-recipe="share" data-id="${esc(x.id)}">Share</button>
+          <button class="plain small-button" data-recipe="delete" data-id="${esc(x.id)}">Delete</button></div></div>`).join("")}</div>`
+      : `<p class="empty">No recipes yet. A recipe is a little rule: "when the dryer's power drops below 5 W for 2 minutes, say the laundry is done where people are".</p>`;
+    return `<div class="row recipe-actions"><button data-recipe="edit" data-id="new">New recipe</button>
+      <button class="plain" data-recipe="paste" data-id="">Paste a recipe</button></div>${list}`;
   }
 
   _moduleForm(key) {
@@ -510,6 +597,7 @@ class GladosPanel extends HTMLElement {
           <div class="card-head">${this._icon(m.icon || (m.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), m.name, m.image)}<h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
           <p class="small">${esc(m.what) || "&nbsp;"}${m.version ? ` · ${esc(m.version)}` : ""}</p>
           ${m.broken ? `<p class="small broken">Broken: ${esc(m.broken)}</p>` : ""}
+          ${(m.found || []).length ? `<div class="small found">${m.found.map((n) => `<span class="chip">✓ ${esc(n)}</span>`).join(" ")}</div>` : ""}
           ${
             m.broken ? "" : m.available
               ? `<div class="row"><label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>
@@ -530,6 +618,7 @@ class GladosPanel extends HTMLElement {
       ["people", "Residents"],
       ["habits", "Habits"],
       ["modules", "Modules"],
+      ["recipes", "Recipes"],
       ["settings", "Settings"],
     ];
     let body = "";
@@ -544,6 +633,7 @@ class GladosPanel extends HTMLElement {
         people: () => this._people(d),
         habits: () => this._habits(d),
         modules: () => this._modules(d),
+        recipes: () => this._recipesTab(),
         settings: () => this._settingsTab(),
       }[this._tab]();
       const brain = d.brain_down
@@ -575,6 +665,7 @@ class GladosPanel extends HTMLElement {
         this._moduleView = null;
         if (this._tab === "settings" && !this._settings) this._loadSettings();
         if (this._tab === "modules" && !this._market) this._loadMarket();
+        if (this._tab === "recipes" && !this._recipes) this._loadRecipes();
         this._render();
       })
     );
@@ -590,6 +681,12 @@ class GladosPanel extends HTMLElement {
       el.addEventListener("click", (ev) => {
         if (ev.target.closest("label, input, button, a")) return; // the switch stays a switch
         this._openModule(el.dataset.openModule);
+      })
+    );
+    this.shadowRoot.querySelectorAll("[data-recipe]").forEach((el) =>
+      el.addEventListener(el.tagName === "INPUT" ? "change" : "click", () => {
+        if (el.dataset.recipe === "edit") this._editRecipe(el.dataset.id);
+        else this._recipeAction(el.dataset.recipe, el.dataset.id);
       })
     );
     this.shadowRoot.querySelectorAll("[data-back]").forEach((el) =>
@@ -740,6 +837,12 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
   padding: 10px 12px; border-left: 3px solid ${BLUE}; margin: 4px 0 8px; }
 .modform { margin-top: 4px; }
 .card.clickable { cursor: pointer; }
+.found { margin: 6px 0; }
+.found .chip { display: inline-block; padding: 1px 8px; margin: 2px 2px 0 0; border: 1px solid ${BLUE}; color: ${BLUE}; border-radius: 10px; font-size: 12px; }
+.works { margin: 6px 0; color: var(--g-muted); }
+.recipe-actions { margin: 4px 0 16px; gap: 10px; }
+.recipe-actions button { font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; border-radius: 2px; }
+.rtitle { margin: 0 0 4px; font-size: 22px; font-weight: 400; }
 .card.clickable:hover { box-shadow: inset 3px 0 0 ${ORANGE}; }
 .mscreen { padding: 16px 20px 24px; }
 .mscreen .back { font: inherit; font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--g-line); margin-bottom: 14px; }

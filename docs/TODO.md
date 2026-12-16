@@ -4,7 +4,7 @@ Where things stand, and what is next, in order. Read [`AGENTS.md`](../AGENTS.md)
 Longer-term ideas live in [`ROADMAP.md`](ROADMAP.md). Update this file when you finish or
 start something.
 
-## Status (version 0.40.0)
+## Status (version 0.41.0)
 
 Working and tested: the morning report (one a day, triggered by getting up, an alarm, or
 the first light), bedtime nudges and last call, sleep log and sensor, the night's air in
@@ -32,14 +32,17 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 
 ## Module ideas
 
-Done in 0.40.0: routines, bins, energy, doorbell, vacuum, car, weather warnings, receipt
+Done: recipes (0.41.0), bed warmer, guests, appliances, welcome light; in 0.40.0: routines, bins, energy, doorbell, vacuum, car, weather warnings, receipt
 printer, pets, buses, focus, music, plants. Next ones:
 
 - **Birthdays and person profiles** as modules, through two new hooks: `profile` (a
   module answers "what are this person's pronouns, bedroom, bedtime") and `morning` (a
   module adds to someone's greeting: the birthday song).
-- **Washing machine / dishwasher:** "the washing is done", from a power drop.
-- **Recipes:** no-code modules made on her page.
+- **Gaming** (Steam, PlayStation, Nintendo, VR headsets: quiet in that room while in VR),
+  **Computer** (a PC left on at bedtime, "shut down my PC"), **Shopping** (store tags print
+  the list), **Toothbrush** (Oral-B), **Network** (speed, outages, AdGuard pause),
+  **Messaging** (Telegram, Discord), **Photos** (photo of the day on displays), **Light
+  signals** (a lamp pulses when she must stay quiet).
 
 Keep in her core what any house has: people, rooms, phones, lights, air, safety,
 calendar, the Announcer.
@@ -50,8 +53,6 @@ calendar, the Announcer.
 - **More sequences:** "after X you always do Y" beyond the phone's charger (leaving
   the house, a TV going off), learned the same way and asked once.
 
-- **Recipes:** no-code modules made on her page ("when the washer's power drops, say it
-in the kitchen"), shared by copy and paste.
 - **More marketplace modules** in glados-modules: see "Module ideas" below.
 
 ## Known limits

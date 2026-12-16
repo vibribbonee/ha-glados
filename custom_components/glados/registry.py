@@ -6,6 +6,8 @@ label_entities), so the integration finds the same things the scripts did.
 
 from __future__ import annotations
 
+import re
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     area_registry as ar,
@@ -81,3 +83,13 @@ def device_entities(hass: HomeAssistant, device_id: str) -> list[str]:
         e.entity_id
         for e in er.async_entries_for_device(er.async_get(hass), device_id)
     ]
+
+
+def bed_sensor(hass: HomeAssistant, entity_id: str) -> bool:
+    """A sensor on a bed, by its id or its name: 'Bed Sensor Seat 1' counts even when
+    its id says carseat_detector."""
+    from .const import BED_PATTERN
+    if re.search(BED_PATTERN, entity_id):
+        return True
+    state = hass.states.get(entity_id)
+    return bool(state is not None and state.name and re.search(BED_PATTERN, state.name.lower().replace(" ", "_")))
