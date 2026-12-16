@@ -12,7 +12,7 @@ device trackers, so new people work without configuration:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 import re
 
@@ -175,6 +175,26 @@ def on_wireless_charger(hass: HomeAssistant, person: Person) -> bool | None:
                 return True
             known = True
     return False if known else None
+
+
+_INTERACTIVE = re.compile(r"binary_sensor\..*_(interactive|screen_on|is_interactive)$")
+
+
+def phone_idle(hass: HomeAssistant, person: Person, minutes: int = 20) -> bool | None:
+    """Their phone's screen has been off for a while (the app's "interactive" sensor).
+    None: no phone tells."""
+    known = False
+    for device in tracker_devices(hass, person):
+        ents = device_entities(hass, device)
+        if not any(_NEXT_ALARM.match(e) for e in ents):
+            continue
+        for screen in (hass.states.get(e) for e in ents if _INTERACTIVE.match(e)):
+            if screen is None or screen.state in ("unavailable", "unknown"):
+                continue
+            if screen.state == "on" or dt_util.utcnow() - screen.last_changed < timedelta(minutes=minutes):
+                return False
+            known = True
+    return True if known else None
 
 
 def people_home(hass: HomeAssistant) -> list[Person]:

@@ -57,6 +57,7 @@ from .people import (
     Person,
     async_set_leave,
     has_leave_helper,
+    phone_idle,
     leave_time,
     age_on,
     names_of,
@@ -93,6 +94,7 @@ _BED = re.compile(BED_PATTERN)
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
 _RINGING = re.compile(r"^binary_sensor\..*alarm_ringing$")
 _BIRTHDAY = re.compile(r"birthday|bday|verjaardag|jarig|compleanno|geburtstag", re.I)
+SETTLED_MINUTES = 20  # screen off and no motion this long: settled for the night
 LIGHTS_KEY = "morning_lights_on"  # what was on, for after a restart
 LIGHTS_FRESH = timedelta(minutes=30)
 LIGHTS_SAVE_EVERY = timedelta(minutes=5)
@@ -206,7 +208,29 @@ class Mornings:
         room = describe(self.hass, area, None) if area else None
         if room and room.in_bed and (room.dark_bedroom or not dark):
             return True
-        return bool(on_wireless_charger(self.hass, person))
+        if on_wireless_charger(self.hass, person):
+            return True
+        return bool(room and not room.bed_sensor and not room.bed_offline and self._settled(person, room, dark))
+
+    def _settled(self, person: Person, room, dark: bool) -> bool:
+        """Without a bed sensor or a wireless charger: settled for the night. In their
+        dark bedroom, nothing playing there, and what can tell says still: the phone's
+        screen off for 20 minutes, no motion in the room for as long. At least one of
+        those must be there to ask; a dark room alone could be someone reading."""
+        if (dark and not room.dark_bedroom) or room.watching:
+            return False
+        screen = phone_idle(self.hass, person, SETTLED_MINUTES)
+        if screen is False:
+            return False
+        motion = [st for e in area_entities(self.hass, room.area)
+                  if e.startswith("binary_sensor.") and not bed_sensor(self.hass, e)
+                  and (st := self.hass.states.get(e)) is not None
+                  and st.attributes.get("device_class") == "motion"
+                  and st.state in ("on", "off")]
+        still = timedelta(minutes=SETTLED_MINUTES)
+        if any(st.state == "on" or dt_util.utcnow() - st.last_changed < still for st in motion):
+            return False
+        return screen is True or bool(motion)
 
     def _cannot_tell(self, person: Person) -> bool:
         """What said they were lying down went offline, and the room is still dark.

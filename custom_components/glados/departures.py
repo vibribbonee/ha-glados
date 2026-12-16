@@ -99,8 +99,12 @@ class Departures:
             outside = describe(self.hass, area, None).outside
             temp = f" Outside temperature: {spoken_degrees(outside)}." if outside is not None else ""
             minutes = int(heads_up.total_seconds() // 60)
+            from .find import belongings
+            from .registry import area_name
+            elsewhere = belongings(self.hass, area_name(self.hass, area) if area else None) if area else []
+            things = f" {_join(elsewhere)}." if elsewhere else ""
             line = (f"{to}Departure in {minutes} minutes. At {clock(leave)}.{temp} "
-                    "Please collect your belongings.")
+                    f"Please collect your belongings.{things}")
             glados = ""
         else:
             on, open_ = still_on(self.hass)

@@ -18,6 +18,7 @@ leave helpers keep working.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import json
 import re
 from typing import TYPE_CHECKING, Any, override
 
@@ -735,6 +736,71 @@ class LeavingCheck(GladosTool):
         )
 
 
+DID = "did "  # her memory: what someone said they did, pruned after two weeks
+_STOP = {"did", "i", "my", "the", "a", "an", "go", "out", "when", "was", "last", "has", "have", "been",
+         "already", "today", "yet", "is", "it", "we", "you", "heb", "ik", "de", "het", "al"}
+
+
+def _ago(at: datetime, now: datetime) -> str:
+    """'today at 08:12', 'yesterday at 19:40', 'on Monday at 07:05'."""
+    at = dt_util.as_local(at)
+    days = (now.date() - at.date()).days
+    day = "today" if days == 0 else "yesterday" if days == 1 else f"on {at.strftime('%A')}" if days < 7 else \
+        f"{days} days ago"
+    return f"{day} at {clock(at)}"
+
+
+class DayLog(GladosTool):
+    name = "day_log"
+    title = "What happened"
+    description = (
+        "Her memory of the last days. done: something a person tells you they just did ('I took my "
+        "pills', 'I fed the dog', 'the bins are out'), to keep it. ask: something they want to know "
+        "if or when it happened ('did I take my pills?', 'did the bins go out?', 'when was the dog "
+        "fed?', 'when did the washing machine finish?'): finds what people told you and the devices "
+        "with that name, with when. Answer only from what comes back; nothing found means you don't "
+        "know, say so.")
+    annotations = _READS
+    parameters = p.Schema({
+        p.Optional("done", description="What they did, in a few words."): str,
+        p.Optional("ask", description="What they want to know about, in a few words."): str,
+    })
+
+    async def run(self, hass, args, llm_context):
+        now = dt_util.now()
+        memory = self.data.memory
+        person = _who(hass, llm_context) if llm_context else None
+        who = person.name.capitalize() if person else ""
+        if done := (args.get("done") or "").strip()[:80]:
+            memory.set(f"{DID}{now.isoformat()}", json.dumps({"who": who, "what": done}))
+            return llm.ToolResult(data={"kept": done})
+        wanted = {w for w in re.findall(r"\w+", (args.get("ask") or "").lower()) if w not in _STOP and len(w) > 2}
+        if not wanted:
+            return llm.ToolResult(data={"error": "say what to look for"})
+        told = []
+        for key, item in memory.as_dict().items():
+            if not key.startswith(DID):
+                continue
+            entry = json.loads(item["value"])
+            at = dt_util.parse_datetime(key[len(DID):])
+            words = set(re.findall(r"\w+", entry["what"].lower()))
+            if at and now - at <= timedelta(days=3) and any(
+                    w in words or any(x.startswith(w[:4]) for x in words) for w in wanted):
+                told.append((at, entry))
+        told.sort(key=lambda x: x[0], reverse=True)
+        devices = []
+        from .lookup import search
+        for found in search(hass, " ".join(sorted(wanted)), limit=3).get("found", []):
+            state = next((s for s in hass.states.async_all() if (s.name or s.entity_id) == found["name"]), None)
+            if state is not None:
+                devices.append({**found, "since": _ago(state.last_changed, now)})
+        return llm.ToolResult(data={
+            "told_me": [{"who": e["who"] or "someone", "what": e["what"], "when": _ago(at, now)}
+                        for at, e in told[:5]] or "nothing",
+            "devices": devices or "none by that name",
+        })
+
+
 class Briefing(GladosTool):
     name = "briefing"
     title = "Bedtime or morning briefing"
@@ -1011,7 +1077,7 @@ class DeviceControl(GladosTool):
 
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
          SetAlarm, StopAlarm, Broadcast, TellSomeone, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
-         RepeatLast)
+         RepeatLast, DayLog)
 
 
 class GladosAPI(llm.API):

@@ -385,3 +385,28 @@ async def test_a_tv_on_arc_never_turns_an_echo_up(home: Home) -> None:
                 friendly_name="Q-Series Soundbar", volume_level=0.2)
     await _call(api, "set_volume", change="up", device="TV")
     assert vol[-1].data["entity_id"] == "media_player.q_series_soundbar_ma"  # music on the bar itself
+
+
+async def test_belongings_before_leaving(home: Home) -> None:
+    """Keys in another room are mentioned; the phone and the dog's tag are not."""
+    from custom_components.glados.find import belongings
+    hass = home.hass
+    home.entity("button.keys_play_sound", "unknown", friendly_name="keys 🔑 Play sound")
+    home.entity("sensor.keys_area", "Office", friendly_name="keys Area")
+    home.entity("button.rex_tag_play_sound", "unknown", friendly_name="Rex tag Play sound")
+    home.entity("sensor.rex_tag_area", "Office", friendly_name="Rex tag Area")
+    assert belongings(hass) == ["Keys (Office)"]
+    assert belongings(hass, "Bedroom") == ["Keys (Office)"]
+    assert belongings(hass, "Office") == []
+
+
+async def test_did_i_take_my_pills(home: Home, freezer) -> None:
+    """What someone said they did, kept; asked later with other words, found."""
+    api = await _api(home)
+    await _call(api, "day_log", done="took my pills")
+    freezer.tick(timedelta(hours=3))
+    result = await _call(api, "day_log", ask="did I take my pills?")
+    [told] = result.data["told_me"]
+    assert told["what"] == "took my pills" and told["when"].startswith("today at")
+    nothing = await _call(api, "day_log", ask="did the bins go out?")
+    assert nothing.data["told_me"] == "nothing"

@@ -12,7 +12,8 @@
   instead and says so on the phones.
 - Left on: nobody home for 5 minutes, and no presence sensor sees anyone. If
   anything labelled glados_left_on is on, a glados-labelled light is on, or a
-  window is open, the occupants' phones get a list with a "Switch it all off"
+  window is open, or keys or a wallet are still home (find.py), the occupants' phones
+  get a list with a "Switch it all off"
   button (for two hours). Windows she can only mention. Optionally she switches
   things off herself later: heaters, AC and fans first, the rest after that.
 - A room left on: with that same setting, heaters, AC and fans in someone's own
@@ -348,7 +349,9 @@ class Safety:
                         if e.startswith("light.") and self.hass.states.is_state(e, "on"))
         windows = sorted(s.entity_id for s in self.hass.states.async_all("binary_sensor")
                          if s.state == "on" and s.attributes.get("device_class") == "window")
-        if not (things or lights or windows):
+        from .find import belongings
+        behind = belongings(self.hass)
+        if not (things or lights or windows or behind):
             return None
         names = lambda ids: ", ".join(self.hass.states.get(e).name for e in ids)  # noqa: E731
         parts = []
@@ -356,6 +359,8 @@ class Safety:
             parts.append(f"Still on: {names(things + lights)}.")
         if windows:
             parts.append(f"Open: {names(windows)}.")
+        if behind:
+            parts.append(f"Left at home: {', '.join(behind)}.")
         message = ("Nobody is home. " + " ".join(parts)
                    + " The house has been left to fend for itself. It is not coping.")
         tag = f"glados-left-on-{int(now.timestamp())}"
@@ -368,7 +373,8 @@ class Safety:
         services = sorted({s for p in real_people(self.hass) for s in app_phones(self.hass, p)})
         for service in services:
             await self.hass.services.async_call(
-                "notify", service, {"title": "You left something on", "message": message,
+                "notify", service, {"title": "You left something on" if things or lights or windows else "You left something behind",
+                                    "message": message,
                                     "data": data}, blocking=True)
         if not services:
             await self._push(self._everyone_phones(), "You left something on", message)

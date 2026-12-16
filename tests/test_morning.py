@@ -449,3 +449,32 @@ async def test_first_light_during_a_restart(home: Home, freezer) -> None:
     hass.states.async_set("light.bedroom_main", "off")
     await mornings.async_tick()
     assert await again.async_tick() == []
+
+
+async def test_asleep_without_a_bed_sensor_or_charger(home: Home, freezer) -> None:
+    """A dark bedroom, the phone's screen off and no motion for 20 minutes: asleep.
+    The screen on again, or motion, and she is not."""
+    from homeassistant.helpers import device_registry as dr
+    hass = home.hass
+    mornings, _ = await _mornings(home)
+    morgan = _morgan(hass)
+    phone = next(d.id for d in dr.async_get(hass).devices if d.name == "Pixel 9a")
+    from homeassistant.helpers import entity_registry as er
+    for entity_id in [e.entity_id for e in er.async_get(hass).entities.values() if "bed" in e.entity_id
+                      and e.entity_id.startswith("binary_sensor.")]:
+        er.async_get(hass).async_remove(entity_id)
+        hass.states.async_remove(entity_id)
+    freezer.move_to(NOW.replace(hour=23))
+    hass.states.async_set("sun.sun", "below_horizon")
+    hass.states.async_set("light.bedroom_main", "off")
+    home.entity("binary_sensor.pixel_9a_interactive", "off", device=phone)
+    home.entity("binary_sensor.bedroom_motion", "off", area=home.bedroom, device_class="motion")
+    assert not mornings._docked(morgan)  # only just: not yet 20 minutes
+    freezer.tick(timedelta(minutes=21))
+    assert mornings._docked(morgan)
+    hass.states.async_set("binary_sensor.pixel_9a_interactive", "on")
+    assert not mornings._docked(morgan)  # scrolling in bed is not asleep
+    hass.states.async_set("binary_sensor.pixel_9a_interactive", "off")
+    freezer.tick(timedelta(minutes=21))
+    hass.states.async_set("light.bedroom_main", "on")
+    assert not mornings._docked(morgan)  # a light on: not settled for the night

@@ -9,6 +9,9 @@ Home Assistant:
 - Where it is: a room sensor for it (Bermuda's "<name> Area" or any "<name> …
   room" sensor whose state is an area), else its tracker (home, a zone, away),
   with when it was last seen.
+- Taken along: keys, a wallet, a bag (by name, in several languages). Before someone
+  leaves she says which room they are in, if not the one the person is in; when the
+  house is empty and they are still home, the push about what's left on says so.
 - How it rings, in this order: a "GLaDOS ring" button or script of its own, its
   Play sound button, then for a phone the Home Assistant app, loud even on
   silent (Android's alarm stream, an iPhone's critical sound).
@@ -35,6 +38,9 @@ _SYMBOLS = re.compile(r"[^\w\s'’-]+", re.U)
 _ROOM_SENSOR = re.compile(r"_area$|room", re.I)
 _LAST_SEEN = re.compile(r"last[ _]seen", re.I)
 _MY = re.compile(r"^(my|mijn|the|de|het)\s+", re.I)
+_TAKE_ALONG = re.compile(
+    r"\b(keys?|wallet|purse|bag|backpack|badge|sleutels?|portemonnee|portefeuille|tas|rugzak|"
+    r"schlüssel|geldbörse|rucksack|clés?|portefeuille|sac)\b", re.I)
 _NOT_A_PHONE = re.compile(r"watch|tablet|laptop|macbook|ipad|chromebook|desktop|pc\b", re.I)
 
 
@@ -140,6 +146,22 @@ def _merge(parts: list[Findable]) -> Findable:
         whole.app += [a for a in p.app if a not in whole.app]
         whole.android = whole.android and p.android
     return whole
+
+
+def belongings(hass: HomeAssistant, besides: str | None = None) -> list[str]:
+    """Things to take along that are at home: "Keys (Office)". With `besides` (an area
+    name), only those in another room: what's with you needs no mention."""
+    found = []
+    for thing in findables(hass):
+        if thing.app or not _TAKE_ALONG.search(thing.name):
+            continue
+        seen = where(hass, thing)
+        if room := seen.get("room"):
+            if besides is None or room != besides:
+                found.append(f"{thing.name.capitalize()} ({room})")
+        elif besides is None and seen.get("where") == "at home, room unknown":
+            found.append(thing.name.capitalize())
+    return found
 
 
 def where(hass: HomeAssistant, thing: Findable, person: Person | None = None) -> dict[str, Any]:

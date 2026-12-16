@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.47.0
+
+### New
+- **"Did I take my pills?"** Tell her what you did ("I took my pills", "I fed the dog") and she keeps it for two weeks. Ask later, in other words, and she answers from that and from the devices with that name, with when.
+- **Keys and wallet.** Before you leave, the heads-up says which room your keys or wallet are in, if they're not where you are. When the house is empty and they're still home, the push says so.
+- **Asleep without a bed sensor or charger.** In your dark bedroom, with your phone's screen off and no motion for 20 minutes (whichever of those the house has), she counts you as asleep: quiet nights and proper mornings in any house.
+
 ## 0.46.0
 
 ### New
