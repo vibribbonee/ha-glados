@@ -43,7 +43,7 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 
 ## Now, in this order (agreed 2026-12-16; then a full sweep of both repositories)
 
-Done in 0.46.0–0.47.0: 1, 2, 3, 4, 5, 6, and the phone-alarm fix. Next: 7 onwards.
+Done in 0.46.0–0.48.0: 1 to 8 (7 is the Shopping core), and the phone-alarm fix. Next: 9 onwards.
 
 1. **Restarts keep their state.** A running focus timer, lights already on at start (the
    first-light greeting), pending greetings: stored and picked up after a restart.

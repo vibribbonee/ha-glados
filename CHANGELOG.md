@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.48.0
+
+### New
+- **"Why didn't you say anything?"** Ask her, and she tells you what she held back in the last hours and why: someone asleep, quiet mode, a film, the schedule, Do Not Disturb.
+- **Shopping, as a new core:** arrive at a shop with things on your shopping list, and the list comes to your phone. Install it under Cores.
+
 ## 0.47.0
 
 ### New

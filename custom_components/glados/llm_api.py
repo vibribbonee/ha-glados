@@ -801,6 +801,29 @@ class DayLog(GladosTool):
         })
 
 
+class WhyQuiet(GladosTool):
+    name = "why_quiet"
+    title = "Why she stayed quiet"
+    description = (
+        "'Why didn't you say anything?', 'did you warn me?', 'what did you keep to yourself?': "
+        "what she held back in the last hours and why (someone asleep, quiet mode, a film, the "
+        "schedule, Do Not Disturb). Give the reason plainly.")
+    annotations = _READS
+    parameters = p.Schema({})
+
+    async def run(self, hass, args, llm_context):
+        now = dt_util.now()
+        held = []
+        for item in self.data.announcer.history:
+            at = dt_util.parse_datetime(item.get("at", ""))
+            if at is None or now - at > timedelta(hours=12):
+                break
+            if not item.get("spoken"):
+                held.append({"what": item.get("what", ""), "why": str(item.get("reason", "")).replace("_", " "),
+                             "when": _ago(at, now)})
+        return llm.ToolResult(data={"held_back": held[:6] or "nothing: everything was said"})
+
+
 class Briefing(GladosTool):
     name = "briefing"
     title = "Bedtime or morning briefing"
@@ -1077,7 +1100,7 @@ class DeviceControl(GladosTool):
 
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
          SetAlarm, StopAlarm, Broadcast, TellSomeone, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
-         RepeatLast, DayLog)
+         RepeatLast, DayLog, WhyQuiet)
 
 
 class GladosAPI(llm.API):

@@ -410,3 +410,13 @@ async def test_did_i_take_my_pills(home: Home, freezer) -> None:
     assert told["what"] == "took my pills" and told["when"].startswith("today at")
     nothing = await _call(api, "day_log", ask="did the bins go out?")
     assert nothing.data["told_me"] == "nothing"
+
+
+async def test_why_she_stayed_quiet(home: Home) -> None:
+    from custom_components.glados.announce import AnnounceRequest
+    api = await _api(home)
+    data = home.hass.config_entries.async_entries("glados")[0].runtime_data
+    data.announcer._record(AnnounceRequest(facts="The washing machine is done.", voice="announcer"),
+                           {"spoken": False, "reason": "quiet_mode"})
+    [held] = (await _call(api, "why_quiet")).data["held_back"]
+    assert held["why"] == "quiet mode" and "washing" in held["what"]
