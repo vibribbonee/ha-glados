@@ -50,6 +50,8 @@ Start here, in this order:
 - `llm_api.py` + `tools_more.py` + `music.py`: her tools for the chat
   agent. A tool returns plain data (never instructions the model might read aloud);
   what to do with it goes in the tool's description.
+- `lookup.py`: the devices in the room she's spoken to (in her instructions), a search
+  for the rest of the house, and her optional device control.
 - `memory.py`: her persistent key/value memory. Keys with a `TRANSIENT` prefix are pruned
   after 14 days.
 - One module per feature: `morning.py`, `bedtime.py`, `air.py`, `reminders.py`,

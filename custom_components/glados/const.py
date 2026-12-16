@@ -53,6 +53,8 @@ CHARACTER_GLADOS, CHARACTER_PLAIN, CHARACTER_CUSTOM = "glados", "plain", "custom
 CONF_HOME_TOWN = "home_town"
 CONF_HOUSE_NOTES = "house_notes"  # what only this house knows: pets, nicknames, habits
 CONF_LIVE_HOUSE = "live_house"  # the live house summary in her tool instructions
+CONF_ROOM_DEVICES = "room_devices"  # the devices in the room spoken to, in her instructions
+CONF_OWN_CONTROL = "own_control"  # she operates devices herself (the Assist API can go)
 CONF_VOICE_AGENT = "voice_agent"  # rewrites announcements; empty: the chat agent
 CONF_BACKUP_AGENTS = "backup_agents"  # chat agents to use, in order, when the chat agent is down
 CONF_SWITCH_VOICE = "switch_voice"  # move a satellite off a voice assistant with a part down
@@ -144,6 +146,8 @@ DEFAULTS: dict[str, str | int | bool] = {
     CONF_CORE_NOTICES: True,
     CONF_HOUSE_NOTES: "",
     CONF_LIVE_HOUSE: True,
+    CONF_ROOM_DEVICES: True,
+    CONF_OWN_CONTROL: False,
     CONF_ANNOUNCER_VOICE: "",
     CONF_BEEP_IN: "",
     CONF_BEEP_OUT: "",

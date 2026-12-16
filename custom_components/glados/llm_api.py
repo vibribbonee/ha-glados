@@ -41,6 +41,8 @@ from .const import (
     CONF_ALARM_BACKUP,
     CONF_HOUSE_NOTES,
     CONF_LIVE_HOUSE,
+    CONF_OWN_CONTROL,
+    CONF_ROOM_DEVICES,
     CONF_ROUTINE_MINUTES,
     DOMAIN,
     LABEL_GLADOS,
@@ -959,6 +961,54 @@ class RepeatLast(GladosTool):
             for h in spoken]})
 
 
+class HouseLookup(GladosTool):
+    name = "house_lookup"
+    title = "Look up a device"
+    description = (
+        "Devices and sensors anywhere in the house, with their state: by name, alias, kind "
+        "('lights', 'temperature', 'window') and/or room. Use it for anything not in the room "
+        "list above. No match gives the closest names: ask which was meant."
+    )
+    annotations = _READS
+    parameters = p.Schema({p.Optional("query", default=""): str, p.Optional("room", default=""): str})
+
+    async def run(self, hass, args, llm_context):
+        from .lookup import search
+        if not args["query"].strip() and not args["room"].strip():
+            return _error("Say what to look for, or which room.")
+        return llm.ToolResult(data=search(hass, args["query"], args["room"]))
+
+
+class DeviceControl(GladosTool):
+    name = "device_control"
+    title = "Operate a device"
+    description = (
+        "Operate one device when clearly asked: action turn_on, turn_off, brightness (value "
+        "%), temperature (value), open, close or position (value %). name as said; room when "
+        "they say one or for 'the light' in the room they're in. When it returns candidates, "
+        "ask which. Never guess from a misheard sentence."
+    )
+    annotations = _WRITES
+    parameters = p.Schema({
+        p.Required("name"): str,
+        p.Required("action"): p.In(["turn_on", "turn_off", "brightness", "temperature", "open", "close", "position"]),
+        p.Optional("value"): p.Coerce(float),
+        p.Optional("room", default=""): str,
+    })
+
+    async def run(self, hass, args, llm_context):
+        from .lookup import async_control, pick
+        room = args["room"] or (area_name(hass, here) if (here := _here(hass, llm_context)) else "")
+        state, candidates = pick(hass, args["name"], room)
+        if state is None and room and not args["room"]:
+            state, candidates = pick(hass, args["name"])  # not in this room: the whole house
+        if state is None:
+            return llm.ToolResult(data={"done": False, "which": candidates} if candidates
+                                  else {"done": False, "why": "no device by that name"})
+        return llm.ToolResult(data=await async_control(hass, state, args["action"], args.get("value"),
+                                                       llm_context.context))
+
+
 TOOLS = (SetReminder, SetLeaveTime, AddToCalendar, UpcomingEvents, NoteInFile, SetVolume,
          SetAlarm, StopAlarm, Broadcast, TellSomeone, LeavingCheck, Briefing, QuietFor, GoEasy, HouseCheck, LearnedHabits, KeepWindowClosed,
          RepeatLast)
@@ -1003,10 +1053,19 @@ class GladosAPI(llm.API):
     @override
     async def async_get_api_instance(self, llm_context: llm.LLMContext) -> llm.APIInstance:
         extra = addon_prompts(self.hass)
+        options = self.data.options
+        room = ""
+        if options.get(CONF_ROOM_DEVICES, True):
+            from .lookup import room_lines
+            area = _here(self.hass, llm_context)
+            if area is None and (person := _who(self.hass, llm_context)):
+                area = person_area(self.hass, person)  # typed in the app: the room they're in
+            room = room_lines(self.hass, area)
+        own = [HouseLookup(self.data)] + ([DeviceControl(self.data)] if options.get(CONF_OWN_CONTROL) else [])
         return llm.APIInstance(
             api=self,
-            api_prompt=f"{self.prompt()} {extra}".strip(),
+            api_prompt="\n".join(x for x in (f"{self.prompt()} {extra}".strip(), room) if x),
             llm_context=llm_context,
-            tools=[tool(self.data) for tool in TOOLS] + more_tools(self.data, self.hass)
+            tools=[tool(self.data) for tool in TOOLS] + own + more_tools(self.data, self.hass)
             + addon_tools(self.hass, self.data),
         )

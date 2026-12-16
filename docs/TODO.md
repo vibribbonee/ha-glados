@@ -38,6 +38,30 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
 5. **Bed warmer uses the bed sensor:** off once someone has been in bed for a while,
    instead of only a timer.
 
+## The project itself
+
+1. **A stable interface for modules.** Everything a module may use re-exported from
+   `addon.py` and documented; a test that fails when a module imports anything else
+   (today some reach into `people`, `registry`, even `llm_api._here`).
+2. **Memory per feature:** `memory.scope("printer3d")` with its own pruning, so modules
+   can't collide with each other or with her flat keys.
+3. **CI and releases:** GitHub Actions for both repos (tests, ruff, the 30-day simulation
+   per push, the year weekly); releases with notes from the changelog; a check that a
+   changed module has a version bump. A fixture that always unloads her after a test.
+4. **Preview on your own house:** the year simulation run against the real entities and
+   settings: "what she'd say this week" before turning something on.
+5. **"Why did she / why didn't she"** on every Activity entry, and in diagnostics.
+6. **Split the big files:** `llm_api.py` into a `tools/` package; `setpieces.py` into data
+   files per feature (the way to character packs and other languages).
+7. **Her page in Lit** (Home Assistant ships it): components per tab instead of HTML
+   strings rebuilt on every change.
+8. **Speed on a big house:** the room view cached per heartbeat; indexes by device class
+   and area instead of scanning every state.
+9. **Settings:** the important ones first, an Advanced fold for the rest; a first-run
+   guide (who lives here, which speakers where, a test announcement).
+10. Smaller: `spoken_name` in her core too; Marketplace updates show what changed; a
+    "what she sends to the model" view; a template repository for module writers.
+
 ## Modules: improvements
 
 - **Find by type, not by name.** Feeder, letterbox, dryer detection still falls back on

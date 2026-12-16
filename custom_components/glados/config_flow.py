@@ -94,6 +94,8 @@ from .const import (
     CONF_RHYTHM,
     CONF_WARM_UP,
     CONF_LIVE_HOUSE,
+    CONF_ROOM_DEVICES,
+    CONF_OWN_CONTROL,
     CONF_MIN_SLEEP,
     CONF_MORNING,
     CONF_MORNING_GLADOS,
@@ -210,6 +212,8 @@ SECTIONS: dict[str, list[Field]] = {
         (CONF_HOUSE_NOTES, False, selector.TextSelector(
             selector.TextSelectorConfig(multiline=True)), str),
         (CONF_LIVE_HOUSE, True, SWITCH, bool),
+        (CONF_ROOM_DEVICES, True, SWITCH, bool),
+        (CONF_OWN_CONTROL, True, SWITCH, bool),
         (CONF_NOT_PEOPLE, False, selector.EntitySelector(selector.EntitySelectorConfig(
             domain="person", multiple=True)), list),
     ],

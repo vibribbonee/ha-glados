@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.43.0
+
+### Added
+- **The room first, the rest by search.** With every request she now gets the devices exposed to voice assistants in the room she's spoken to (or, typed in the app, the room you're in), with their states. Anything elsewhere she looks up with a new search: by name, alias, kind ("lights", "temperature") or room. When nothing matches she gets the closest names and asks "did you mean the desk lamp?". On a big house that's far less for a small model to read than a list of every device.
+- **She can control devices herself** (Configure → House, off by default): on, off, brightness, temperature and covers, for devices exposed to voice assistants. Then you can switch off the Assist API on your chat agent and drop its long list of every device. She never operates locks, alarms, cameras or sirens, and asks which one when a name fits several.
+
 ## 0.42.0
 
 ### Added
