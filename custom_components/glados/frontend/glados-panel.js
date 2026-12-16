@@ -170,15 +170,15 @@ class GladosPanel extends HTMLElement {
     if (action === "install" || action === "update") {
       const ok = confirm(
         `${key} from ${repo} is code that runs with full access to your Home Assistant.\n\n` +
-          "Only install modules from people you trust. Install it?"
+          "Only install cores from people you trust. Install it?"
       );
       if (!ok) return;
       await this._call({ type: "glados/market_install", repo, key, ref }, `${key} installed. She restarts to load it.`);
     } else if (action === "update_all") {
       const names = (this._market?.offers || []).filter((o) => o.installed && o.installed !== o.ref && !o.local)
         .map((o) => `${o.name || o.key} → ${o.version}`);
-      if (!names.length || !confirm(`Update ${names.length} module${names.length > 1 ? "s" : ""}?\n\n${names.join("\n")}\n\n` +
-        "Module updates are code from their authors, with full access to your Home Assistant.")) return;
+      if (!names.length || !confirm(`Update ${names.length} core${names.length > 1 ? "s" : ""}?\n\n${names.join("\n")}\n\n` +
+        "Core updates are code from their authors, with full access to your Home Assistant.")) return;
       const done = await this._call({ type: "glados/market_update_all" }, "");
       if (done) {
         const failed = Object.entries(done.failed || {}).map(([k, why]) => `${k}: ${why}`);
@@ -420,9 +420,9 @@ class GladosPanel extends HTMLElement {
     const settings = m.settings
       ? `<section class="msection"><h3>Settings</h3>${this._modSettings?.[m.domain]
           ? this._moduleForm(m.domain) : `<p class="small">Loading.</p>`}</section>`
-      : `<section class="msection"><h3>Settings</h3><p class="small">This module has no settings.</p></section>`;
+      : `<section class="msection"><h3>Settings</h3><p class="small">This core has no settings.</p></section>`;
     return `<div class="mscreen">
-      <button class="plain back" data-back>← All modules</button>
+      <button class="plain back" data-back>← All cores</button>
       <header class="mhead">${this._icon(m.icon || "mdi:puzzle-outline", m.name, m.image)}
         <div><h2>${esc(m.name)}</h2><p class="small">${m.version ? `version ${esc(m.version)} · ` : ""}${source}</p></div></header>
       <p>${esc(m.what || "")}</p>
@@ -624,17 +624,18 @@ class GladosPanel extends HTMLElement {
     const problems = Object.entries(m?.problems || {}).map(([where, why]) => `<li>${esc(where)}: ${esc(why)}</li>`).join("");
     const sources = (m?.sources || [])
       .map((r) => `<li>${esc(r)} <button class="plain" data-market="drop" data-repo="${esc(r)}">Forget</button></li>`).join("");
-    const empty = !d.modules.length ? `<p class="empty">No modules installed yet: pick some below.</p>` : "";
-    return `${all}${empty}
+    const empty = !d.modules.length ? `<p class="empty">No cores fitted yet: pick some below.</p>` : "";
+    const intro = `<p class="small pad intro">Cores plug into her and give her new abilities, like the personality cores at Aperture. Made by other people, they're sometimes called modules.</p>`;
+    return `${intro}${all}${empty}
       ${group("Installed", groups.installed, row)}
       ${group("Retired", groups.gone, row, "Their authors stopped offering them (or archived the repository). They keep working but get no updates: remove them when you can.")}
       ${group("Your own", groups.own, row, "In /config/glados_modules.")}
       ${group("Add-ons", groups.addons, row, "Other integrations that extend her.")}
       ${m ? group("Available", [...available].sort((a, b) => fits(a) - fits(b) || a.name.localeCompare(b.name)), offerRow)
-          : `<p class="empty">Looking for modules.</p>`}
+          : `<p class="empty">Looking for cores.</p>`}
       ${problems ? `<ul class="problems">${problems}</ul>` : ""}
       <details class="sources-box"><summary>Sources</summary>
-        <p class="warning">Modules are code written by other people. They run with full access to your Home Assistant. Install only from people you trust; each one's source is on GitHub.</p>
+        <p class="warning">Cores are code written by other people. They run with full access to your Home Assistant. Install only from people you trust; each one's source is on GitHub.</p>
         <form class="add"><input name="repo" placeholder="Add a GitHub repository: owner/name"><button type="submit">Add</button>
         <button type="button" class="plain" data-refresh>Check again</button></form>
         ${sources ? `<ul class="sources">${sources}</ul>` : ""}</details>`;
@@ -643,11 +644,11 @@ class GladosPanel extends HTMLElement {
   _offerScreen(o) {
     const data = `data-repo="${esc(o.repo)}" data-key="${esc(o.key)}" data-ref="${esc(o.ref)}"`;
     return `<div class="mscreen">
-      <button class="plain back" data-back>← All modules</button>
+      <button class="plain back" data-back>← All cores</button>
       <header class="mhead">${this._icon(o.icon || "mdi:puzzle-outline", o.name, o.image)}
         <div><h2>${esc(o.name)}</h2><p class="small">version ${esc(o.version)} · from <a href="https://github.com/${esc(o.repo)}" target="_blank" rel="noreferrer">${esc(o.repo)}</a></p></div></header>
       <p>${esc(o.what || "")}</p>
-      <div class="row">${o.local ? `<span class="small">A module with this name is already in your folder.</span>` : `<button data-market="install" ${data}>Install</button>`}</div>
+      <div class="row">${o.local ? `<span class="small">A core with this name is already in your folder.</span>` : `<button data-market="install" ${data}>Install</button>`}</div>
       <section class="msection"><h3>What it needs</h3>${this._about({ ...o, setup: "" })}
       ${o.setup ? `<h3>Setup</h3><div class="steps">${esc(o.setup)}</div>` : ""}</section></div>`;
   }
@@ -660,7 +661,7 @@ class GladosPanel extends HTMLElement {
       ["rooms", "Rooms"],
       ["people", "Residents"],
       ["habits", "Habits"],
-      ["modules", "Modules"],
+      ["modules", "Cores"],
       ["recipes", "Recipes"],
       ["settings", "Settings"],
     ];
@@ -680,8 +681,8 @@ class GladosPanel extends HTMLElement {
         settings: () => this._settingsTab(),
       }[this._tab]();
       const brain = d.brain_down
-        ? `<span class="status down">Central core offline. Backup systems in control.</span>`
-        : `<span class="status up">Central core online</span>`;
+        ? `<span class="status down">Central AI offline. Backup systems in control.</span>`
+        : `<span class="status up">Central AI online</span>`;
       const quiet = d.quiet_until ? `<span class="status quiet">Quiet until ${esc(d.quiet_until)}</span>` : "";
       const out = d.today.out.length ? ` · out today: ${esc(d.today.out.join(", "))}` : "";
       body = `<div class="board">
@@ -945,6 +946,7 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
 .market a { color: ${BLUE}; text-decoration: none; }
 .sources, .problems { margin: 4px 20px 16px; padding-left: 18px; font-size: 13px; color: var(--g-muted); }
 .pad { padding: 0 20px; }
+.intro { margin: 14px 0 4px; color: var(--g-muted); }
 @media (max-width: 640px) {
   .log li { grid-template-columns: 48px 1fr; }
   .log li .voice, .log li .line, .log li .tag { grid-column: 2; }

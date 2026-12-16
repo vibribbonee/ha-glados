@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.45.1
+
+### Changed
+- **Modules are Cores now, on her page.** Like the personality cores at Aperture, they plug into her and give her new abilities. The tab, the list and the buttons say cores; the folder, the repository and the way to write one stay as they were, so nothing installed changes. Her own brain is the "Central AI" on the status line.
+
 ## 0.45.0
 
 ### Changed
