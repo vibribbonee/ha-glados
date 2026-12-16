@@ -975,9 +975,13 @@ _PRINT_FAILED = (
 )
 
 
-def printer_lines(job: str, failed: bool, rng: random.Random | None = None) -> tuple[str, str]:
-    """The Announcer and GLaDOS when a 3D print finishes or fails."""
+def printer_lines(job: str, failed: bool, rng: random.Random | None = None,
+                  printer: str = "") -> tuple[str, str]:
+    """The Announcer and GLaDOS when a 3D print finishes or fails. printer: its name,
+    for a house with more than one."""
     what = f"The 3D print {job}" if job else "The 3D print"
+    if printer:
+        what += f" on {printer}"
     if failed:
         return f"Notice. {what} has failed. Please check the printer.", (rng or FRESH).choice(_PRINT_FAILED)
     return (f"Notice. {what} has finished. It is ready to take off the bed.",

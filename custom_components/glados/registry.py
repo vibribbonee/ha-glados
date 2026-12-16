@@ -87,7 +87,7 @@ def device_entities(hass: HomeAssistant, device_id: str) -> list[str]:
 
 def bed_sensor(hass: HomeAssistant, entity_id: str) -> bool:
     """A sensor on a bed, by its id or its name: 'Bed Sensor Seat 1' counts even when
-    its id says carseat_detector."""
+    its id says something else entirely (a pressure mat reused from another product)."""
     from .const import BED_PATTERN
     if re.search(BED_PATTERN, entity_id):
         return True

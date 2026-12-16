@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.1
+
+### Changed
+- **Her lines for the 3D printer.** A finished or failed print gets her own remark after the Announcer's notice (or the chosen character's), as washing machines and plants already did. With more than one printer, the notice says which. Needs the 3D printer module 1.2.1.
+- A tidy-up: no details of any particular house left in the code or tests, and the docs no longer mention files that moved to modules.
+
 ## 0.44.0
 
 ### Changed

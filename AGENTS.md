@@ -47,7 +47,7 @@ Start here, in this order:
   Announcer voice, character rewriting.
 - `rooms.py` `describe()` builds a `RoomContext` (people, presence, in bed, dark, CO2,
   temperature, windows, heaters, satellites) that most features read.
-- `llm_api.py` + `tools_more.py` + `music.py`: her tools for the chat
+- `llm_api.py` + `tools_more.py`: her tools for the chat
   agent. A tool returns plain data (never instructions the model might read aloud);
   what to do with it goes in the tool's description.
 - `lookup.py`: the devices in the room she's spoken to (in her instructions), a search
