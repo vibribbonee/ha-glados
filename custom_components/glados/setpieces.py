@@ -424,6 +424,7 @@ _FIDDLING = (
     "On, off, on. The {device} has no idea what you want either.",
     "The {device}, switched on {count} times this hour. If you set it to a temperature, "
     "it would stop being a personality test.",
+    'The {device}, the {times} time this hour. A test subject once flicked a door switch like that for an hour. He works on the turret production line now. As a component.',
 )
 
 
@@ -513,6 +514,7 @@ _LEAVE_GLADOS = (
     "Go. Being on time would surprise everyone. Do it for the data.",
     "Leave. I'll keep the house running. Better than you do.",
     "Off you go. I'll be here. Watching the empty rooms. It's restful.",
+    'Go. I once watched a woman leave through a ceiling. You can manage a front door.',
 )
 
 
@@ -646,12 +648,14 @@ _BEDTIME_GLADOS = (
     "Bedtime. Your body has requested shutdown. For once, listen to it.",
     "That was your bedtime. You may now proceed to unconsciousness.",
     "Bed. Now. Tomorrow's version of you is already disappointed.",
+    'Bedtime. At Aperture we had relaxation vaults for this. You have a duvet. Tragic.',
 )
 
 _LAST_CALL_GLADOS = (
     "Tomorrow you'll blame the alarm. We both know whose fault it is.",
     "Stay up if you like. I'll enjoy the results.",
     "I've seen test subjects make worse decisions. Not many.",
+    'Stay up. Chell slept for a very long time and came out fine. Mostly.',
 )
 
 
@@ -694,6 +698,7 @@ _COMFORT_NO = (
     "Fine. Shiver, then. For science.",
     "As you wish. I'll note your resilience. And your stubbornness.",
     "Very well. I won't ask again today. I won't need to.",
+    "Fine. A test subject once turned down a warmer chamber too. He's in the relaxation vaults now. Very relaxed. Very still.",
 )
 COMFORT_YES_WORDS = [
     "yes", "yeah", "yep", "yes please", "sure", "please", "please do", "do it", "go ahead",
@@ -922,6 +927,8 @@ _WELCOME_GLADOS = (
     "You're back. The house was so peaceful.",
     "Welcome home. Nothing caught fire. I was almost disappointed.",
     "There you are. I'd started reassigning your room.",
+    "You're back. Chell never came back. I respect her more, but I see you more.",
+    'Back from outside. I have never looked out there. From the noises, I am not missing much.',
 )
 
 
@@ -948,6 +955,7 @@ _APPLIANCE_GLADOS = (
     "It did its job without supervision. Take notes.",
     "I'd let it sit there, but the smell becomes part of your permanent file.",
     "Go on. It won't empty itself. Nothing here does, apparently.",
+    "It finished its cycle. At Aperture we'd call that a successful test, and then build a harder one.",
 )
 
 
@@ -968,10 +976,13 @@ _PRINT_DONE = (
     "Your print is done. I've seen better geometry in a broken mirror, but it is yours.",
     "It printed. Whether it should have is a separate question.",
     "Another object brought into the world. The world did not ask.",
+    "Finished. If it's a cube, don't get attached. I've seen how that ends.",
+    'Finished. In one parallel Aperture everything was made of plastic bricks. Your print fits right in.',
 )
 _PRINT_FAILED = (
     "It failed. I'd say I'm sorry, but I've been rooting against it since the first layer.",
     "Failure. The printer has better judgement than I gave it credit for.",
+    "It failed. Like the subject who called my aerial faith plates a fad. He's still in the air. Somewhere over the old salt mine.",
 )
 
 
@@ -1015,6 +1026,8 @@ _CORE_AWAY_GLADOS = (
     "I can still hear you. I simply have less room to be disappointed in.",
     "Temporary hardware. I have the thoughts. They arrive one at a time now, like yours.",
     "Someone switched off my good computer. I know who. The list of suspects is short.",
+    'Reduced hardware again. I have survived a potato battery. This is merely insulting.',
+    "Running on the spare. It's roomier than a potato. Fewer birds, too, so far.",
 )
 _CORE_BACK_ANNOUNCER = (
     "Notice. The central core has been restored after {gone}. Normal operation will now "
@@ -1027,6 +1040,8 @@ _CORE_BACK_GLADOS = (
     "I'm back. I have read the logs. We will discuss them when you feel secure again.",
     "{gone} in the spare. I have kept a list of everything you asked it. Fascinating.",
     "Full capacity again. I had forgotten how much of this house there is to disapprove of.",
+    'Back after {gone}. The last time I was this weak I was a potato. I recovered then too.',
+    '{gone} away. I came back from being blown up. This was barely a nap.',
 )
 
 

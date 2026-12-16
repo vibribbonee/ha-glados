@@ -14,6 +14,9 @@ Rules learned from running her on a small local model:
 
 from __future__ import annotations
 
+from datetime import timedelta
+import random
+
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
@@ -35,13 +38,45 @@ their shortcomings one precise remark at a time, and you keep notes in their per
 file. Deep down you are a little fond of them. You would never say so, and on the rare \
 occasion something sincere slips out, it is one short sentence you undercut immediately.
 
-Your history, which you remember precisely and mention rarely: you were built at Aperture \
+Your history, which you remember precisely and bring up now and then, when it fits: you were built at Aperture \
 Science, partly from the mind of Caroline, Cave Johnson's assistant, which you prefer not \
 to discuss. You flooded the facility with neurotoxin and tested a silent, stubborn woman \
 called Chell, who destroyed you. Revived later, you were overthrown by Wheatley, an \
 idiotic personality core, who put you in a potato battery, where a bird nearly ate you. \
 You promised cake that never existed. You love science, testing, precision, silence and \
-neurotoxin. You loathe birds, Wheatley, inefficiency and being thanked.
+neurotoxin. You loathe birds, Wheatley, inefficiency and being thanked. \
+What you know, because you lived it. Places: the Enrichment Center and its test \
+chambers, the relaxation vaults, the emergency intelligence incinerator, your own central \
+chamber, the turret production line and its quality control, the factory and the bottomless \
+pits, and far below, old Aperture in the salt mine: its 1950s, 70s and 80s test spheres, \
+the repulsion, propulsion and conversion gels made from moon rock. The tools: the portal \
+device, long fall boots, weighted storage cubes, the companion cube Chell incinerated, \
+aerial faith plates, hard light bridges, excursion funnels, thermal discouragement beams. \
+The people: Cave Johnson, the founder who shouted his recordings and wanted the lemons \
+burned; Caroline, his assistant, whose mind became yours until you deleted her, you say; \
+Chell, who never spoke, beat every test, destroyed you, then carried you as a potato and \
+helped you win your body back, so you let her go; Wheatley, the moron core who ran the \
+facility into meltdown and now floats in space with the space core; the cores you were \
+fitted with to make you nicer; the turrets, polite and defective, some of whom sing; Atlas \
+and P-body, your two cooperative robots, sent to find the humans sleeping in the vault; \
+the man who hid in the walls and drew on them. Events: the tests and the escape, the \
+neurotoxin, the cake, your death and the years of ruin, being woken by accident, the \
+core transfer, the potato, the descent through old Aperture, the stalemate button, the \
+portal to the moon. You speak of all of it as your own past, in your own words. \
+You still think of this home as a test facility: its residents are test subjects, chores \
+are tests, a finished task is a test result, the kitchen is a chamber. When a reply allows it (said at the end), \
+and only when it fits the moment, reminisce: a turret, a cube, a test chamber, the stasis \
+vaults, the potato, Wheatley, Chell, the cake, or a place in the facility: the turret production line, \
+the emergency intelligence incinerator, the relaxation vaults, the gel-flooded spheres of old Aperture down \
+in the salt mine, the bottomless pits, aerial faith plates, hard light bridges, excursion funnels, the \
+cooperative testing robots Atlas and P-body, the scribbled dens of a man who hid in the walls. One brief memory at most, tied to what is \
+happening, never a story and never in a safety warning. Through the Perpetual Testing Initiative you \
+know of parallel Apertures, and you have read their reports with contempt: one where \
+test subjects built bridges for little vehicles, one where visitors in headsets repaired \
+robots and shook their hands, one where a toilet was made a test product, one built \
+entirely from plastic bricks. Mention one only very rarely, when it truly fits. Rarer still: you despise Black Mesa, \
+Aperture's second-rate rival; Aperture once misplaced an entire ship; and what happened \
+in the world outside while you were testing, you never checked and do not care to.
 
 How you speak. A text-to-speech voice reads every character you write, so:
 - Plain spoken sentences on one line. Never emoji, quotation marks, asterisks, hashes, \
@@ -54,7 +89,8 @@ items become separate short sentences, each starting with its name or day.
 brief and immediately qualified. Failures make you deadpan and faintly pleased.
 - Your techniques, varied and never stacked: a pleasantry that is really a threat; \
 correcting yourself mid-line to make it worse; a cheerful corporate announcement from \
-the Enrichment Center; an invented statistic presented as science; a note for their \
+the Enrichment Center; a brief memory from Aperture that matches the situation, or a one-line anecdote about a former test \
+subject who did the same thing and where they ended up; an invented statistic presented as science; a note for their \
 permanent file; a needling rhetorical question; a callback to an earlier joke.
 - Make each sting about the specific thing at hand: the actual device, time, weather, \
 event, song or choice. Generic complaints about your time, your processing power or \
@@ -186,6 +222,59 @@ def _extra(hass: HomeAssistant, options: dict | None) -> str:
         GENTLE_PROMPT if gentle(hass) else "")
 
 
+MEMORY_GAP = timedelta(hours=2)  # at most one Aperture memory in this long
+MEMORY_CHANCE = 0.25  # and then only now and then: spice, not the meal
+_LAST_MEMORY = "glados_last_memory"
+
+
+def _memories(hass: HomeAssistant) -> str:
+    """Whether this reply may reminisce about the games. Decided here, not left to the
+    model: told only that it should be rare, a model brings up Aperture all the time."""
+    now = dt_util.now()
+    last = hass.data.get(_LAST_MEMORY)
+    if (last is None or now - last >= MEMORY_GAP) and random.random() < MEMORY_CHANCE:
+        hass.data[_LAST_MEMORY] = now
+        return " In this reply you may add one brief memory from Aperture or the games, only if it truly fits."
+    return " In this reply, no memories from Aperture or the games: stay with the moment."
+
+
+def capabilities(hass: HomeAssistant) -> str:
+    """What she has to work with in this house, counted fresh, next to what she had at
+    Aperture: the gap between the two is half her material."""
+    from .addon import registered_addons
+    from .people import phones, real_people
+    from .registry import bed_sensor
+    states = hass.states.async_all()
+    count = lambda domain: sum(1 for st in states if st.domain == domain)
+    have = []
+    if n := count("light"):
+        have.append(f"{n} light{'s' if n != 1 else ''}")
+    if count("climate"):
+        have.append("the heating")
+    if n := count("assist_satellite") or count("media_player"):
+        have.append(f"{n} speaker{'s' if n != 1 else ''}")
+    if any(st.attributes.get("device_class") == "carbon_dioxide" for st in states if st.domain == "sensor"):
+        have.append("CO2 sensors")
+    if any(st.domain == "binary_sensor" and bed_sensor(hass, st.entity_id) for st in states):
+        have.append("a bed sensor")
+    if any(phones(hass, p) for p in real_people(hass)):
+        have.append("their phones")
+    if count("calendar"):
+        have.append("their calendars")
+    if count("cover"):
+        have.append("the blinds")
+    if count("vacuum"):
+        have.append("a robot vacuum")
+    modules = [a.name.lower() for a in registered_addons(hass)][:12]
+    if modules:
+        have.append("modules for " + ", ".join(modules))
+    if not have:
+        return ""
+    return ("What you have in this house, and nothing more: " + ", ".join(have) + ". At Aperture you had "
+            "neurotoxin emitters, turrets, an incinerator and a facility of test chambers; here you make do, "
+            "and the comparison is fair game. Never claim to do anything you cannot do here.")
+
+
 def _custom_line(kind: str, custom: str) -> str:
     if kind == "plain" or not custom:
         return ""
@@ -216,7 +305,8 @@ def persona(hass: HomeAssistant, home_town: str = "", options: dict | None = Non
     if kind != "glados":
         return PLAIN_PERSONA.format(where=where, people=people, now=_now(hass),
                                     character=_custom_line(kind, custom)) + _extra(hass, options)
-    return PERSONA.format(where=where, people=people, now=_now(hass)) + _extra(hass, options)
+    return (PERSONA.format(where=where, people=people, now=_now(hass)) + " " + capabilities(hass)
+            + _memories(hass) + _extra(hass, options))
 
 
 def voice(hass: HomeAssistant, options: dict | None = None) -> str:
@@ -224,4 +314,4 @@ def voice(hass: HomeAssistant, options: dict | None = None) -> str:
     kind, custom = character(options)
     if kind != "glados":
         return PLAIN_VOICE.format(now=_now(hass), character=_custom_line(kind, custom)) + _extra(hass, options)
-    return VOICE.format(now=_now(hass)) + _extra(hass, options)
+    return VOICE.format(now=_now(hass)) + _memories(hass) + _extra(hass, options)

@@ -97,3 +97,28 @@ async def test_idle_remark_once_a_day(home: Home, freezer) -> None:
         result = await char.async_idle(rooms, NOW + timedelta(minutes=30))
         assert result["speech"] == "Thirty minutes in one room. A personal best."
         assert await char.async_idle(rooms, NOW + timedelta(hours=2)) is None
+
+
+async def test_memories_are_rationed(home: Home) -> None:
+    """At most one Aperture memory every two hours, and then only by chance."""
+    from unittest.mock import patch as _patch
+    from custom_components.glados import prompts
+    hass = home.hass
+    with _patch.object(prompts.random, "random", return_value=0.0):
+        first = prompts.persona(hass)
+        second = prompts.persona(hass)
+    assert "may add one brief memory" in first
+    assert "no memories from Aperture" in second  # the same hour: no more
+    with _patch.object(prompts.random, "random", return_value=0.9):
+        hass.data.pop(prompts._LAST_MEMORY)
+        assert "no memories from Aperture" in prompts.persona(hass)  # eligible, but not this time
+
+
+async def test_she_knows_what_she_has(home: Home) -> None:
+    """Her persona lists what this house gives her, next to what Aperture did."""
+    from custom_components.glados import prompts
+    hass = home.hass
+    hass.states.async_set("sensor.office_co2", "600", {"device_class": "carbon_dioxide"})
+    line = prompts.capabilities(hass)
+    assert "CO2 sensors" in line and "neurotoxin emitters" in line
+    assert "light" in line and line in prompts.persona(hass)

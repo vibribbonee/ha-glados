@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.45.0
+
+### Changed
+- **She is the GLaDOS from the games, and she knows it.** Her chat prompt now holds what she lived through: the Enrichment Center, the relaxation vaults, the incinerator, the turret production line, old Aperture in the salt mine and its gels, the portal device and the test elements; Cave Johnson, Caroline, Chell, Wheatley, the cores, the turrets, Atlas and P-body, the man in the walls; the escape, the potato, the stalemate button, the moon. She treats the house as her new test facility, and now and then tells a one-line story about a former test subject who did the same thing you just did, and where they ended up. Rarer still: the parallel Apertures she has heard of, Black Mesa, and a world outside she never bothered to look at.
+- **She knows what she has.** Her prompt lists what this house gives her, counted fresh (the lights, the heating, speakers, CO2 sensors, a bed sensor, phones, calendars, her modules), next to what she had at Aperture. The jokes come from the gap (CO2 you won't fix: she would have warmed up the neurotoxin), and she never claims to do what she can't.
+- **Spice, not the meal.** How often she reminisces is decided by her, not left to the language model (which would otherwise bring up Aperture constantly): one memory at most every two hours, and even then only sometimes. Never in a safety warning.
+- **New fixed lines** with about one memory or anecdote in each set: welcome home, leaving, bedtime, a finished wash or print, a heater switched on and off, being moved to the spare computer and back.
+
 ## 0.44.1
 
 ### Changed
