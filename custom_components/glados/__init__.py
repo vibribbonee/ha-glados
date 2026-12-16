@@ -324,7 +324,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     entry.runtime_data.recipes = Recipes(hass, entry.runtime_data)
     entry.async_on_unload(entry.runtime_data.recipes.start())
     if await async_setup_panel(hass, options):
-        entry.async_on_unload(lambda: async_remove_panel(hass))
+        # A reload keeps her page (it would otherwise jump to the default dashboard);
+        # switching her off takes it away. Deleting her: async_remove_entry.
+        entry.async_on_unload(lambda: async_remove_panel(hass) if entry.disabled_by else None)
+    else:
+        async_remove_panel(hass)  # the page setting was turned off
     entry.async_on_unload(async_start_addons(hass, entry.runtime_data))
 
     def data() -> GladosData:
@@ -467,3 +471,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> b
     for service in SERVICES:
         hass.services.async_remove(DOMAIN, service)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> None:
+    """Deleted: her page goes too (a reload keeps it)."""
+    async_remove_panel(hass)

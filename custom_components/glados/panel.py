@@ -66,9 +66,14 @@ async def async_setup_panel(hass: HomeAssistant, options: dict[str, Any]) -> boo
             STATIC, str(Path(__file__).parent / "frontend"), cache_headers=False)])
         hass.data[_DONE] = True
     _register_commands(hass)
-    if URL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
-        frontend.async_remove_panel(hass, URL_PATH)
     version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+    current = hass.data.get(frontend.DATA_PANELS, {}).get(URL_PATH)
+    if current is not None:
+        # Still there from before a reload: leave it, or the open page is sent to the
+        # default dashboard while it's gone. Only a new version replaces it.
+        if (current.config or {}).get("version") == version:
+            return True
+        frontend.async_remove_panel(hass, URL_PATH)
     await panel_custom.async_register_panel(
         hass, webcomponent_name=f"{COMPONENT}-{re.sub(r'[^a-z0-9]', '-', version.lower())}", frontend_url_path=URL_PATH,
         module_url=f"{STATIC}/glados-panel.js?v={version}",
@@ -282,7 +287,8 @@ async def ws_market_update_all(hass: HomeAssistant, connection: websocket_api.Ac
         catalog = await async_catalog(hass, data.memory, refresh=True)
         updated, failed = [], {}
         for offer in catalog.get("offers", []):
-            if offer.get("installed") and offer["installed"] != offer["ref"] and not offer.get("local"):
+            if offer.get("installed") and offer["installed"] != offer["ref"] and not offer.get("local") \
+                    and not offer.get("needs_glados"):
                 try:
                     await async_install(hass, offer["repo"], offer["key"], offer["ref"])
                     updated.append(offer["key"])

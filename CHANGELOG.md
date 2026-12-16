@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.44.0
+
+### Changed
+- **Modules: one tidy list.** No more every module twice. Installed, No longer offered (the repository dropped it; it keeps working without updates), Your own, Add-ons and Available, each a slim row with its switch. A badge says when one needs setup, has an update or is broken; "Fits your house" marks available modules for integrations you already have, and those come first. Tap a row for its own screen: settings first, then what it needs and its setup (folded away once it works). Adding a repository and the warning about other people's code moved to Sources at the bottom.
+- **Retired modules.** A module's author can retire it (`"retired"` and `"replaced_by"` in its manifest), or archive the whole repository on GitHub. It leaves Available; if you have it, it moves to Retired with the reason and a button to the module that takes over. It keeps working. A module that needs a newer GLaDOS says "Needs GLaDOS x" instead of Install, and Update all skips it.
+- **Settings: one section at a time.** All closed at first, each with a line saying what's in it; opening one closes the others.
+- **On a phone:** the tabs are one row you can swipe, with the open one in sight; Residents shows as cards instead of a cut-off table; the recipe buttons no longer touch the edge.
+
+### Fixed
+- **Her page no longer jumps to your default dashboard.** Every time she reloaded (installing a module, Update all, saving settings) her page was taken out of the sidebar for a moment, and Home Assistant sent you home. It now stays put; only a new version replaces it.
+- **A late night still gets its good morning.** The morning greeting stopped at one o'clock, so after a night that started late and lights on at ten past one, nothing. Someone whose night she noted is now greeted when they get up until four; an afternoon lamp without a noted night still isn't a good morning.
+
 ## 0.43.0
 
 ### Added

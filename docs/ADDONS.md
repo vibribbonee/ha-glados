@@ -73,7 +73,13 @@ A folder in `/config/glados_modules/`, named like `letterbox` (a-z, 0-9, _):
 - `icon`: any [Material Design icon](https://pictogrammers.com/library/mdi/), `mdi:…`.
 - `image`: your own icon instead, a file in the module's folder (`icon.svg` or a `.png`,
   at most 30 kB). Shown as a picture, square, about 30 pixels.
-- `glados`: the oldest GLaDOS version it works with; older ones show it as needing an update.
+- `glados`: the oldest GLaDOS version it works with. On an older GLaDOS her page shows
+  "Needs GLaDOS 0.50.0" instead of Install, and Update all skips it.
+- `retired`: stop offering a module: `"retired": "Use Buses instead."` (or `true`), with
+  `"replaced_by": "buses"` for the one that takes over. It leaves Available; houses that
+  have it see it under Retired with your reason and a link to the replacement. It keeps
+  working there. To retire a whole repository, archive it on GitHub (Settings → Archive
+  this repository): every module in it shows as retired.
 - `requirements`: Python packages, installed like an integration's.
 - `needs`: what the house needs, shown on its card. Plain words, or a name with a `url`
   and a `repository` (`owner/name`) for an **Add from Marketplace** button.

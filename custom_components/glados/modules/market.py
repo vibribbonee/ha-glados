@@ -38,7 +38,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from .local import FOLDER, INSTALLED, KEY, MANIFEST, folder, scan
+from .local import FOLDER, INSTALLED, KEY, MANIFEST, _older, _version, folder, scan
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,6 +73,9 @@ class Offer:
     needs: list[str] | None = None  # what the house needs, in plain words
     setup: str = ""  # how to set it up, plain text with line breaks
     uses: list[dict[str, str]] | None = None  # integrations it can use: {"domain", "name"}
+    retired: str = ""  # why it's no longer offered: the repository archived, or the module retired
+    replaced_by: str = ""  # the key of the module that takes over, when the author says so
+    needs_glados: str = ""  # the GLaDOS version it needs, when newer than this one
 
 
 def _need(item: Any) -> dict[str, str] | None:
@@ -174,22 +177,25 @@ async def _json(session: aiohttp.ClientSession, url: str) -> Any:
         return json.loads(await resp.text())
 
 
-async def _ref(session: aiohttp.ClientSession, repo: str) -> str:
+async def _ref(session: aiohttp.ClientSession, repo: str, info: dict[str, Any]) -> str:
     """The newest release's tag, else the newest commit of the default branch."""
     release = await _json(session, API.format(repo=repo) + "/releases/latest")
     if release and release.get("tag_name"):
         return str(release["tag_name"])
-    info = await _json(session, API.format(repo=repo))
-    if not info:
-        raise MarketError(f"{repo} was not found on GitHub.")
     commit = await _json(session, API.format(repo=repo) + f"/commits/{info.get('default_branch', 'main')}")
     if not commit or not commit.get("sha"):
         raise MarketError(f"{repo} has no commits.")
     return str(commit["sha"])
 
 
-async def _offers(session: aiohttp.ClientSession, repo: str) -> list[Offer]:
-    ref = await _ref(session, repo)
+async def _offers(session: aiohttp.ClientSession, repo: str, have: str = "") -> list[Offer]:
+    info = await _json(session, API.format(repo=repo))
+    if not info:
+        raise MarketError(f"{repo} was not found on GitHub.")
+    # An owner retires a whole repository by archiving it on GitHub; one module, by
+    # "retired" (and "replaced_by") in its manifest. Installed ones keep working.
+    archived = "its repository was archived by the owner" if info.get("archived") else ""
+    ref = await _ref(session, repo, info)
     listing = await _json(session, API.format(repo=repo) + f"/contents/{FOLDER}?ref={ref}")
     if not isinstance(listing, list):
         raise MarketError(f"{repo} has no {FOLDER} folder.")
@@ -201,9 +207,15 @@ async def _offers(session: aiohttp.ClientSession, repo: str) -> list[Offer]:
         manifest = await _json(session, RAW.format(repo=repo, ref=ref, path=f"{FOLDER}/{key}/{MANIFEST}"))
         if not isinstance(manifest, dict):
             continue
+        needed = str(manifest.get("glados") or "")
+        retired = archived or (str(manifest.get("retired") or "").strip()[:300] if manifest.get("retired") else "")
+        if manifest.get("retired") is True:
+            retired = "the author retired it"
         offers.append(Offer(repo, key, str(manifest.get("name") or key), str(manifest.get("what") or ""),
                             str(manifest.get("version") or ref[:7]), ref, **{**described(manifest),
-                            "image": _image_url(repo, ref, key, manifest)}))
+                            "image": _image_url(repo, ref, key, manifest)},
+                            retired=retired, replaced_by=str(manifest.get("replaced_by") or "")[:60],
+                            needs_glados=needed if have and needed and _older(have, needed) else ""))
     return offers
 
 
@@ -221,9 +233,10 @@ async def async_catalog(hass: HomeAssistant, memory: Any, refresh: bool = False)
             problems["the default list"] = str(err) or "not reachable"
         offers: list[Offer] = []
         gone = forgotten(memory)
+        have = await hass.async_add_executor_job(_version)
         for repo in dict.fromkeys(sources(memory) + [r for r in listed if r not in gone]):
             try:
-                offers += await _offers(session, repo)
+                offers += await _offers(session, repo, have)
             except (MarketError, aiohttp.ClientError, TimeoutError, ValueError) as err:
                 problems[repo] = str(err) or "not reachable"
         cache.update(at=time.monotonic(), offers=offers, problems=problems, listed=listed)

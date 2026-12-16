@@ -403,3 +403,28 @@ async def test_a_bed_sensor_dropping_off_at_night_is_not_getting_up(home: Home, 
         freezer.tick(timedelta(minutes=3))
         said += await mornings.async_tick()
     assert "Your suspension lasted 8 hours" in next(g for g in said if g.get("spoken"))["speech"]
+
+
+async def test_a_late_night_still_gets_its_morning(home: Home, freezer) -> None:
+    """Asleep at two, lights on at ten past one: still a good morning. An afternoon
+    lamp without a noted night is not one."""
+    hass = home.hass
+    mornings, said = await _mornings(home)
+    morgan = _morgan(hass)
+    freezer.move_to(NOW.replace(hour=13, minute=5))
+    hass.states.async_set("light.bedroom_main", "off")
+    await mornings.async_tick()
+    hass.states.async_set("light.bedroom_main", "on")
+    assert await mornings.async_tick() == []  # no night noted: an afternoon lamp
+    freezer.move_to(NOW.replace(hour=2))
+    mornings.data.memory.set(f"asleep {morgan.entity_id}", NOW.replace(hour=2).isoformat())
+    freezer.move_to(NOW.replace(hour=13, minute=10))
+    hass.states.async_set("light.bedroom_main", "off")
+    await mornings.async_tick()
+    hass.states.async_set("light.bedroom_main", "on")
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Finally.")):
+        [greeting] = await mornings.async_tick()
+    assert greeting["speech"].startswith("Good morning.")
+    freezer.move_to(NOW.replace(hour=16, minute=30))
+    hass.states.async_set("light.bedroom_main", "off")
+    assert await mornings.async_tick() == []

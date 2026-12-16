@@ -251,49 +251,13 @@ class GladosPanel extends HTMLElement {
     if (!s) return `<p class="empty">Loading her settings.</p>`;
     if (!s.loaded) return `<p class="empty">GLaDOS is not loaded.</p>`;
     return s.sections
-      .map((sec, i) => `<details data-open="${esc(sec.name)}" ${(this._open ? this._open.has(sec.name) : i === 0) ? "open" : ""}><summary><span class="num">${String(i + 1).padStart(2, "0")}</span>${esc(sec.title)}</summary>
-        ${sec.help ? `<p class="help section">${esc(sec.help)}</p>` : ""}
+      .map((sec, i) => `<details data-open="${esc(sec.name)}" ${this._open === sec.name ? "open" : ""}><summary><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="stitle">${esc(sec.title)}${sec.help ? `<span class="shelp">${esc(sec.help)}</span>` : ""}</span><span class="chev" aria-hidden="true"></span></summary>
         <form data-section="${esc(sec.name)}">${this._haForm ? `<div data-haform="${esc(sec.name)}"></div>` : sec.fields.map((f) => this._field(f)).join("")}
         <div class="save"><button type="submit" ${this._busy ? "disabled" : ""}>Save ${esc(sec.title)}</button></div></form></details>`)
       .join("");
   }
 
-  _marketplace() {
-    const m = this._market;
-    const top = `<div class="market-head"><h3>Marketplace</h3>
-      <p class="warning">Modules from the marketplace are code written by other people. They run with full access to your Home Assistant. Install only from people you trust; you can see each one's source on GitHub first.</p>
-      <form class="add"><input name="repo" placeholder="Add a GitHub repository: owner/name"><button type="submit">Add</button>
-      <button type="button" class="plain" data-refresh>Check again</button></form></div>`;
-    if (!m) return top + `<p class="empty">Looking for modules.</p>`;
 
-    const rows = m.offers.length
-      ? m.offers
-          .map((o) => {
-            const data = `data-repo="${esc(o.repo)}" data-key="${esc(o.key)}" data-ref="${esc(o.ref)}"`;
-            const update = o.installed && o.installed !== o.ref;
-            const buttons = o.local
-              ? `<span class="small">a module with this name is already in your folder</span>`
-              : o.installed
-              ? `${update ? `<button data-market="update" ${data}>Update to ${esc(o.version)}</button>` : `<span class="small">installed</span>`}
-                 <button class="plain" data-market="remove" ${data}>Remove</button>`
-              : `<button data-market="install" ${data}>Install</button>`;
-            return `<div class="offer">${this._icon(o.icon || "mdi:puzzle-outline", o.name, o.image)}<div class="what"><strong>${esc(o.name)}</strong> <span class="small">${esc(o.version)}</span>
-              <div class="small">${esc(o.what)}</div>${this._about(o)}
-              <div class="small">from <a href="https://github.com/${esc(o.repo)}" target="_blank" rel="noreferrer">${esc(o.repo)}</a></div></div>
-              <div class="actions">${buttons}</div></div>`;
-          })
-          .join("")
-      : `<p class="empty">No modules found yet. Add a repository above, or propose yours for the default list.</p>`;
-    const problems = Object.entries(m.problems || {})
-      .map(([where, why]) => `<li>${esc(where)}: ${esc(why)}</li>`)
-      .join("");
-    const sources = (m.sources || [])
-      .map((r) => `<li>${esc(r)} <button class="plain" data-market="drop" data-repo="${esc(r)}">Forget</button></li>`)
-      .join("");
-    return top + `<div class="market">${rows}</div>
-      ${sources ? `<p class="small pad">Repositories you added:</p><ul class="sources">${sources}</ul>` : ""}
-      ${problems ? `<ul class="problems">${problems}</ul>` : ""}`;
-  }
 
   async _module(domain, on) {
     await this._hass.callWS({ type: "glados/module", domain, on });
@@ -356,8 +320,8 @@ class GladosPanel extends HTMLElement {
     if (!d.people.length) return `<p class="empty">No residents found. A person with a phone or a login counts.</p>`;
     return `<table class="people"><thead><tr><th>Resident</th><th>Where</th><th>Usually leaves</th><th>Usually back</th><th>Sleep, last week</th></tr></thead><tbody>${d.people
       .map(
-        (p) => `<tr><td>${esc(p.name)}</td><td><span class="dot ${p.home ? "home" : "away"}"></span>${esc(p.where)}</td>
-        <td>${esc(p.usual_leave) || "—"}</td><td>${esc(p.usual_back) || "—"}</td><td>${esc(p.sleep) || "—"}</td></tr>`
+        (p) => `<tr><td class="who">${esc(p.name)}</td><td data-label="Where"><span><span class="dot ${p.home ? "home" : "away"}"></span>${esc(p.where)}</span></td>
+        <td data-label="Usually leaves">${esc(p.usual_leave) || "—"}</td><td data-label="Usually back">${esc(p.usual_back) || "—"}</td><td data-label="Sleep, last week">${esc(p.sleep) || "—"}</td></tr>`
       )
       .join("")}</tbody></table>`;
   }
@@ -432,8 +396,14 @@ class GladosPanel extends HTMLElement {
   _moduleScreen(m) {
     const offer = (this._market?.offers || []).find((o) => o.key === m.domain && o.installed);
     const data = offer ? `data-repo="${esc(offer.repo)}" data-key="${esc(offer.key)}" data-ref="${esc(offer.ref)}"` : "";
+    const any = (this._market?.offers || []).find((o) => o.key === m.domain);
     const update = offer && offer.installed !== offer.ref
-      ? `<button data-market="update" ${data}>Update to ${esc(offer.version)}</button>` : "";
+      ? offer.needs_glados ? `<span class="small">Version ${esc(offer.version)} needs GLaDOS ${esc(offer.needs_glados)}: update GLaDOS first.</span>`
+        : `<button data-market="update" ${data}>Update to ${esc(offer.version)}</button>` : "";
+    const next = any?.replaced_by && (this._market?.offers || []).find((o) => o.key === any.replaced_by);
+    const retired = any?.retired || (this._market && m.kind === "installed" && !any && (this._market.installed || []).some((x) => x.key === m.domain && x.repo))
+      ? `<p class="notice-line">Retired: ${esc((any?.retired || "its repository no longer offers it").replace(/[.!]+$/, ""))}. It keeps working but gets no updates.${next
+          ? ` <button class="plain small-button" data-open-module="${esc(next.key)}">See ${esc(next.name)}</button>` : ""}</p>` : "";
     const remove = m.kind === "installed"
       ? `<button class="plain" data-market="remove" data-key="${esc(m.domain)}" data-repo="" data-ref="">Remove</button>` : "";
     const source = offer
@@ -445,8 +415,8 @@ class GladosPanel extends HTMLElement {
         ? `<label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>`
         : `<p class="small">Not active yet: what it needs isn't in the house. See below.</p>`;
     const needs = (m.needs || []).length || m.setup || (m.uses || []).length
-      ? `<section class="msection"><h3>What it needs</h3>${this._about({ ...m, setup: "" })}
-         ${m.setup ? `<h3>Setup</h3><div class="steps">${esc(m.setup)}</div>` : ""}</section>` : "";
+      ? `<details class="msection fold" ${m.available && !m.broken ? "" : "open"}><summary>What it needs and setup</summary>${this._about({ ...m, setup: "" })}
+         ${m.setup ? `<div class="steps">${esc(m.setup)}</div>` : ""}</details>` : "";
     const settings = m.settings
       ? `<section class="msection"><h3>Settings</h3>${this._modSettings?.[m.domain]
           ? this._moduleForm(m.domain) : `<p class="small">Loading.</p>`}</section>`
@@ -456,8 +426,9 @@ class GladosPanel extends HTMLElement {
       <header class="mhead">${this._icon(m.icon || "mdi:puzzle-outline", m.name, m.image)}
         <div><h2>${esc(m.name)}</h2><p class="small">${m.version ? `version ${esc(m.version)} · ` : ""}${source}</p></div></header>
       <p>${esc(m.what || "")}</p>
+      ${retired}
       <div class="row">${status}${update}${remove}</div>
-      ${needs}${settings}</div>`;
+      ${m.available ? settings + needs : needs + settings}</div>`;
   }
 
   async _saveModuleSettings(key) {
@@ -601,31 +572,86 @@ class GladosPanel extends HTMLElement {
   }
 
   _modules(d) {
-    const open = this._moduleView && d.modules.find((m) => m.domain === this._moduleView);
-    if (open) return this._moduleScreen(open);
-    if (!d.modules.length) return `<p class="empty">No modules installed yet. Find some in the marketplace below.</p>${this._marketplace()}`;
-    const updates = (this._market?.offers || []).filter((o) => o.installed && o.installed !== o.ref && !o.local).length;
+    // One list, in groups: what's installed, what's no longer offered by any source, your
+    // own, add-ons from other integrations, and what can be installed. Each row opens its
+    // own screen (settings, what it needs, update, remove).
+    const m = this._market;
+    const offers = m?.offers || [];
+    const offerOf = (key) => offers.find((o) => o.key === key);
+    const fromSource = new Set((m?.installed || []).map((x) => x.key));
+    if (this._moduleView) {
+      const open = d.modules.find((x) => x.domain === this._moduleView);
+      if (open) return this._moduleScreen(open);
+      const offer = offerOf(this._moduleView);
+      if (offer) return this._offerScreen(offer);
+    }
+    const groups = { installed: [], gone: [], own: [], addons: [] };
+    for (const x of d.modules) {
+      if (x.kind === "add-on") groups.addons.push(x);
+      else if (!m || (offerOf(x.domain)?.installed && !offerOf(x.domain).retired)) groups.installed.push(x);
+      else if (fromSource.has(x.domain)) groups.gone.push(x);
+      else groups.own.push(x);
+    }
+    const available = offers.filter((o) => !o.installed && !o.local && !o.retired);
+    const updates = offers.filter((o) => o.installed && o.installed !== o.ref && !o.local && !o.needs_glados).length;
     const all = updates
       ? `<div class="update-all"><span>${updates} update${updates > 1 ? "s" : ""} available</span>
          <button data-market="update_all" ${this._busy ? "disabled" : ""}>Update all</button></div>` : "";
-    return `${all}<div class="grid">${d.modules
-      .map(
-        (m) => `<div class="card clickable ${m.available ? "" : "absent"}" data-open-module="${esc(m.domain)}" title="Open ${esc(m.name)}">
-          <div class="card-head">${this._icon(m.icon || (m.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), m.name, m.image)}<h3>${esc(m.name)}</h3><span class="kind">${m.kind}</span></div>
-          <p class="small">${esc(m.what) || "&nbsp;"}${m.version ? ` · ${esc(m.version)}` : ""}</p>
-          ${m.broken ? `<p class="small broken">Broken: ${esc(m.broken)}</p>` : ""}
-          ${(m.found || []).length ? `<div class="small found">${m.found.map((n) => `<span class="chip">✓ ${esc(n)}</span>`).join(" ")}</div>` : ""}
-          ${
-            m.broken ? "" : m.available
-              ? `<div class="row"><label class="switch"><input type="checkbox" data-module="${esc(m.domain)}" ${m.on ? "checked" : ""}><span>${m.on ? "On" : "Off"}</span></label>
-                 <button class="plain small-button" data-modsettings="${esc(m.domain)}">${m.settings ? "Settings" : "Open"}</button></div>`
-              : `<p class="small">Not active yet: open it to see what it needs.</p>
-                 <button class="plain small-button" data-modsettings="${esc(m.domain)}">${m.settings ? "Settings" : "Open"}</button>`
-          }
-        </div>`
-      )
-      .join("")}</div>${this._marketplace()}`;
+    const row = (x) => {
+      const offer = offerOf(x.domain);
+      const update = offer && offer.installed && offer.installed !== offer.ref;
+      const badge = x.broken ? `<span class="badge bad">Broken</span>`
+        : offer?.retired ? `<span class="badge" title="${esc(offer.retired)}">Retired</span>`
+        : update && offer.needs_glados ? `<span class="badge" title="Version ${esc(offer.version)}">Update needs GLaDOS ${esc(offer.needs_glados)}</span>`
+        : update ? `<span class="badge new" title="Version ${esc(offer.version)}">Update</span>`
+        : !x.available ? `<span class="badge">Needs setup</span>`
+        : "";
+      const toggle = x.broken ? "" : `<label class="switch" title="${x.on ? "On" : "Off"}"><input type="checkbox" data-module="${esc(x.domain)}" ${x.on ? "checked" : ""}><span></span></label>`;
+      return `<div class="mrow clickable ${x.on && x.available && !x.broken ? "" : "absent"}" data-open-module="${esc(x.domain)}">
+        ${this._icon(x.icon || (x.kind === "add-on" ? "mdi:puzzle" : "mdi:puzzle-outline"), x.name, x.image)}
+        <div class="mtext"><strong>${esc(x.name)}</strong><span class="small one">${esc(x.what || "")}</span></div>
+        ${badge}${toggle}</div>`;
+    };
+    const offerRow = (o) => `<div class="mrow clickable" data-open-module="${esc(o.key)}">
+        ${this._icon(o.icon || "mdi:puzzle-outline", o.name, o.image)}
+        <div class="mtext"><strong>${esc(o.name)}</strong><span class="small one">${esc(o.what || "")}</span></div>
+        ${(o.found || []).length ? `<span class="badge fit" title="${esc(o.found.join(", "))}">Fits your house</span>` : ""}
+        ${o.needs_glados ? `<span class="badge" title="Update GLaDOS first">Needs GLaDOS ${esc(o.needs_glados)}</span>`
+          : `<button class="plain small-button" data-market="install" data-repo="${esc(o.repo)}" data-key="${esc(o.key)}" data-ref="${esc(o.ref)}">Install</button>`}</div>`;
+    const group = (title, items, render, help = "") => items.length
+      ? `<h3 class="mgroup">${title} <span class="count">${items.length}</span></h3>${help ? `<p class="small pad">${help}</p>` : ""}<div class="mlist">${items.map(render).join("")}</div>` : "";
+    const fits = (o) => ((o.found || []).length ? 0 : 1);
+    const problems = Object.entries(m?.problems || {}).map(([where, why]) => `<li>${esc(where)}: ${esc(why)}</li>`).join("");
+    const sources = (m?.sources || [])
+      .map((r) => `<li>${esc(r)} <button class="plain" data-market="drop" data-repo="${esc(r)}">Forget</button></li>`).join("");
+    const empty = !d.modules.length ? `<p class="empty">No modules installed yet: pick some below.</p>` : "";
+    return `${all}${empty}
+      ${group("Installed", groups.installed, row)}
+      ${group("Retired", groups.gone, row, "Their authors stopped offering them (or archived the repository). They keep working but get no updates: remove them when you can.")}
+      ${group("Your own", groups.own, row, "In /config/glados_modules.")}
+      ${group("Add-ons", groups.addons, row, "Other integrations that extend her.")}
+      ${m ? group("Available", [...available].sort((a, b) => fits(a) - fits(b) || a.name.localeCompare(b.name)), offerRow)
+          : `<p class="empty">Looking for modules.</p>`}
+      ${problems ? `<ul class="problems">${problems}</ul>` : ""}
+      <details class="sources-box"><summary>Sources</summary>
+        <p class="warning">Modules are code written by other people. They run with full access to your Home Assistant. Install only from people you trust; each one's source is on GitHub.</p>
+        <form class="add"><input name="repo" placeholder="Add a GitHub repository: owner/name"><button type="submit">Add</button>
+        <button type="button" class="plain" data-refresh>Check again</button></form>
+        ${sources ? `<ul class="sources">${sources}</ul>` : ""}</details>`;
   }
+
+  _offerScreen(o) {
+    const data = `data-repo="${esc(o.repo)}" data-key="${esc(o.key)}" data-ref="${esc(o.ref)}"`;
+    return `<div class="mscreen">
+      <button class="plain back" data-back>← All modules</button>
+      <header class="mhead">${this._icon(o.icon || "mdi:puzzle-outline", o.name, o.image)}
+        <div><h2>${esc(o.name)}</h2><p class="small">version ${esc(o.version)} · from <a href="https://github.com/${esc(o.repo)}" target="_blank" rel="noreferrer">${esc(o.repo)}</a></p></div></header>
+      <p>${esc(o.what || "")}</p>
+      <div class="row">${o.local ? `<span class="small">A module with this name is already in your folder.</span>` : `<button data-market="install" ${data}>Install</button>`}</div>
+      <section class="msection"><h3>What it needs</h3>${this._about({ ...o, setup: "" })}
+      ${o.setup ? `<h3>Setup</h3><div class="steps">${esc(o.setup)}</div>` : ""}</section></div>`;
+  }
+
 
   _render() {
     const d = this._data;
@@ -687,6 +713,11 @@ class GladosPanel extends HTMLElement {
       })
     );
     this._mountForms();
+    // On a phone the tabs scroll sideways: keep the open one in sight.
+    const tab = this.shadowRoot.querySelector(".tab.on");
+    const nav = tab?.parentElement;
+    if (tab && nav.scrollWidth > nav.clientWidth)
+      nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
     this._mountModuleForms();
     this.shadowRoot.querySelectorAll("[data-modsettings]").forEach((el) =>
       el.addEventListener("click", (ev) => {
@@ -696,7 +727,7 @@ class GladosPanel extends HTMLElement {
     );
     this.shadowRoot.querySelectorAll("[data-open-module]").forEach((el) =>
       el.addEventListener("click", (ev) => {
-        if (ev.target.closest("label, input, button, a")) return; // the switch stays a switch
+        if (el.tagName !== "BUTTON" && ev.target.closest("label, input, button, a")) return; // the switch stays a switch
         this._openModule(el.dataset.openModule);
       })
     );
@@ -714,9 +745,14 @@ class GladosPanel extends HTMLElement {
     );
     this.shadowRoot.querySelectorAll("details[data-open]").forEach((el) =>
       el.addEventListener("toggle", () => {
-        this._open = this._open || new Set(this._settings.sections.slice(0, 1).map((s) => s.name));
-        if (el.open) this._open.add(el.dataset.open);
-        else this._open.delete(el.dataset.open);
+        // One section open at a time: opening one closes the others.
+        if (el.open) {
+          this._open = el.dataset.open;
+          this.shadowRoot.querySelectorAll("details[data-open]").forEach((other) => {
+            if (other !== el && other.open) other.open = false;
+          });
+          el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } else if (this._open === el.dataset.open) this._open = "";
       })
     );
     this.shadowRoot.querySelectorAll("form[data-section]").forEach((form) =>
@@ -758,8 +794,8 @@ const STYLE = `
 .top p { margin: 2px 0 0; color: var(--g-muted); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .mark { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--g-text); display: grid; place-items: center; }
 .mark span { width: 16px; height: 16px; border-radius: 50%; background: ${ORANGE}; box-shadow: 0 0 0 4px var(--g-bg), 0 0 0 5px ${BLUE}; }
-nav { display: flex; flex-wrap: wrap; gap: 0; margin: 20px 0; border: 1px solid var(--g-line); background: var(--g-card); }
-.tab { flex: 1 1 auto; border: 0; border-right: 1px solid var(--g-soft); background: none; padding: 12px 16px; font: inherit;
+nav { position: relative; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; margin: 20px 0; border: 1px solid var(--g-line); background: var(--g-card); }
+.tab { flex: 1 0 auto; white-space: nowrap; border: 0; border-right: 1px solid var(--g-soft); background: none; padding: 12px 16px; font: inherit;
   font-size: 14px; cursor: pointer; color: var(--g-text); text-align: left; }
 .tab:last-child { border-right: 0; }
 .tab span { display: block; font-size: 11px; color: var(--g-muted); letter-spacing: 0.1em; }
@@ -808,6 +844,16 @@ button[data-habit].plain { border-color: var(--g-line); color: var(--g-muted); }
 .broken { color: #b5532a !important; }
 details { border-bottom: 1px solid var(--g-soft); }
 summary { cursor: pointer; padding: 14px 20px; font-size: 15px; list-style: none; display: flex; gap: 12px; align-items: baseline; }
+summary .stitle { flex: 1; min-width: 0; }
+summary .shelp { display: block; font-size: 12px; color: var(--g-muted); margin-top: 2px; }
+details[open] summary .shelp { display: none; }
+summary .chev { width: 8px; height: 8px; border-right: 1.5px solid var(--g-muted); border-bottom: 1.5px solid var(--g-muted);
+  transform: rotate(45deg); align-self: center; transition: transform 0.15s; flex: none; margin-right: 4px; }
+details[open] > summary .chev { transform: rotate(-135deg); }
+details.fold { border-bottom: 0; padding-top: 14px; }
+details.fold > summary { box-shadow: none !important; padding: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--g-muted); box-shadow: none; }
+details.fold > summary::before { content: "▸ "; }
+details.fold[open] > summary::before { content: "▾ "; }
 summary::-webkit-details-marker { display: none; }
 summary .num { color: ${BLUE}; font-weight: 300; font-size: 20px; }
 details[open] summary { box-shadow: inset 3px 0 0 ${ORANGE}; }
@@ -854,11 +900,29 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
   padding: 10px 12px; border-left: 3px solid ${BLUE}; margin: 4px 0 8px; }
 .modform { margin-top: 4px; }
 .card.clickable { cursor: pointer; }
+.mgroup { margin: 20px 20px 6px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; }
+.mgroup .count { color: var(--g-muted); letter-spacing: 0; margin-left: 6px; }
+.mlist { border-top: 1px solid var(--g-soft); }
+.mrow { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--g-soft); min-height: 44px; }
+.mrow.clickable { cursor: pointer; }
+.mrow.clickable:hover { box-shadow: inset 3px 0 0 ${ORANGE}; }
+.mrow.absent .mtext strong { color: var(--g-muted); }
+.mrow .icon { width: 32px; height: 32px; flex: none; }
+.mtext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mtext .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--g-soft); color: var(--g-muted); }
+.badge.bad { border-color: #d9534f; color: #d9534f; }
+.badge.new { border-color: ${ORANGE}; color: ${ORANGE}; }
+.notice-line { font-size: 13px; padding: 8px 12px; border-left: 3px solid var(--g-muted); background: var(--g-bg); }
+.badge.fit { border-color: ${BLUE}; color: ${BLUE}; }
+.mrow .switch span:empty { display: none; }
+.sources-box { margin: 20px; }
+.sources-box summary { cursor: pointer; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
 .update-all { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; padding: 10px 14px; border: 1px solid ${BLUE}; border-radius: 8px; }
 .found { margin: 6px 0; }
 .found .chip { display: inline-block; padding: 1px 8px; margin: 2px 2px 0 0; border: 1px solid ${BLUE}; color: ${BLUE}; border-radius: 10px; font-size: 12px; }
 .works { margin: 6px 0; color: var(--g-muted); }
-.recipe-actions { margin: 4px 0 16px; gap: 10px; }
+.recipe-actions { margin: 0; padding: 16px 20px 4px; gap: 10px; }
 .recipe-actions button { font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; border-radius: 2px; }
 .rtitle { margin: 0 0 4px; font-size: 22px; font-weight: 400; }
 .card.clickable:hover { box-shadow: inset 3px 0 0 ${ORANGE}; }
@@ -886,7 +950,11 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
   .log li .voice, .log li .line, .log li .tag { grid-column: 2; }
   .log li .tag { justify-self: start; }
   .log li .time { grid-row: 1 / span 3; }
-  .people th:nth-child(4), .people td:nth-child(4), .people th:nth-child(5), .people td:nth-child(5) { display: none; }
+  .people thead { display: none; }
+  .people tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--g-soft); }
+  .people td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 16px; }
+  .people td.who { font-weight: 500; font-size: 15px; }
+  .people td[data-label]::before { content: attr(data-label); color: var(--g-muted); font-size: 13px; }
   th, td { padding: 10px 12px; }
 }
 `;

@@ -93,6 +93,7 @@ async def test_the_marketplace(home: Home, tmp_path: Path, aioclient_mock) -> No
     memory = entry.runtime_data.memory
     memory.set(market.SOURCES, "[]")  # only the repository this test serves
     aioclient_mock.get(market.INDEX_URL, text=json.dumps({"repositories": ["me/mods"]}))
+    aioclient_mock.get("https://api.github.com/repos/me/mods", text=json.dumps({"archived": False}))
     aioclient_mock.get("https://api.github.com/repos/me/mods/releases/latest", text=json.dumps({"tag_name": "v1.0"}))
     aioclient_mock.get("https://api.github.com/repos/me/mods/contents/glados_modules?ref=v1.0",
                        text=json.dumps([{"name": "letterbox", "type": "dir"}, {"name": "x.md", "type": "file"}]))
@@ -115,6 +116,34 @@ async def test_the_marketplace(home: Home, tmp_path: Path, aioclient_mock) -> No
     with pytest.raises(market.MarketError):
         await market.async_install(hass, "me/mods", "letterbox", "v6.6")
     assert not (tmp_path / "escape.txt").exists() and not installed.exists()
+
+
+async def test_retired_and_too_new(home: Home, tmp_path: Path, aioclient_mock) -> None:
+    """An archived repository, a module its author retired, and one that needs a newer
+    GLaDOS: all marked, so the page keeps them out of Available and Update all."""
+    from custom_components.glados.modules import market
+    hass = home.hass
+    hass.config.config_dir = str(tmp_path)
+    entry, _ = await setup(hass, {})
+    memory = entry.runtime_data.memory
+    memory.set(market.SOURCES, json.dumps(["me/old"]))
+    aioclient_mock.get(market.INDEX_URL, text=json.dumps({"repositories": ["me/mods"]}))
+    for repo, archived in (("me/mods", False), ("me/old", True)):
+        aioclient_mock.get(f"https://api.github.com/repos/{repo}", text=json.dumps({"archived": archived}))
+        aioclient_mock.get(f"https://api.github.com/repos/{repo}/releases/latest", text=json.dumps({"tag_name": "v1"}))
+    aioclient_mock.get("https://api.github.com/repos/me/mods/contents/glados_modules?ref=v1",
+                       text=json.dumps([{"name": "aaa", "type": "dir"}, {"name": "bbb", "type": "dir"}]))
+    aioclient_mock.get("https://api.github.com/repos/me/old/contents/glados_modules?ref=v1",
+                       text=json.dumps([{"name": "ccc", "type": "dir"}]))
+    raw = "https://raw.githubusercontent.com/{}/v1/glados_modules/{}/glados_module.json"
+    aioclient_mock.get(raw.format("me/mods", "aaa"), text=json.dumps(
+        {"name": "A", "retired": "Use B instead.", "replaced_by": "bbb"}))
+    aioclient_mock.get(raw.format("me/mods", "bbb"), text=json.dumps({"name": "B", "glados": "99.0.0"}))
+    aioclient_mock.get(raw.format("me/old", "ccc"), text=json.dumps({"name": "C"}))
+    seen = {o["key"]: o for o in (await market.async_catalog(hass, memory))["offers"]}
+    assert seen["aaa"]["retired"] == "Use B instead." and seen["aaa"]["replaced_by"] == "bbb"
+    assert seen["bbb"]["needs_glados"] == "99.0.0" and not seen["bbb"]["retired"]
+    assert "archived" in seen["ccc"]["retired"]
 
 
 def test_repository_names() -> None:

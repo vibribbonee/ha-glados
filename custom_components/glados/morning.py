@@ -136,6 +136,9 @@ def _morning(now: datetime) -> bool:
     return 4 <= now.hour < 13
 
 
+LATE_MORNING_ENDS = 16  # the greeting waits this long for someone with a noted late night
+
+
 def birthday_names(option: str, person: Person) -> list[str]:
     """The names a person's birthday goes by: their own, plus the setting's.
 
@@ -177,6 +180,14 @@ class Mornings:
             await self._alarms_now(now)
             said += await self._greet_pending(now)
             said += await self._lights_mornings(now)
+        elif now.hour < LATE_MORNING_ENDS:
+            # A late night: someone who went to sleep late and stays in bed past one
+            # still gets their good morning when they get up.
+            self._got_up(now)
+            said += await self._greet_pending(now)
+            said += await self._lights_mornings(now, late=True)
+        else:
+            self._lights_on = None
         return said
 
     # The night ---------------------------------------------------------------
@@ -409,8 +420,10 @@ class Mornings:
         self._save_pending(keep)
         return said
 
-    async def _lights_mornings(self, now: datetime) -> list[dict[str, Any]]:
-        """No alarm: the first real light on in the room someone is in."""
+    async def _lights_mornings(self, now: datetime, late: bool = False) -> list[dict[str, Any]]:
+        """No alarm: the first real light on in the room someone is in. Late (after
+        one): only for someone whose night she noted, so an afternoon lamp is not a
+        good morning."""
         lights = {e for e in label_entities(self.hass, LABEL_GLADOS) if e.startswith("light.")}
         on_now = {e for e in lights if self.hass.states.is_state(e, "on")}
         if self._lights_on is None:  # just started: lights already on were not just switched on
@@ -424,6 +437,7 @@ class Mornings:
             area = person_area(self.hass, person)
             if (person.home and area and not self._greeted(person, now)
                     and person.entity_id not in self._pending()
+                    and (not late or self.slept_minutes(person, now) is not None)
                     and any(area_of(self.hass, e) == area for e in switched_on)):
                 if describe(self.hass, area, None).in_bed or self._still_asleep(person):
                     # A sunrise light while they're still in bed: the morning starts
