@@ -272,6 +272,8 @@ class Character:
                     (c.area for c in rooms if c.people and entity_id in c.heaters + c.coolers), None)
                 memory.set(f"fiddling {entity_id}", now.isoformat())  # once, said or not
                 line = fiddling_line(state.name, len(times))
+                from .incidents import record
+                line += record(memory, f"fiddling {entity_id}", now)
                 # They just switched it on: awake and nearby, whatever the schedule.
                 return await self.data.announcer.async_announce(AnnounceRequest(chatter=True, 
                     facts=line, voice=VOICE_GLADOS, area=area, glados_line=line,

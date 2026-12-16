@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.49.0
+
+### New
+- **Her incident file.** A heater switched on and off over and over, a night that started after two: she writes it down, numbered, for four months. When you do it again weeks later, now and then the remark comes with the callback: "Entry 14 in your file. You did this on 3 November too." Her chat agent knows the tally too, to bring up rarely.
+- **Her anniversaries.** On 10 October and 19 April she marks the days the world first met her, and met her again.
+
+### Fixed
+- **Her page's tabs in a small window** wrap onto a second row instead of hiding off the side, where a mouse couldn't reach them.
+
 ## 0.48.0
 
 ### New

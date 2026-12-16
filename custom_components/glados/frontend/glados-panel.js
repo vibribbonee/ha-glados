@@ -826,10 +826,9 @@ const STYLE = `
 .top p { margin: 2px 0 0; color: var(--g-muted); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .mark { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--g-text); display: grid; place-items: center; }
 .mark span { width: 16px; height: 16px; border-radius: 50%; background: ${ORANGE}; box-shadow: 0 0 0 4px var(--g-bg), 0 0 0 5px ${BLUE}; }
-nav { position: relative; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; margin: 20px 0; border: 1px solid var(--g-line); background: var(--g-card); }
-.tab { flex: 1 0 auto; white-space: nowrap; border: 0; border-right: 1px solid var(--g-soft); background: none; padding: 12px 16px; font: inherit;
+nav { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 1px; margin: 20px 0; border: 1px solid var(--g-line); background: var(--g-soft); }
+.tab { white-space: nowrap; border: 0; background: var(--g-card); padding: 12px 16px; font: inherit;
   font-size: 14px; cursor: pointer; color: var(--g-text); text-align: left; }
-.tab:last-child { border-right: 0; }
 .tab span { display: block; font-size: 11px; color: var(--g-muted); letter-spacing: 0.1em; }
 .tab.on { color: var(--g-text); box-shadow: inset 0 -3px 0 ${ORANGE}; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--g-muted); margin-bottom: 16px; }

@@ -39,6 +39,10 @@ def log_night(memory, person: str, down: datetime, up: datetime) -> None:
     nights = [n for n in json.loads(memory.get(LOG_KEY.format(person)) or "[]")
               if n.get("down") != down.isoformat()]
     nights.append({"down": down.isoformat(), "up": up.isoformat()})
+    local = dt_util.as_local(down)
+    if 2 <= local.hour < 5:  # a night that started at three goes in her file
+        from .incidents import record
+        record(memory, f"late night {person}", down)
     memory.set(LOG_KEY.format(person), json.dumps(nights[-KEEP:]))
 
 

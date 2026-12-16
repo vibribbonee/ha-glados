@@ -8,6 +8,8 @@ house right now, not a joke that would fit any house:
   out on a fine day; the house stood empty for hours;
 - the year: the first frost, the first warm day, the first snow, the night the clocks
   change;
+- her own anniversaries: 10 October and 19 April, the days the world first met her
+  and met her again;
 - time together: a run of good nights, her first month, her hundredth day, and on the
   first of the month a short report on the last one.
 
@@ -71,7 +73,9 @@ GOOD_NIGHT = 7  # hours
 
 # Only what is useful, for a home that chose no character.
 USEFUL = ("frost", "snow", "clock_forward", "clock_back")
-ONE_DAY = ("clock_forward", "clock_back", "milestone", "month")
+ONE_DAY = ("clock_forward", "clock_back", "milestone", "month", "first_test", "second_test")
+# Her own anniversaries: the days the world first saw her testing, and saw her again.
+HER_DAYS = {(10, 10): ("first_test", 2007), (4, 19): ("second_test", 2011)}
 
 _PLACES = (
     (re.compile(r"school|college|universit|campus|schule|[eé]cole|escuela|scuola|klas", re.I), "school"),
@@ -251,6 +255,8 @@ class Household:
             age = (now.date() - date.fromisoformat(first)).days
             if age in MILESTONES or (age > 1826 and age % 365 == 0):
                 yield Fact("milestone", {"days": age})
+        if 10 <= now.hour < 22 and (day := HER_DAYS.get((now.month, now.day))):
+            yield Fact(day[0], {"years": now.year - day[1]})
 
     def _seasons_seen(self, now: datetime) -> None:
         """Note today's frost, warmth and snow, so the next first is a real first.

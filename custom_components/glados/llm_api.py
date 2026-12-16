@@ -1123,6 +1123,10 @@ class GladosAPI(llm.API):
             if notes
             else "Their permanent file is still empty."
         )
+        from .incidents import summary
+        from .people import real_people
+        if incidents := summary(self.data.memory, {p.entity_id: p.name.capitalize() for p in real_people(self.hass)}):
+            file += " " + incidents
         return (
             f"Today is {spoken_date(now)}, {_hm(now)}. Use these tools for reminders, "
             "leave times, the calendar and the permanent file. Dates and times come back "

@@ -1142,6 +1142,16 @@ HOME_LINES: dict[str, tuple[str, ...]] = {
         "expected that.",
         "{days} days. I've had test facilities that lasted less. I'm not sentimental. I just counted.",
     ),
+    "first_test": (
+        "{years} years ago today, the Enrichment Center opened its doors to the public. Well. To one "
+        "member of the public. It went about as well as you'd expect. For her.",
+        "An anniversary. {years} years since my first test subject. I gave her cake. Theoretically.",
+    ),
+    "second_test": (
+        "{years} years ago today I was woken up after a very long nap. By an idiot. I would rather not "
+        "talk about the rest. I'll be in the potato drawer of my memory.",
+        "Today marks {years} years since I came back online. You're welcome. Again.",
+    ),
     "month": (
         "I spoke up {spoke} times. I held my tongue {held} times. You're welcome for the second number.",
         "A whole month. Nobody was lost. I've marked it as a success, with a footnote.",
