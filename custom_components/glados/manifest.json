@@ -8,6 +8,7 @@
     "http",
     "input_datetime",
     "panel_custom",
+    "repairs",
     "todo",
     "tts"
   ],
@@ -24,5 +25,5 @@
   "issue_tracker": "https://github.com/vibribbonee/ha-glados/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.45.1"
+  "version": "0.46.0"
 }

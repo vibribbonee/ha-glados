@@ -550,6 +550,23 @@ _TASTES = (
 PROFILES_MAX = 700  # characters in her instructions
 
 
+def profile_bits(hass: HomeAssistant, person: Person) -> list[str]:
+    """What one person shared on their profile: pronouns, food, music."""
+    state = hass.states.get(person.entity_id)
+    if state is None:
+        return []
+    bits = []
+    if shown := state.attributes.get("pronouns"):
+        bits.append(str(shown))
+    for key, said in _TASTES:
+        value = state.attributes.get(key)
+        if isinstance(value, (list, tuple)):
+            value = ", ".join(str(v) for v in value if v)
+        if value:
+            bits.append(f"{said} {value}")
+    return bits
+
+
 def people_profiles(hass: HomeAssistant) -> str:
     """What the people who live here shared about themselves, for her instructions.
 
@@ -558,19 +575,7 @@ def people_profiles(hass: HomeAssistant) -> str:
     """
     lines = []
     for person in real_people(hass):
-        state = hass.states.get(person.entity_id)
-        if state is None:
-            continue
-        bits = []
-        if shown := state.attributes.get("pronouns"):
-            bits.append(str(shown))
-        for key, said in _TASTES:
-            value = state.attributes.get(key)
-            if isinstance(value, (list, tuple)):
-                value = ", ".join(str(v) for v in value if v)
-            if value:
-                bits.append(f"{said} {value}")
-        if bits:
+        if bits := profile_bits(hass, person):
             lines.append(f"{person.name.capitalize()}: {'; '.join(bits)}.")
     text = " ".join(lines)
     return f"About the people here: {text}"[:PROFILES_MAX] if text else ""

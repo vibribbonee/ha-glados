@@ -59,7 +59,16 @@ async def test_backup_rings_when_not_dismissed(home: Home, freezer) -> None:
 
 
 async def test_backup_rings_when_phone_is_gone(home: Home, freezer) -> None:
+    """The whole phone offline (a flat battery): the backup rings."""
+    home.hass.states.async_set("device_tracker.pixel_9a", "unavailable")
+    home.hass.states.async_set("notify.pixel_9a", "unavailable")
     assert await _backup_case(home, freezer, "unavailable")
+
+
+async def test_backup_quiet_when_dismissed_with_no_next_alarm(home: Home, freezer) -> None:
+    """The app's next-alarm sensor goes unavailable when no alarm is left: dismissed,
+    not a phone gone. The rest of the phone still reports."""
+    assert await _backup_case(home, freezer, "unavailable") == []
 
 
 async def test_backup_rings_when_phone_never_had_it(home: Home, freezer) -> None:

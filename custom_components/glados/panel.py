@@ -35,7 +35,8 @@ from .addon import addon_enabled, async_set_addon_enabled, glados_data, register
 from .agents import BRAIN_DOWN, main_down
 from .const import CONF_CHARACTER, CONF_PANEL, DOMAIN
 from .household import place_of
-from .people import person_area, real_people
+from .memory import NOTE_PREFIX
+from .people import person_area, profile_bits, real_people
 from .registry import area_name
 from .rhythm import usual_leave, usual_return
 from .rooms import describe
@@ -101,7 +102,7 @@ def _register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_module)
     websocket_api.async_register_command(hass, ws_habit)
     for command in (ws_market, ws_market_source, ws_market_install, ws_market_update_all, ws_market_remove,
-                    ws_settings, ws_settings_save, ws_module_settings, ws_recipes):
+                    ws_settings, ws_settings_save, ws_module_settings, ws_recipes, ws_note):
         websocket_api.async_register_command(hass, command)
 
 
@@ -135,8 +136,10 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
         area = person_area(hass, person) if person.home else None
         slept = week(memory, person.entity_id, now)
         leave, back = usual_leave(memory, person, now), usual_return(memory, person, now)
+        name = person.name.lower()
+        mine = [n["note"] for n in memory.file() if re.search(rf"\b{re.escape(name)}\b", n["note"].lower())]
         people.append({
-            "name": person.name, "home": person.home,
+            "name": person.name, "home": person.home, "notes": mine, "profile": profile_bits(hass, person),
             "where": area_name(hass, area) if area else ("home" if person.home else (place_of(person) or "away")),
             "usual_leave": clock(leave) if leave else "", "usual_back": clock(back) if back else "",
             "sleep": (f"{slept['asleep'].total_seconds() / 3600:.1f} h over {slept['nights']} nights"
@@ -177,6 +180,7 @@ def overview(hass: HomeAssistant) -> dict[str, Any]:
         "history": history, "rooms": rooms, "people": people,
         "habits": data.learning.overview() if data.learning else [],
         "modules": modules,
+        "file": memory.file(),
         "today": {"empty_minutes": round(today.get("empty", 0)), "out": [_name(hass, p) for p in today.get("out", [])]},
     }
 
@@ -195,6 +199,24 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
 def ws_module(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     async_set_addon_enabled(hass, msg["domain"], msg["on"])
     connection.send_result(msg["id"], {"domain": msg["domain"], "on": addon_enabled(hass, msg["domain"])})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "glados/note", vol.Optional("add"): vol.All(str, vol.Length(min=1, max=300)),
+    vol.Optional("remove"): str})
+@websocket_api.require_admin
+@callback
+def ws_note(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Her permanent file, by hand: add a note, or take one out."""
+    data = glados_data(hass)
+    if data is None:
+        connection.send_error(msg["id"], "not_ready", "GLaDOS is not running")
+        return
+    if text := (msg.get("add") or "").strip():
+        data.memory.add_note(text)
+    if (key := msg.get("remove", "")).startswith(NOTE_PREFIX):
+        data.memory.forget(key)
+    connection.send_result(msg["id"], {"file": data.memory.file()})
 
 
 @websocket_api.websocket_command({

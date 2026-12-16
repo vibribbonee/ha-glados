@@ -99,6 +99,11 @@ class GladosMemory:
         keys = sorted((k for k in self._data if k.startswith(NOTE_PREFIX)), reverse=True)
         return [self._data[k]["value"] for k in keys]
 
+    def file(self) -> list[dict[str, str]]:
+        """The permanent file with each note's key and date, newest first, for her page."""
+        keys = sorted((k for k in self._data if k.startswith(NOTE_PREFIX)), reverse=True)
+        return [{"key": k, "note": self._data[k]["value"], "at": k[len(NOTE_PREFIX):][:10]} for k in keys]
+
     def rename(self, old: str, new: str) -> int:
         """A person (or anything) renamed: every key that names the old id now names the new."""
         moved = 0

@@ -318,12 +318,33 @@ class GladosPanel extends HTMLElement {
 
   _people(d) {
     if (!d.people.length) return `<p class="empty">No residents found. A person with a phone or a login counts.</p>`;
-    return `<table class="people"><thead><tr><th>Resident</th><th>Where</th><th>Usually leaves</th><th>Usually back</th><th>Sleep, last week</th></tr></thead><tbody>${d.people
+    const known = (p) => {
+      const bits = [...(p.profile || []), ...(p.notes || [])];
+      return bits.length ? bits.map((b) => `<span class="chip">${esc(b)}</span>`).join(" ") : "—";
+    };
+    const table = `<table class="people"><thead><tr><th>Resident</th><th>Where</th><th>Usually leaves</th><th>Usually back</th><th>Sleep, last week</th><th>What she knows</th></tr></thead><tbody>${d.people
       .map(
         (p) => `<tr><td class="who">${esc(p.name)}</td><td data-label="Where"><span><span class="dot ${p.home ? "home" : "away"}"></span>${esc(p.where)}</span></td>
-        <td data-label="Usually leaves">${esc(p.usual_leave) || "—"}</td><td data-label="Usually back">${esc(p.usual_back) || "—"}</td><td data-label="Sleep, last week">${esc(p.sleep) || "—"}</td></tr>`
+        <td data-label="Usually leaves">${esc(p.usual_leave) || "—"}</td><td data-label="Usually back">${esc(p.usual_back) || "—"}</td><td data-label="Sleep, last week">${esc(p.sleep) || "—"}</td>
+        <td data-label="What she knows" class="known">${known(p)}</td></tr>`
       )
       .join("")}</tbody></table>`;
+    const file = d.file || [];
+    const notes = file.length
+      ? `<ul class="file">${file
+          .map((n) => `<li><span class="at">${esc(n.at)}</span><span class="note">${esc(n.note)}</span>
+            <button class="plain" data-note-remove="${esc(n.key)}" title="Take it out of her file">Remove</button></li>`)
+          .join("")}</ul>`
+      : `<p class="empty">Her permanent file is empty. Tell her something worth keeping ("remember that I'm allergic to nuts"), or add it here.</p>`;
+    return `${table}
+      <div class="pad filehead"><h3>Permanent file</h3><p class="small">Short facts she keeps about the people here and uses when she talks to you. She writes them when you tell her something worth keeping.</p></div>
+      ${notes}
+      <form class="pad addnote" data-note-add><input name="note" maxlength="300" placeholder="Add a fact, e.g. Sam is vegetarian" aria-label="New note"><button type="submit">Add</button></form>`;
+  }
+
+  async _note(message) {
+    const done = await this._call({ type: "glados/note", ...message }, "");
+    if (done) this._load();
   }
 
   _habits(d) {
@@ -777,6 +798,16 @@ class GladosPanel extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-module]").forEach((el) =>
       el.addEventListener("change", () => this._module(el.dataset.module, el.checked))
     );
+    this.shadowRoot.querySelectorAll("[data-note-remove]").forEach((el) =>
+      el.addEventListener("click", () => this._note({ remove: el.dataset.noteRemove }))
+    );
+    this.shadowRoot.querySelectorAll("[data-note-add]").forEach((el) =>
+      el.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const text = el.querySelector("input").value.trim();
+        if (text) this._note({ add: text });
+      })
+    );
     this.shadowRoot.querySelectorAll("[data-habit]").forEach((el) =>
       el.addEventListener("click", () => this._habit(el.dataset.habit, el.dataset.action))
     );
@@ -947,6 +978,16 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
 .sources, .problems { margin: 4px 20px 16px; padding-left: 18px; font-size: 13px; color: var(--g-muted); }
 .pad { padding: 0 20px; }
 .intro { margin: 14px 0 4px; color: var(--g-muted); }
+.chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; border-radius: 10px; background: var(--g-soft); font-size: 13px; }
+.known { max-width: 340px; }
+.filehead { margin-top: 18px; }
+.filehead h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.file { list-style: none; margin: 8px 0; padding: 0 20px; }
+.file li { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--g-soft); }
+.file .at { color: var(--g-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.file .note { flex: 1; }
+.addnote { display: flex; gap: 8px; margin: 8px 0 20px; }
+.addnote input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--g-line); border-radius: 4px; background: var(--g-bg); color: var(--g-text); font: inherit; }
 @media (max-width: 640px) {
   .log li { grid-template-columns: 48px 1fr; }
   .log li .voice, .log li .line, .log li .tag { grid-column: 2; }
@@ -957,6 +998,8 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
   .people td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 16px; }
   .people td.who { font-weight: 500; font-size: 15px; }
   .people td[data-label]::before { content: attr(data-label); color: var(--g-muted); font-size: 13px; }
+  .people td.known { display: block; max-width: none; text-align: left; }
+  .people td.known::before { display: block; margin-bottom: 4px; }
   th, td { padding: 10px 12px; }
 }
 `;

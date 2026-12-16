@@ -93,6 +93,9 @@ _BED = re.compile(BED_PATTERN)
 _NEXT_ALARM = re.compile(r"^sensor\..*next_alarm$")
 _RINGING = re.compile(r"^binary_sensor\..*alarm_ringing$")
 _BIRTHDAY = re.compile(r"birthday|bday|verjaardag|jarig|compleanno|geburtstag", re.I)
+LIGHTS_KEY = "morning_lights_on"  # what was on, for after a restart
+LIGHTS_FRESH = timedelta(minutes=30)
+LIGHTS_SAVE_EVERY = timedelta(minutes=5)
 PENDING_KEY = "morning pending"
 
 REMARK = (
@@ -345,6 +348,28 @@ class Mornings:
         area = area_of(self.hass, entity_id)
         return people_in_area(self.hass, area) if area else []
 
+    def _lights_before(self, now: datetime) -> set[str] | None:
+        raw = self.data.memory.get(LIGHTS_KEY)
+        try:
+            seen = json.loads(raw) if raw else None
+            at = dt_util.parse_datetime(seen["at"]) if seen else None
+        except (ValueError, KeyError, TypeError):
+            return None
+        if at is None or now - at > LIGHTS_FRESH:
+            return None
+        return set(seen.get("on", []))
+
+    def _save_lights(self, now: datetime, on_now: set[str]) -> None:
+        """Stored when it changes, and every few minutes, so a restart knows what was on."""
+        raw = self.data.memory.get(LIGHTS_KEY)
+        try:
+            seen = json.loads(raw) if raw else {}
+            at = dt_util.parse_datetime(seen.get("at", ""))
+        except (ValueError, TypeError, AttributeError):
+            seen, at = {}, None
+        if set(seen.get("on", [])) != on_now or at is None or now - at >= LIGHTS_SAVE_EVERY:
+            self.data.memory.set(LIGHTS_KEY, json.dumps({"at": now.isoformat(), "on": sorted(on_now)}))
+
     def _pending(self) -> dict[str, dict[str, str]]:
         raw = self.data.memory.get(PENDING_KEY)
         return json.loads(raw) if raw else {}
@@ -426,10 +451,16 @@ class Mornings:
         good morning."""
         lights = {e for e in label_entities(self.hass, LABEL_GLADOS) if e.startswith("light.")}
         on_now = {e for e in lights if self.hass.states.is_state(e, "on")}
-        if self._lights_on is None:  # just started: lights already on were not just switched on
-            self._lights_on = on_now
-            return []
+        if self._lights_on is None:  # just started
+            # What was on before the restart, if she saw it recently: a light switched
+            # on while she restarted still counts as the morning's first light.
+            self._lights_on = self._lights_before(now)
+            if self._lights_on is None:  # nothing recent: lights already on were not just switched on
+                self._lights_on = on_now
+                self._save_lights(now, on_now)
+                return []
         switched_on, self._lights_on = on_now - self._lights_on, on_now
+        self._save_lights(now, on_now)
         if not switched_on:
             return []
         said = []

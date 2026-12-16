@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.46.0
+
+### New
+- **What she knows, on her page.** Residents now shows what she knows about each person: what they share on their profile (pronouns, food, music) and the notes in her permanent file that name them. Below it is the whole permanent file: remove a note that's wrong, or add one yourself.
+- **One GLaDOS.** When your chat agent has its own GLaDOS prompt, she raises a repair. With "Add her personality" on, the model got two characters; with it off, her memories, her capabilities and her rules never reached it. The fix is one click: her character on, the agent's own prompt cleared, and the old prompt kept in her memory.
+
+### Fixed
+- **Restarts lose less.** A light switched on while Home Assistant restarted still counts as the morning's first light, so the greeting isn't missed.
+- **No more leftover switches.** The switch of a core or add-on that's gone (removed, renamed, a former built-in) is removed once Home Assistant has started.
+- **Phone alarms:** the companion app's next-alarm sensor is unavailable whenever no alarm is set. She no longer reads that as a dead phone and rings the backup alarm: only when the rest of the phone is offline too.
+- The "now a module" repair points to Cores on her page.
+
 ## 0.45.1
 
 ### Changed

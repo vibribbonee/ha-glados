@@ -515,7 +515,35 @@
   "issues": {
     "module_moved": {
       "title": "{name} is now a module",
-      "description": "{name} used to be part of GLaDOS. It is now a module, so houses without it carry nothing extra. Your house has what it needs, so you probably want it: open GLaDOS in the sidebar, then Modules, then Marketplace, and install {name}. Your settings carry over. This notice goes away once it is installed."
+      "description": "{name} used to be part of GLaDOS. It is now a module, so houses without it carry nothing extra. Your house has what it needs, so you probably want it: open GLaDOS in the sidebar, then Cores, and install {name}. Your settings carry over. This notice goes away once it is installed."
+    },
+    "two_personas_on": {
+      "title": "GLaDOS has two personas",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "One GLaDOS",
+            "description": "Your chat agent has its own GLaDOS prompt, and she sends her own character with every request too. Two characters that disagree make her less consistent.\n\nFix: the chat agent's own prompt is cleared, and her character is used. The old prompt is kept in her memory under \"agent prompt before\", so you can put it back."
+          }
+        },
+        "abort": {
+          "gone": "GLaDOS is no longer set up."
+        }
+      }
+    },
+    "two_personas_off": {
+      "title": "Her character isn't reaching your chat agent",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Use her character",
+            "description": "\"Add her personality\" is off, and your chat agent plays GLaDOS from its own prompt. So her memories of Aperture, what she knows this house can do, and her rules for speaking never reach it.\n\nFix: her personality is switched on, and the chat agent's own prompt is cleared. The old prompt is kept in her memory under \"agent prompt before\", so you can put it back."
+          }
+        },
+        "abort": {
+          "gone": "GLaDOS is no longer set up."
+        }
+      }
     }
   }
 }

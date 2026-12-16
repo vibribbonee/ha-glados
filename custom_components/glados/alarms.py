@@ -142,11 +142,26 @@ class AlarmClock:
         return said
 
     def _phone_alarm(self, alarm: Alarm) -> datetime | str | None:
-        """The phone's next alarm: a time, None if unset, "gone" if unavailable."""
+        """The phone's next alarm: a time, None if unset, "gone" if the phone is offline.
+
+        The app's next-alarm sensor is also unavailable whenever no alarm is set (after
+        the last one was dismissed). Only when the rest of the phone is unavailable too
+        (battery, the other sensors) is the phone itself gone."""
         state = self.hass.states.get(alarm.phone_sensor) if alarm.phone_sensor else None
         if state is None or state.state in ("unavailable", "unknown"):
-            return "gone"
+            return None if self._phone_online(alarm.phone_sensor) else "gone"
         return dt_util.parse_datetime(state.state)
+
+    def _phone_online(self, sensor: str | None) -> bool:
+        from .registry import device_entities, device_of
+        device = device_of(self.hass, sensor) if sensor else None
+        if not device:
+            return False
+        for entity_id in device_entities(self.hass, device):
+            other = self.hass.states.get(entity_id)
+            if entity_id != sensor and other is not None and other.state not in ("unavailable", "unknown"):
+                return True
+        return False
 
     def _phone_points_at(self, alarm: Alarm) -> bool:
         found = self._phone_alarm(alarm)

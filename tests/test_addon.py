@@ -172,3 +172,20 @@ async def test_a_module_can_give_profiles(home) -> None:
     assert person_birthday(hass, morgan) == date(1990, 4, 2)
     remove()
     assert person_birthday(hass, morgan) is None
+
+
+async def test_switches_of_gone_cores_are_removed(home: Home) -> None:
+    """A former core's switch goes; a present one's stays."""
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.glados.switch import _drop_gone_switches
+    hass = home.hass
+    entry = await _setup(hass)
+    async_register_addon(hass, Addon(domain="glados_trains", name="Trains"))
+    await hass.async_block_till_done()
+    reg = er.async_get(hass)
+    old = reg.async_get_or_create("switch", DOMAIN, f"{entry.entry_id}_addon_parcels",
+                                  config_entry=entry, suggested_object_id="glados_add_on_parcels")
+    _drop_gone_switches(hass, entry)
+    assert reg.async_get(old.entity_id) is None
+    assert any(e.unique_id == f"{entry.entry_id}_addon_glados_trains"
+               for e in er.async_entries_for_config_entry(reg, entry.entry_id))

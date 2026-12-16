@@ -73,3 +73,19 @@ async def test_settings_on_the_page(home: Home) -> None:
     assert entry.options["chat_agent"]  # other sections untouched
     with pytest.raises(vol.Invalid):
         save_section(hass, "days", {**values, "leave_heads_up_minutes": 999})
+
+
+async def test_the_permanent_file_on_the_page(home: Home, hass_ws_client) -> None:
+    """Notes show under the person they name, and can be added and removed."""
+    hass = home.hass
+    await setup(hass, {})
+    assert await async_setup_component(hass, "websocket_api", {})
+    _register_commands(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "glados/note", "add": "Morgan is allergic to nuts"})
+    reply = await client.receive_json()
+    [note] = reply["result"]["file"]
+    seen = overview(hass)
+    assert seen["people"][0]["notes"] == ["Morgan is allergic to nuts"]
+    await client.send_json_auto_id({"type": "glados/note", "remove": note["key"]})
+    assert (await client.receive_json())["result"]["file"] == []

@@ -440,8 +440,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
     register(DOMAIN, SERVICE_REMEMBER, _remember, REMEMBER_SCHEMA)
     register(DOMAIN, SERVICE_RECALL, _recall, RECALL_SCHEMA, SupportsResponse.ONLY)
     _drop_entities_of_former_occupants(hass, entry)
+    _check_personas_after_start(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _check_personas_after_start(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Two personas (repairs.py), once the chat agents have loaded."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.core import CoreState
+
+    from .repairs import async_check
+
+    if hass.state is CoreState.running:
+        async_check(hass, entry)
+    else:
+        entry.async_on_unload(hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STARTED, lambda _event: async_check(hass, entry)))
 
 
 def _drop_entities_of_former_occupants(hass: HomeAssistant, entry: ConfigEntry) -> None:

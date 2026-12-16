@@ -428,3 +428,24 @@ async def test_a_late_night_still_gets_its_morning(home: Home, freezer) -> None:
     freezer.move_to(NOW.replace(hour=16, minute=30))
     hass.states.async_set("light.bedroom_main", "off")
     assert await mornings.async_tick() == []
+
+
+async def test_first_light_during_a_restart(home: Home, freezer) -> None:
+    """The light came on while she restarted: still the morning's first light. After a
+    long time away, lights already on are not news."""
+    from custom_components.glados.morning import Mornings
+    hass = home.hass
+    mornings, said = await _mornings(home)
+    hass.states.async_set("light.bedroom_main", "off")
+    await mornings.async_tick()
+    fresh = Mornings(hass, mornings.data)  # she restarted
+    freezer.tick(timedelta(minutes=2))
+    hass.states.async_set("light.bedroom_main", "on")
+    with patch("custom_components.glados.morning.async_say", AsyncMock(return_value="Oh. Awake.")):
+        [greeting] = await fresh.async_tick()
+    assert greeting["speech"].startswith("Good morning.")
+    again = Mornings(hass, mornings.data)
+    freezer.tick(timedelta(hours=2))
+    hass.states.async_set("light.bedroom_main", "off")
+    await mornings.async_tick()
+    assert await again.async_tick() == []

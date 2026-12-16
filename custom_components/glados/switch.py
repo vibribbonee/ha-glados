@@ -1,5 +1,8 @@
 """Quiet mode, and one switch per installed add-on.
 
+A switch whose core or add-on is gone (removed, renamed, a former built-in) is
+removed once Home Assistant has started, so nothing lingers as unavailable.
+
 Quiet mode: no unprompted speech while it is on. Alarms still ring.
 
 Switched on by hand it stays on until switched off; by voice ("be quiet for an
@@ -13,7 +16,9 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -45,6 +50,26 @@ async def async_setup_entry(
         hass.data.pop(_ADDER, None)
 
     entry.async_on_unload(forget_adder)
+
+    @callback
+    def drop_gone(_event: Event | None = None) -> None:
+        _drop_gone_switches(hass, entry)
+
+    if hass.state is CoreState.running:
+        drop_gone()
+    else:  # add-on integrations register while Home Assistant starts
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, drop_gone))
+
+
+def _drop_gone_switches(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the switches of cores and add-ons that are no longer there."""
+    present = {a.domain for a in registered_addons(hass, include_off=True)}
+    prefix = f"{entry.entry_id}_addon_"
+    reg = er.async_get(hass)
+    for item in er.async_entries_for_config_entry(reg, entry.entry_id):
+        unique = item.unique_id or ""
+        if item.domain == "switch" and unique.startswith(prefix) and unique[len(prefix):] not in present:
+            reg.async_remove(item.entity_id)
 
 
 class QuietMode(SwitchEntity):
