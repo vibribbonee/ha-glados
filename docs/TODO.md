@@ -36,6 +36,7 @@ A full simulated year (`tests/test_a_year.py`) runs clean.
    warmer, 3D printer, recipes each have their own copy), that also works when someone is
    home without a phone.
 5. **Bed warmer uses the bed sensor:** off once someone has been in bed for a while,
+6. **Asleep without a bed sensor or charger:** more signals for "still asleep": the phone's screen and interactive sensors, motion in the bedroom, the phone's "last used" time. Today a house without a bed sensor relies on the phone on its charger and a dark bedroom.
    instead of only a timer.
 
 ## The project itself
