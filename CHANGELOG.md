@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.52.2
+
+### Fixed
+- **Every core starts after a restart.** A core whose sensors came later than GLaDOS stayed off until the next reload, while her page showed it as on. She now tries again once Home Assistant has started, and every minute after that. A newly added integration is picked up the same way.
+- The check for two clashing personas failed after every restart.
+- Music lowered for a satellite that got stuck gets its volume back after two minutes again.
+
 ## 0.52.1
 
 ### Changed

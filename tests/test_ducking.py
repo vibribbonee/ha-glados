@@ -109,3 +109,16 @@ async def test_a_tv_over_arc_is_never_ducked(home) -> None:
     assert await ducking.async_lower(home.bedroom, "assist_satellite.puck_3") == []
     assert not calls
     await ducking.async_restore(home.bedroom)  # clears its safety timer
+
+
+async def test_a_stuck_satellite_does_not_keep_the_music_down(home: Home, freezer) -> None:
+    hass = home.hass
+    freezer.move_to(NOW)
+    _, calls = await _house(home)
+    hass.states.async_set("assist_satellite.puck_3", "listening", {"supported_features": 3})
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    freezer.tick(timedelta(seconds=125))  # still "listening"
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert calls[-1].data == {"entity_id": "media_player.bedroom_speaker", "volume_level": 0.4}

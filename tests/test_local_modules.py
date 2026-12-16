@@ -194,3 +194,62 @@ async def test_a_module_shows_the_integrations_this_house_has(home) -> None:
     uses = described({"uses": [{"domain": "hvcgroep", "name": "HVC Groep"}, "afvalwijzer", "Bad Domain!"]})["uses"]
     assert [u["domain"] for u in uses] == ["hvcgroep", "afvalwijzer"]
     assert found_here(hass, uses) == ["HVC Groep"]
+
+
+LATE = '''
+from custom_components.glados.addon import Addon
+
+
+def available(hass):
+    return (s := hass.states.get("sensor.parcel")) is not None and s.state != "unknown"
+
+
+def start(hass, data):
+    hass.data["late_started"] = hass.data.get("late_started", 0) + 1
+    return lambda: hass.data.__setitem__("late_stopped", True)
+
+
+def addon(hass):
+    return Addon(domain="late", name="Late", start=start)
+'''
+
+
+async def test_a_module_whose_sensor_comes_late(home: Home, tmp_path: Path, freezer) -> None:
+    """After a restart a sensor can come minutes or hours later than she does."""
+    from datetime import timedelta
+
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.core import CoreState
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    hass = home.hass
+    hass.config.config_dir = str(tmp_path)
+    _write(tmp_path, "late", LATE)
+    _write(tmp_path, "later", LATE.replace("late", "later").replace("Late", "Later").replace("sensor.parcel", "sensor.bin"))
+
+    async def minute() -> None:
+        freezer.tick(timedelta(seconds=61))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+
+    hass.set_state(CoreState.starting)
+    hass.states.async_set("sensor.parcel", "unknown")
+    entry, _ = await setup(hass, {})
+    assert hass.states.get("switch.glados_module_late") is None
+    # One is there once Home Assistant has started, the other only later.
+    hass.states.async_set("sensor.parcel", "1")
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    assert hass.states.get("switch.glados_module_late").state == "on"
+    assert hass.data["late_started"] == 1 and "later_started" not in hass.data
+    await minute()
+    assert "later_started" not in hass.data
+    hass.states.async_set("sensor.bin", "tomorrow")
+    await minute()
+    await minute()
+    assert hass.states.get("switch.glados_module_later").state == "on"
+    assert hass.data["later_started"] == 1 and hass.data["late_started"] == 1  # each once
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass.data["late_stopped"] and hass.data["later_stopped"]

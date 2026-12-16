@@ -12,7 +12,7 @@ their volume, and anything already quieter than the level.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -131,8 +131,10 @@ class Ducking:
             await self.hass.services.async_call(
                 "media_player", "volume_set", {"entity_id": new, "volume_level": self.level},
                 blocking=True)
-        self._timers[area] = async_call_later(
-            self.hass, NEVER_LONGER, lambda _now: self.hass.async_create_task(self.async_restore(area)))
+        async def too_long(_now: datetime) -> None:
+            await self.async_restore(area)
+
+        self._timers[area] = async_call_later(self.hass, NEVER_LONGER, too_long)
         return new
 
     async def async_restore(self, area: str) -> list[str]:

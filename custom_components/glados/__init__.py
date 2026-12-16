@@ -452,11 +452,14 @@ def _check_personas_after_start(hass: HomeAssistant, entry: ConfigEntry) -> None
 
     from .repairs import async_check
 
-    if hass.state is CoreState.running:
+    @callback  # or it runs in a thread, where it may not touch the repairs
+    def check(_event: Event | None = None) -> None:
         async_check(hass, entry)
+
+    if hass.state is CoreState.running:
+        check()
     else:
-        entry.async_on_unload(hass.bus.async_listen_once(
-            EVENT_HOMEASSISTANT_STARTED, lambda _event: async_check(hass, entry)))
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, check))
 
 
 def _drop_entities_of_former_occupants(hass: HomeAssistant, entry: ConfigEntry) -> None:
