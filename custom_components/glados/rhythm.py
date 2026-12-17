@@ -38,7 +38,7 @@ from .ownership import own_room
 from .people import (Person, app_phones, leave_time, people_home, person_area, preferred_temperature,
                      real_people)
 from .registry import area_of
-from .rooms import describe
+from .rooms import describe, outside_now
 from .units import clock, from_celsius, spoken_degrees, to_celsius
 
 if TYPE_CHECKING:
@@ -261,7 +261,7 @@ class Rhythm:
                 continue
             self.data.memory.set(key, today)
             area = person_area(self.hass, person)
-            outside = describe(self.hass, area, None).outside
+            outside = outside_now(self.hass)
             temp = f" Outside temperature: {spoken_degrees(outside)}." if outside is not None else ""
             to = f"{person.name.capitalize()}: " if len(home) > 1 else ""
             minutes = int(heads_up.total_seconds() // 60)

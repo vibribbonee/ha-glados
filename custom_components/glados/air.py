@@ -44,7 +44,7 @@ from .const import (
 )
 from .people import people_home
 from .registry import area_name, area_of
-from .rooms import RoomContext, describe
+from .rooms import RoomContext, describe, outside_now
 from .setpieces import (
     airing_line,
     heat_leak_line,
@@ -266,7 +266,7 @@ class AirWatch:
         if state is None or state.state != STATE_ON:
             return None
         # Twice the time it takes to air the room: ten minutes in a frost, twenty at eight degrees.
-        outside = describe(self.hass, None).outside
+        outside = outside_now(self.hass)
         patient = min(WINDOW_AFTER, max(WINDOW_AT_LEAST, 2 * timedelta(minutes=minutes_for(outside))))
         if dt_util.utcnow() - _open_since(state) < patient:
             return None
@@ -432,7 +432,7 @@ class AirWatch:
             return None
         outside = next((c.outside for c in rooms.values() if c.outside is not None), None)
         if outside is None:
-            outside = describe(self.hass, None).outside
+            outside = outside_now(self.hass)
         if not self._cold(outside):
             return None
         for state in self.hass.states.async_all("binary_sensor"):

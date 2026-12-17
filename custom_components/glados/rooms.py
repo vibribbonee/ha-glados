@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from functools import lru_cache
 import re
 from typing import Any
 
@@ -154,6 +155,11 @@ _NOT_ROOM = re.compile(
 _ROOM_RANGE = {"temperature": (0, 40), "humidity": (1, 100), "carbon_dioxide": (250, 10000)}
 
 
+@lru_cache(maxsize=16384)
+def _of_a_device(name: str) -> bool:
+    return bool(_NOT_ROOM.search(name))
+
+
 def is_room_sensor(hass: HomeAssistant, state: State) -> bool:
     """A room's own temperature, humidity or CO2 reading, in range; not a device's insides."""
     limits = _ROOM_RANGE.get(_device_class(state))
@@ -163,7 +169,7 @@ def is_room_sensor(hass: HomeAssistant, state: State) -> bool:
     entry = er.async_get(hass).async_get(state.entity_id)
     return (area_of(hass, state.entity_id) is not None
             and not (entry and entry.entity_category)
-            and not _NOT_ROOM.search(f"{state.entity_id} {state.name}"))
+            and not _of_a_device(f"{state.entity_id} {state.name}"))
 
 
 def _sensor_value(
@@ -184,7 +190,7 @@ def _sensor_value(
             continue
         entry = registry.async_get(entity_id)
         name = f"{entity_id} {state.name}"
-        if (entry and entry.entity_category) or _NOT_ROOM.search(name) or not low <= value <= high:
+        if (entry and entry.entity_category) or _of_a_device(name) or not low <= value <= high:
             continue
         others.append(value)
     hits = labelled or others
@@ -280,6 +286,14 @@ def _on_here(hass: HomeAssistant, picked: Any, area: str | None) -> list[str]:
         if where in (area, None):
             found.append(entity_id)
     return sorted(found)
+
+
+def outside_now(hass: HomeAssistant, glados: set[str] | None = None) -> float | None:
+    """The temperature outside: the glados-labelled weather first."""
+    glados = label_entities(hass, LABEL_GLADOS) if glados is None else glados
+    weather = sorted((s for s in hass.states.async_all("weather") if s.state not in ("unknown", "unavailable")),
+                     key=lambda s: s.entity_id not in glados)
+    return weather_celsius(weather[0]) if weather else None
 
 
 def describe(
@@ -401,16 +415,7 @@ def describe(
     ctx.open_windows = [
         hass.states.get(e).name for e in windows if hass.states.is_state(e, STATE_ON)
     ]
-    weather = sorted(
-        (
-            s
-            for s in hass.states.async_all("weather")
-            if s.state not in ("unknown", "unavailable")
-        ),
-        key=lambda s: s.entity_id not in glados,
-    )
-    if weather:
-        ctx.outside = weather_celsius(weather[0])
+    ctx.outside = outside_now(hass, glados)
 
     # Heaters and coolers: climate devices in the room, then labelled entities
     heaters: list[str] = []

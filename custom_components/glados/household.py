@@ -51,7 +51,7 @@ from .const import (
 from .mood import easy_until, is_mourning
 from .people import Person, people_home, person_area, real_people
 from .prompts import character
-from .rooms import RoomContext, describe, is_bedroom
+from .rooms import RoomContext, describe, is_bedroom, outside_now
 from .setpieces import FRESH, HOME_ANNOUNCER, HOME_LINES, Own, and_list
 from .sleep import nights
 from .units import degrees
@@ -250,7 +250,7 @@ class Household:
     def _year(self, now: datetime) -> Iterator[Fact]:
         """The weather's firsts, the clocks, and the days she has been here."""
         memory = self.data.memory
-        outside = describe(self.hass, None).outside
+        outside = outside_now(self.hass)
         snow = any(s.state.startswith("snowy") for s in self.hass.states.async_all("weather"))
         if outside is not None:
             for key, seen in (("frost", outside <= 0), ("warm", outside >= 20), ("snow", snow)):
@@ -272,7 +272,7 @@ class Household:
 
         New in this house: what is happening now is simply the season, not a first."""
         memory = self.data.memory
-        outside = describe(self.hass, None).outside
+        outside = outside_now(self.hass)
         if outside is None:
             return
         snow = any(s.state.startswith("snowy") for s in self.hass.states.async_all("weather"))

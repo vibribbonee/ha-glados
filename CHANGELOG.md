@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.55.1
+
+### Faster
+- Her checks every 30 seconds, and what she looks up for a question, take less of Home Assistant's time: names are judged once instead of every time, and the weather outside no longer means describing a whole room.
+- Listening for calls costs next to nothing per change in the house.
+
 ## 0.55.0
 
 ### Fixed

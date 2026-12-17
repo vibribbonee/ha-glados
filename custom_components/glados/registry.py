@@ -6,6 +6,7 @@ label_entities), so the integration finds the same things the scripts did.
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 
 from homeassistant.core import HomeAssistant
@@ -85,14 +86,19 @@ def device_entities(hass: HomeAssistant, device_id: str) -> list[str]:
     ]
 
 
+@lru_cache(maxsize=16384)
+def _bed_name(name: str) -> bool:
+    from .const import BED_PATTERN
+    return bool(re.search(BED_PATTERN, name))
+
+
 def bed_sensor(hass: HomeAssistant, entity_id: str) -> bool:
     """A sensor on a bed, by its id or its name: 'Bed Sensor Seat 1' counts even when
     its id says something else entirely (a pressure mat reused from another product)."""
-    from .const import BED_PATTERN
-    if re.search(BED_PATTERN, entity_id):
+    if _bed_name(entity_id):
         return True
     state = hass.states.get(entity_id)
-    return bool(state is not None and state.name and re.search(BED_PATTERN, state.name.lower().replace(" ", "_")))
+    return bool(state is not None and state.name and _bed_name(state.name.lower().replace(" ", "_")))
 
 
 # Names that say what a thing is made by or measures, not what it is: "Flower care",

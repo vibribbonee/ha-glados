@@ -13,6 +13,7 @@ house keeps quiet until the call ends.
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import re
 from typing import TYPE_CHECKING
@@ -33,6 +34,7 @@ _ON_CALL = ("offhook", "on", "active", "in_call", "talking", "connected")
 PAUSED = "call paused"  # memory: {call entity: [media players she paused]}
 
 
+@lru_cache(maxsize=16384)  # asked for every change in the house
 def _is_call_sensor(entity_id: str) -> bool:
     return bool(_PHONE_STATE.match(entity_id)) or (
         entity_id.startswith(("binary_sensor.", "sensor.")) and bool(_DESK.search(entity_id)))
@@ -48,8 +50,8 @@ def calls(hass: HomeAssistant) -> dict[str, str]:
             for entity_id in device_entities(hass, device):
                 owners[entity_id] = person.entity_id
     for state in hass.states.async_all(("sensor", "binary_sensor")):
-        if (state.entity_id in ignored or not _is_call_sensor(state.entity_id)
-                or str(state.state).lower() not in _ON_CALL):
+        if (str(state.state).lower() not in _ON_CALL or state.entity_id in ignored
+                or not _is_call_sensor(state.entity_id)):
             continue
         area = area_of(hass, state.entity_id)
         if area is None and (owner := owners.get(state.entity_id)):

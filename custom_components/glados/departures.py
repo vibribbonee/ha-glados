@@ -26,7 +26,7 @@ from .announce import AnnounceRequest
 from .const import CONF_LEAVE_HEADS_UP, LABEL_LEFT_ON, VOICE_ANNOUNCER
 from .people import Person, has_leave_helper, leave_time, people_home, person_area, phones
 from .registry import area_of, label_entities
-from .rooms import describe
+from .rooms import outside_now
 from .setpieces import leave_glados
 
 from .units import clock, spoken_degrees
@@ -96,7 +96,7 @@ class Departures:
         to = f"{person.name.capitalize()}: " if several else ""
         area = person_area(self.hass, person)
         if kind == "heads_up":
-            outside = describe(self.hass, area, None).outside
+            outside = outside_now(self.hass)
             temp = f" Outside temperature: {spoken_degrees(outside)}." if outside is not None else ""
             minutes = int(heads_up.total_seconds() // 60)
             from .find import belongings
