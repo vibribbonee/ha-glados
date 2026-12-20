@@ -447,8 +447,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GladosConfigEntry) -> bo
 
 def _check_personas_after_start(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Two personas (repairs.py), once the chat agents have loaded."""
-    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-    from homeassistant.core import CoreState
+    from homeassistant.helpers.start import async_at_started
 
     from .repairs import async_check
 
@@ -456,10 +455,8 @@ def _check_personas_after_start(hass: HomeAssistant, entry: ConfigEntry) -> None
     def check(_event: Event | None = None) -> None:
         async_check(hass, entry)
 
-    if hass.state is CoreState.running:
-        check()
-    else:
-        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, check))
+    # Not bus.async_listen_once: its remover, called on a reload after start, logs an error.
+    entry.async_on_unload(async_at_started(hass, check))
 
 
 def _drop_entities_of_former_occupants(hass: HomeAssistant, entry: ConfigEntry) -> None:

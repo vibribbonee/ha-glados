@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.2
+
+### Fixed
+- Reloading her after Home Assistant has started (a settings change, an update) no longer leaves "Unable to remove unknown job listener" errors in the log.
+
 ## 0.55.1
 
 ### Faster

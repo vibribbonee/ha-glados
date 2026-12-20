@@ -52,3 +52,19 @@ async def test_old_bookkeeping_is_pruned(hass) -> None:
     assert memory.prune() == 1
     assert memory.get("reminded abc") is None
     assert memory.notes() == ["Morgan hates mushrooms"] and memory.get("alarms") == "[]"
+
+
+async def test_set_up_during_boot_then_reloaded_leaves_no_listener_errors(home: Home, caplog) -> None:
+    """At boot she is set up before Home Assistant has started; a reload after that is clean."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.core import CoreState
+
+    hass = home.hass
+    hass.set_state(CoreState.not_running)
+    entry, _run = await setup(hass, {})
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "Unable to remove unknown job listener" not in caplog.text

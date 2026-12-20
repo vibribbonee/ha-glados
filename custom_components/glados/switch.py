@@ -16,10 +16,10 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import CoreState, Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .modules import is_module
@@ -55,10 +55,9 @@ async def async_setup_entry(
     def drop_gone(_event: Event | None = None) -> None:
         _drop_gone_switches(hass, entry)
 
-    if hass.state is CoreState.running:
-        drop_gone()
-    else:  # add-on integrations register while Home Assistant starts
-        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, drop_gone))
+    # Add-on integrations register while Home Assistant starts. Not bus.async_listen_once:
+    # its remover, called on a reload after start, logs an error.
+    entry.async_on_unload(async_at_started(hass, drop_gone))
 
 
 def _drop_gone_switches(hass: HomeAssistant, entry: ConfigEntry) -> None:
