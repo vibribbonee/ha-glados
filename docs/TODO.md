@@ -77,9 +77,11 @@ Done in 0.46.0–0.50.0: 1 to 14 (7 is the Shopping core; 14 covers the weather'
    (today some reach into `people`, `registry`, even `llm_api._here`).
 2. **Memory per feature:** `memory.scope("printer3d")` with its own pruning, so modules
    can't collide with each other or with her flat keys.
-3. **CI and releases:** GitHub Actions for both repos (tests, ruff, the 30-day simulation
-   per push, the year weekly); releases with notes from the changelog; a check that a
-   changed module has a version bump. A fixture that always unloads her after a test.
+3. **CI and releases:** both repos run their tests on every push (`.github/workflows/tests.yml`;
+   the modules inside a ha-glados checkout, as `test.sh` does). Still open: ruff (about 500
+   findings under the current settings, mostly import order and string joins), the year
+   weekly instead of per push, releases with notes from the changelog, a check that a
+   changed module has a version bump, a fixture that always unloads her after a test.
 4. **Preview on your own house:** the year simulation run against the real entities and
    settings: "what she'd say this week" before turning something on.
 5. **"Why did she / why didn't she"** on every Activity entry, and in diagnostics.
