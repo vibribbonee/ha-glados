@@ -130,6 +130,13 @@ Someone who moves in gets theirs straight away. Existing helpers keep working an
 
 **Which room someone is in** comes from a Bermuda area sensor on one of their devices. Without one: when only one person is home and only one room shows presence, that's theirs; otherwise she speaks where people are.
 
+## Labels and calendar words
+
+- **Labels:** `glados_fire_risk` (switch off when left on too long), `glados_left_on` (in the "still on" push), `glados_wakeup` (lights that fade on with the morning report), **GLaDOS door** (an outside door), **GLaDOS ignore** (leave a sensor alone).
+- **In a calendar event's title or description:** `remind 30m`, `remind 1h` or `⏰ 45` sets its own heads-up; `no reminder` for none; `remind night before` names it at bedtime.
+- **Ollama on another computer:** start it with `OLLAMA_HOST=0.0.0.0` so Home Assistant can reach it.
+- **Two personas:** if the chat agent has its own GLaDOS prompt, the repair clears it and keeps the old one in her memory under "agent prompt before".
+
 ## Services
 
 | Service | What it does |

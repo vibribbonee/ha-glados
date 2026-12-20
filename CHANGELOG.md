@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.4
+
+### Changed
+- Shorter texts: every setting under Configure, the setup steps, actions and repairs say what they do in one line. Labels and calendar words are listed in the README.
+
 ## 0.55.3
 
 ### Fixed

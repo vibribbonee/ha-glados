@@ -11,21 +11,21 @@
       },
       "existing": {
         "title": "GLaDOS",
-        "description": "Pick the chat agent she thinks with. Under its settings, set Control Home Assistant to Assist and tick GLaDOS, so she gets her own tools. Voices, sounds and the speaking schedule are under Configure afterwards. Then choose GLaDOS as the conversation agent of your voice assistant.",
+        "description": "Pick the chat agent she thinks with, with Assist control on and GLaDOS ticked. Then make GLaDOS your voice assistant's conversation agent.",
         "data": {
           "chat_agent": "Chat agent",
           "personality": "Add her personality",
           "home_town": "Home town"
         },
         "data_description": {
-          "chat_agent": "The conversation agent she thinks with, such as an Ollama, OpenAI, Google or Anthropic agent with Assist control on. Not GLaDOS itself.",
-          "personality": "Sends her GLaDOS persona along with every request. Turn it off only if the chat agent's own prompt already makes it GLaDOS.",
+          "chat_agent": "An Ollama, OpenAI, Google or Anthropic agent with Assist on. Not GLaDOS itself.",
+          "personality": "Sends her persona with every request. Off only if the agent's own prompt is already GLaDOS.",
           "home_town": "Where the house is, for her remarks and local searches. Optional."
         }
       },
       "local": {
         "title": "A local brain",
-        "description": "She runs on [Ollama](https://ollama.com/download), on this machine or any computer in the house with a graphics card (8 GB is enough). Install it there first; a server on another computer needs OLLAMA_HOST=0.0.0.0 so the house can reach it.\n\nAn Ollama server was {found} by itself. Next, she downloads {base} once (about {size} GB), makes her own model from it, and connects everything. Nothing leaves the house.",
+        "description": "She runs on [Ollama](https://ollama.com/download), here or on a computer with a graphics card (8 GB). An Ollama server was {found}.\n\nNext, she downloads {base} once (about {size} GB). Nothing leaves the house.",
         "data": {
           "url": "Ollama address",
           "home_town": "Home town"
@@ -41,7 +41,7 @@
       "brain_failed": "Setting up her brain failed: {error}. Try again, or pick an agent you already have."
     },
     "progress": {
-      "build": "Downloading {base} (about {size} GB) and making her model. This takes a few minutes the first time; you can close this and come back."
+      "build": "Downloading {base} (about {size} GB). You can close this and come back."
     },
     "error": {
       "cannot_connect": "No Ollama answers at that address. Is it running, and reachable from Home Assistant?"
@@ -77,24 +77,24 @@
               "clock": "Clock"
             },
             "data_description": {
-              "chat_agent": "The conversation agent she thinks with, such as an Ollama, OpenAI, Google or Anthropic agent with Assist control on. Not GLaDOS itself.",
-              "personality": "Sends her GLaDOS persona along with every request. Turn it off only if the chat agent's own prompt already makes it GLaDOS.",
+              "chat_agent": "An Ollama, OpenAI, Google or Anthropic agent with Assist on. Not GLaDOS itself.",
+              "personality": "Sends her persona with every request. Off only if the agent's own prompt is already GLaDOS.",
               "home_town": "Where the house is, for her remarks and local searches. Optional.",
               "voice_agent": "A separate agent that rewrites announcements in her voice. Empty: the chat agent does it.",
-              "search_agent": "A conversation agent that can search the web, such as Google Gemini with search on. She asks it for anything current. Empty: no web search.",
-              "house_notes": "What only this house knows, in a few short sentences: pets, nicknames for devices, habits. Added to her tool instructions.",
-              "room_devices": "With every request, the devices exposed to voice assistants in the room she's spoken to, with their states. For the rest of the house she searches (by name, alias, room or kind) instead of reading a list of everything.",
-              "own_control": "On, off, brightness, temperature and covers through her own tool, for devices exposed to voice assistants. Then you can switch off the Assist API on your chat agent and save its long list of every device. Never locks or alarms.",
-              "live_house": "Gives her a short live summary with every request: who is home and where, each room's climate, open windows, the weather, alarms, leave times and the next calendar items. Turn off if the chat agent's own prompt already has a live list.",
-              "not_people": "Person entities that are not someone: a wall tablet, a guest login. Everyone else with a phone or a login is looked after, so a new roommate counts from day one.",
-              "character": "Who runs the house. GLaDOS: herself. Ship's computer: calm, courteous and always watching, like the computer of a long-haul spaceship. Butler: polite, with a raised eyebrow. These have their own lines. Plain: a friendly, no-nonsense assistant without jokes. Custom: the personality you describe below. Safety warnings stay plain and clear in every character.",
-              "custom_character": "For Custom: describe the personality in a few sentences, such as: a polite English butler who is quietly proud of the house. Her fixed lines are rewritten in it.",
-              "backup_agents": "Used in this order when the chat agent is down, slow or failing: another Ollama server, or a cloud agent (OpenAI, Gemini, Anthropic). One that fails is skipped for five minutes. When all are down, Home Assistant's own assistant still handles lights, timers and the time.",
-              "switch_voice": "When a part of a satellite's voice assistant is down (speech-to-text, the agent or the voice, such as Whisper, Ollama or Piper on a computer that is off), she moves that satellite to a voice assistant that works, and back once the original has worked for three minutes. Choosing another assistant by hand ends it.",
-              "backup_pipeline": "The voice assistant to move to. Empty: the first one that works, preferring one that talks to GLaDOS.",
-              "core_notices": "When satellites move to the backup voice assistant, the Announcer reports once that the central core is offline, and later that it is back. Never while someone sleeps, and at most every six hours.",
-              "teasing": "How hard the jokes may be. Automatic: as usual, but gentle while a child under 13 is at home (from a birthday in their profile), on a day with a funeral or memorial in the calendar, and after someone says go easy on me. Gentle: never about dying, bodies, age or being stupid.",
-              "language": "The language she speaks. Empty: the language of your preferred voice assistant's voice. Her lines are written in English; for another language the chat agent translates them, and smoke, gas and water warnings are built in for Dutch, German, French, Spanish, Italian and Portuguese.",
+              "search_agent": "An agent that can search the web, such as Gemini. Empty: no web search.",
+              "house_notes": "A few short sentences only this house knows: pets, device nicknames, habits.",
+              "room_devices": "Sends the devices of the room she's spoken to with each request.",
+              "own_control": "She switches lights, climate and covers herself. Never locks or alarms.",
+              "live_house": "Sends a short live summary with each request: who's where, climate, weather, calendar.",
+              "not_people": "Person entities that aren't a person, such as a wall tablet.",
+              "character": "Who runs the house. Safety warnings stay plain in every character.",
+              "custom_character": "For Custom: a few sentences, such as: a polite English butler.",
+              "backup_agents": "Used in order when the chat agent fails.",
+              "switch_voice": "Moves a satellite to a working voice assistant when part of its own is down, and back later.",
+              "backup_pipeline": "The one to move to. Empty: the first that works.",
+              "core_notices": "The Announcer says when the core goes offline and when it's back.",
+              "teasing": "Automatic goes gentle with a young child home, on hard days, or when asked.",
+              "language": "Empty: your voice assistant's language.",
               "clock": "How she says the time. Automatic: what your country uses."
             }
           },
@@ -119,21 +119,21 @@
               "volume_steps": "Satellite volume through the day"
             },
             "data_description": {
-              "announcer_voice": "The facility Announcer's text-to-speech voice: pick one from the list. Empty: her own voice reads the notices.",
+              "announcer_voice": "Empty: her own voice reads the notices.",
               "beep_in": "A sound played before she speaks: pick it from your media. Empty: no beep.",
               "beep_out": "A sound played after she speaks. Empty: no beep.",
-              "speaking_schedule": "She only speaks up unprompted while this schedule is on. Empty: any time, still never while someone sleeps.",
-              "duck_volume": "While a voice satellite listens or speaks, speakers playing in its room go down to this volume, then back to their own. 0: off.",
-              "quiet_while": "A TV, a console, a projector. While one is on, her own remarks stay out of its room. Everything else still comes. Something with a room counts there; something of a person (their phone, their laptop) counts where that person is; anything else counts everywhere.",
-              "focus_while": "Working: your phone's Focus, your work laptop, a meeting calendar, a switch. While one is on, only what matters comes through: the doorbell, your reminders, warnings, safety, alarms. Answers to what you ask too.",
-              "speak_when_near": "Unprompted lines (reminders, notices, nudges) only in a room where a presence sensor sees someone, or where a room tracker such as Bermuda has held long enough. Otherwise reminders and leave times go to the phone. Alarms and the safety alarm always sound. Homes with neither presence sensors nor room trackers are not affected.",
-              "room_settle_seconds": "How long a room tracker must keep someone in a room before it counts, so a guess flipping between floors on the stairs does not.",
-              "near_metres": "Optional: their device must also be this close to the room's scanner. 0: distance not used (Bermuda's distance is often noisy).",
-              "night_volume": "During the night, the speaker of every voice satellite goes down to this volume if it is louder, and back to its own day volume in the morning unless someone changed it. 0: never touched.",
+              "speaking_schedule": "She speaks up unprompted only while this is on.",
+              "duck_volume": "Speakers in a listening satellite's room drop to this volume. 0: off.",
+              "quiet_while": "While a TV, console or projector is on, she stays quiet in its room.",
+              "focus_while": "While one is on, only important things come through.",
+              "speak_when_near": "Unprompted lines only where someone is detected; otherwise to the phone.",
+              "room_settle_seconds": "How long someone must stay in a room before it counts.",
+              "near_metres": "Their device must also be this close. 0: off.",
+              "night_volume": "Satellite speakers go down to this at night. 0: off.",
               "night_volume_from": "When the night volume starts.",
               "night_volume_until": "When the day volume comes back.",
-              "announcer": "The facility Announcer reads facts (the morning report, reminders, CO2, alarms) in its own voice and format. Off: the main character says them itself, without the Attention and Thank you.",
-              "volume_steps": "Times and volumes, such as: 08:00 35, 11:00 60, 21:30 35, 23:00 7. At each time the voice satellites' speakers get that volume; a change by hand stays until the next time. Empty: the night volume below."
+              "announcer": "The Announcer reads facts in its own voice. Off: she says them herself.",
+              "volume_steps": "Times and volumes, e.g. 08:00 35, 21:30 35, 23:00 7. Empty: the night volume."
             }
           },
           "warnings": {
@@ -160,24 +160,24 @@
               "calls": "Quiet during a phone call"
             },
             "data_description": {
-              "co2_alerts": "Warn in the room when the air goes stale (1000 ppm) or critical (1500 ppm), and when a window stays open in the cold. Announcer: the facility Announcer warns and GLaDOS replies. GLaDOS: she warns on her own.",
+              "co2_alerts": "Warn when the air goes stale or a window stays open in the cold.",
               "co2_reminder_minutes": "Remind again after this many minutes while the air stays bad. 0: no reminder.",
-              "co2_max_reminders": "How many reminders, at most, until the air has been fresh again. Saying \"I know, I'm keeping it closed\" stops them sooner. A rise to critical is always said.",
-              "cold_outside_below": "Below this outside temperature, a window open for 20 minutes gets a reminder, once per opening; in an empty room, she tells whoever is home.",
-              "safety_alarm": "Smoke, gas, carbon monoxide or a water leak (any sensor of that kind): the Announcer warns on every speaker, past every quiet rule, and every occupant's phone gets it. Repeats until it clears; then the all-clear.",
-              "fire_risk": "Anything labelled glados_fire_risk (a soldering iron, a space heater) on past its own Fire risk limit. Its Fire risk select says what then: warn in its room and switch off a while later (default), only warn, or switch off straight away. At night, or when she must stay quiet, she switches it off and tells the phones.",
-              "fire_risk_grace": "With a device's Fire risk select on Warn, then switch off: minutes after her warning before she switches it off and tells the phones.",
-              "bed_warm_above": "An electric blanket or heated mattress (named blanket, mattress, deken, …, labelled heating) switched on while its room is this warm: she says so, and mentions the air conditioning if the room has one. An open window never switches a bed warmer off: it warms the bed, not the air.",
+              "co2_max_reminders": "Most reminders until the air is fresh again.",
+              "cold_outside_below": "Below this, a window open for 20 minutes gets a reminder.",
+              "safety_alarm": "Smoke, gas, CO or water: warns on every speaker and phone until it clears.",
+              "fire_risk": "Devices labeled glados_fire_risk left on too long: warn, then switch off.",
+              "fire_risk_grace": "Minutes between her warning and switching off.",
+              "bed_warm_above": "Mentions a bed warmer that's on while the room is this warm.",
               "bed_warmer_off": "On a warm night she also switches the bed warmer off again, and says so.",
-              "heat_leak_off": "A window open this many minutes while the room's heating or cooling runs: she switches it off, and puts it back when the windows are shut unless someone changed it. 0: she only remarks.",
-              "left_on_push": "Nobody home for 5 minutes: a push with what is still on (glados_left_on, glados lights) and which windows are open, with a Switch it all off button.",
-              "away_shutdown": "Still nobody home this many minutes after that push, and nobody pressed the button: she switches it all off herself and tells the phones. 0: never.",
-              "away_comfort_off": "Nobody home: heaters, air conditioning, fans and humidifiers with glados_left_on go off this many minutes after the push, before the lights and the rest. 0: together with the rest.",
-              "device_health": "A push, in the daytime, when a smoke, gas or leak sensor, a bed sensor or a voice satellite has gone offline, keeps dropping off, or when a room sensor has read exactly the same for a week.",
+              "heat_leak_off": "Minutes a window may be open with heating or cooling on before she switches it off. 0: only a remark.",
+              "left_on_push": "Nobody home: a push with what's still on or open, and a Switch it all off button.",
+              "away_shutdown": "Minutes after that push before she switches it all off herself. 0: never.",
+              "away_comfort_off": "Minutes after the push before heating and cooling go off. 0: with the rest.",
+              "device_health": "A push when a safety sensor or satellite goes offline, or a sensor gets stuck.",
               "offline_minutes": "How long a device must be offline before the push.",
-              "open_doors": "A fridge or freezer open for three minutes, an outside door for five, the garage for twenty, a window open when it starts to rain or when it is hotter outside than in, and at bedtime what is still open or not locked. Twice at most; a door you leave open on purpose she stops mentioning. The label GLaDOS door marks any outside door, GLaDOS ignore leaves a sensor alone.",
-              "low_batteries": "One push in the daytime when batteries that you have to replace are low, and one more when they are nearly empty. Never more than twice.",
-              "calls": "While your phone is on a call (the Home Assistant app on Android reports it) or a desk phone's \"on a call\" sensor is on, the music in that room pauses and she says nothing there. The music plays again after."
+              "open_doors": "Fridge, doors, garage and windows left open, and what's still open at bedtime.",
+              "low_batteries": "A push when replaceable batteries run low.",
+              "calls": "During a phone call, music in that room pauses and she stays quiet."
             }
           },
           "initiative": {
@@ -198,18 +198,18 @@
               "learn_habits": "Learn habits"
             },
             "data_description": {
-              "comfort_offers": "When someone has settled in a room that is too cold or warm and its heater or cooler is off, she asks whether to switch it on and listens for yes or no. A no holds for the day.",
+              "comfort_offers": "Offers to switch on heating or cooling when a room is too cold or warm.",
               "cold_below": "Room temperature below which she offers heat.",
               "warm_above": "Room temperature above which she offers cooling.",
               "settled_minutes": "Minutes in a room before she offers, so not for someone passing through.",
-              "facility_notices": "Rare, true notices by the Announcer (at most one every three days), and once a night an hour past bedtime with the lights on.",
+              "facility_notices": "Rare notices by the Announcer, and a late-night lights-on reminder.",
               "idle_remarks": "Once a day at a random moment, one unprompted remark about what is going on.",
-              "household_remarks": "Now and then a remark about what is really going on: someone is at work while you are home, everyone is back, nobody has been out on a fine day, the first frost, the clocks changing, her hundredth day, and a report on the first of the month. Where someone is, is only ever out, work, school or the gym.",
-              "weekly_report": "On Sunday evening, the Announcer reads the week's results: each person's sleep, and how often she spoke.",
-              "talkative": "How often she speaks up for no practical reason. Rarely: about twice a week. Normal: about twice a day. Chatty: several times a day. Warnings and reminders are not affected.",
-              "talk_back": "After a remark about the household, the satellite listens, so you can answer back. Only on satellites that can; a television nearby may answer for you.",
-              "panel": "Shows what she said and why she stayed quiet, the rooms, sleep and the modules. Only administrators see it.",
-              "learn_habits": "When you switch on the same light, switch or fan on most days, as you enter a room or around the same time, she offers to do it, and after three times yes asks whether to do it by herself. When you switch lights off right after putting your phone on its charger at night, she asks to take that over. At most one question a day; a no is remembered, and you can change your mind later by asking her about the habits she learned."
+              "household_remarks": "Now and then a remark about what's going on in the house.",
+              "weekly_report": "Sunday evening: the week's sleep and how often she spoke.",
+              "talkative": "How often she speaks up for no reason. Warnings aren't affected.",
+              "talk_back": "After a remark, the satellite listens so you can answer.",
+              "panel": "What she said and why, the rooms, sleep and modules. Administrators only.",
+              "learn_habits": "Offers to take over things you do every day. At most one question a day."
             }
           },
           "days": {
@@ -228,16 +228,16 @@
               "warm_up_offer": "Offer to warm up before you're back"
             },
             "data_description": {
-              "reminders": "To-dos with a due time on each person's own list and the shared To-do list, said in their room when due, or sent to their phone. What comes due while they sleep goes to the phone and is also said after they wake. Turn off if an automation already does this.",
-              "leave_heads_up_minutes": "Minutes before a person's leave time that the Announcer gives a heads-up. At the time itself it says leave now, with what is still on and open. 0: only leave now.",
+              "reminders": "To-dos with a due time, said in the person's room or sent to their phone.",
+              "leave_heads_up_minutes": "Minutes before someone's leave time for a heads-up. 0: only at the time.",
               "routine_minutes": "Minutes from alarm to the door, for people without their own Morning routine helper.",
-              "alarm_backup_minutes": "A morning alarm on a phone that has not been dismissed by then, or a phone that is off or never showed the alarm, rings on the room's speaker.",
-              "event_heads_up_minutes": "Minutes before a timed calendar event starts that she says so. An event's own reminder wins, written in its title or description: \"remind 30m\", \"remind 1h\", \"⏰ 45\"; \"no reminder\" for none. 0: only events with their own reminder.",
+              "alarm_backup_minutes": "A phone alarm not dismissed by then rings on the room's speaker.",
+              "event_heads_up_minutes": "Minutes before a calendar event that she says so. 0: only events with their own reminder.",
               "event_travel_minutes": "Added for an event with a location, said as time to leave.",
-              "tomorrow_at_bedtime": "The \"bedtime in an hour\" nudge names tomorrow's appointments from their own and the shared calendars. Off: only events that ask, with \"remind night before\" in their title or description.",
-              "welcome_home": "Coming home after at least an hour away: how long they were gone, the reminders that came due while they were out, and what is still on or open.",
-              "usual_leave": "She notes when each of you leaves in the morning. Leave at about the same time on the same weekday a few weeks running, and on that day she gives the heads-up before it, without a leave time set. Spoken only, never on a holiday, and it rests if you keep staying home.",
-              "warm_up_offer": "On a cold day, 45 minutes before you usually come home (she learns when), your phone asks whether to warm up the house, or your own room when others are home. Only the button switches the heating on."
+              "tomorrow_at_bedtime": "The bedtime nudge names tomorrow's appointments.",
+              "welcome_home": "Coming home after an hour or more: what came due and what's still on.",
+              "usual_leave": "Learns when each of you usually leaves and gives a heads-up.",
+              "warm_up_offer": "On cold days, offers to warm up the house before you usually come home."
             }
           },
           "nights": {
@@ -258,17 +258,17 @@
               "charge_below": "Charge below"
             },
             "data_description": {
-              "morning_greeting": "After a morning alarm, once they are out of bed, or the first time a light goes on in their room: the Announcer's morning report (how long they were in suspension, the time, today's appointments, the weather, anything that changes plans). Lights labelled glados_wakeup fade on while it is dark. Turn off if an automation already does this.",
-              "glados_mornings": "GLaDOS doesn't do mornings. When it matters: one remark after the report, only about something worth it (a short night, an appointment, rain, a delivery, replacement buses). Always: a remark every morning. Never: the Announcer alone.",
+              "morning_greeting": "The Announcer's morning report once someone is up.",
+              "glados_mornings": "When she adds a remark after the morning report.",
               "birthday_song": "A sound played before the birthday greeting: pick it from your media. Empty: no song.",
-              "birthday_names": "Other names a person's birthday appears under in the calendar, as person: names; such as morgan: Robin, Morgan; alex: Lex. Their own name always counts.",
-              "bedtime_nudges": "Per person, in their room: an hour before bedtime, at bedtime, and the Announcer's last call when the lights are still on. Bedtime is their next morning alarm minus the sleep goal. Turn off if an automation already says these.",
-              "sleep_goal_hours": "Hours of sleep before a morning alarm: sets bedtime. Each person's own Sleep goal entity overrides it.",
+              "birthday_names": "Other names in the calendar, as person: names, e.g. alex: Lex.",
+              "bedtime_nudges": "An hour before bedtime, at bedtime, and a last call.",
+              "sleep_goal_hours": "Sets bedtime from the morning alarm.",
               "minimum_sleep_hours": "Hours of sleep below which it is last call.",
-              "bedtime_steps": "When someone's nights started later than their bedtime this week, she nudges towards 15 minutes earlier than their habit instead, and moves on each time they keep it, until the real bedtime. Off: always the real bedtime.",
-              "usual_bedtime": "Bedtime on nights without a morning alarm. Each person's own Usual bedtime entity overrides it. Empty: no nudges then.",
+              "bedtime_steps": "Moves bedtime earlier 15 minutes at a time instead of all at once.",
+              "usual_bedtime": "Bedtime on nights without an alarm. Empty: no nudges.",
               "bedtime_sensor": "Optional: a timestamp sensor with the time to be asleep, mentioned in the bedtime briefing.",
-              "keep_charged": "Battery sensors of other devices to charge overnight, such as a laptop or tablet. At bedtime she mentions one that is low and off the charger. Phones with an alarm are watched anyway.",
+              "keep_charged": "Other batteries to charge overnight, such as a laptop.",
               "charge_below": "Battery level under which a device off the charger is mentioned at bedtime."
             }
           }
@@ -280,7 +280,7 @@
   "services": {
     "clean_text": {
       "name": "Clean text for speech",
-      "description": "Makes text safe for the text-to-speech voice: emoji, quotes and markdown removed, units and minus signs spelled out.",
+      "description": "Makes text ready for the voice: no emoji or markdown, units spelled out.",
       "fields": {
         "text": {
           "name": "Text",
@@ -308,7 +308,7 @@
     },
     "room_context": {
       "name": "Room context",
-      "description": "Everything about one room: people, occupancy, sleep, quiet, climate, windows, heaters, coolers and free voice satellites.",
+      "description": "Everything about one room: people, sleep, climate, windows and satellites.",
       "fields": {
         "area": {
           "name": "Area",
@@ -318,7 +318,7 @@
     },
     "announce": {
       "name": "Announce",
-      "description": "Says something unprompted in the right room, only when polite. GLaDOS rewrites the facts; the Announcer reads them as written.",
+      "description": "Says something unprompted in the right room, when polite.",
       "fields": {
         "facts": {
           "name": "Facts",
@@ -356,7 +356,7 @@
     },
     "who": {
       "name": "Who",
-      "description": "Works out which person is meant (a name, the user asking, or the only one home) and returns their room, phones, leave time, routine minutes and own list.",
+      "description": "Works out which person is meant and returns their details.",
       "fields": {
         "person": {
           "name": "Person",
@@ -390,7 +390,7 @@
     },
     "test_announcement": {
       "name": "Test announcement",
-      "description": "Plays the CO2 warning once, as it would sound: the beeps, the voices and the lines, for the room's real reading or a pretend one. Still quiet while someone sleeps.",
+      "description": "Plays the CO2 warning once, as it would sound.",
       "fields": {
         "satellite": {
           "name": "Satellite",
@@ -412,7 +412,7 @@
     },
     "briefing": {
       "name": "Briefing",
-      "description": "The bedtime briefing for tomorrow, or with morning on, the rest of today: calendar, alarms, leave times, phones that need charging, bedtime and weather. Returns the facts and, unless plain, the two or three that matter in her voice.",
+      "description": "Tomorrow's briefing, or with morning on, the rest of today.",
       "fields": {
         "morning": {
           "name": "Morning",
@@ -430,7 +430,7 @@
     },
     "greet": {
       "name": "Greet",
-      "description": "The morning greeting for one person now, as it would sound. Greets again even if they were greeted today.",
+      "description": "Plays one person's morning greeting now.",
       "fields": {
         "person": {
           "name": "Person",
@@ -517,7 +517,7 @@
   "issues": {
     "module_moved": {
       "title": "{name} is now a module",
-      "description": "{name} used to be part of GLaDOS. It is now a module, so houses without it carry nothing extra. Your house has what it needs, so you probably want it: open GLaDOS in the sidebar, then Cores, and install {name}. Your settings carry over. This notice goes away once it is installed."
+      "description": "{name} is now a separate module. Install it from GLaDOS → Cores; your settings carry over."
     },
     "two_personas_on": {
       "title": "GLaDOS has two personas",
@@ -525,7 +525,7 @@
         "step": {
           "confirm": {
             "title": "One GLaDOS",
-            "description": "Your chat agent has its own GLaDOS prompt, and she sends her own character with every request too. Two characters that disagree make her less consistent.\n\nFix: the chat agent's own prompt is cleared, and her character is used. The old prompt is kept in her memory under \"agent prompt before\", so you can put it back."
+            "description": "Your chat agent has its own GLaDOS prompt, and she sends hers too.\n\nFix: the agent's prompt is cleared and hers is used. The old one is kept in her memory under \"agent prompt before\"."
           }
         },
         "abort": {
@@ -539,7 +539,7 @@
         "step": {
           "confirm": {
             "title": "Use her character",
-            "description": "\"Add her personality\" is off, and your chat agent plays GLaDOS from its own prompt. So her memories of Aperture, what she knows this house can do, and her rules for speaking never reach it.\n\nFix: her personality is switched on, and the chat agent's own prompt is cleared. The old prompt is kept in her memory under \"agent prompt before\", so you can put it back."
+            "description": "\"Add her personality\" is off, so her memories and rules never reach the chat agent.\n\nFix: her personality is switched on and the agent's own prompt is cleared. The old one is kept in her memory under \"agent prompt before\"."
           }
         },
         "abort": {
