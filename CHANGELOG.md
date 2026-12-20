@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.3
+
+### Fixed
+- Her page no longer reads files while Home Assistant waits, which its blocking-call check could warn about.
+
 ## 0.55.2
 
 ### Fixed

@@ -64,6 +64,11 @@ STATIC = "/glados_static"
 COMPONENT = "glados-panel"
 _DONE = f"{DOMAIN}_panel_static"
 _WS = f"{DOMAIN}_panel_ws"
+# Read once at import, which Home Assistant does outside the event loop; reading them later,
+# in a coroutine or websocket handler, would block it.
+_VERSION: str = json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))["version"]
+_TEXTS: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "translations" / "en.json").read_text(encoding="utf-8"))
 
 
 async def async_setup_panel(hass: HomeAssistant, options: dict[str, Any]) -> bool:
@@ -81,7 +86,7 @@ async def async_setup_panel(hass: HomeAssistant, options: dict[str, Any]) -> boo
             STATIC, str(Path(__file__).parent / "frontend"), cache_headers=False)])
         hass.data[_DONE] = True
     _register_commands(hass)
-    version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+    version = _VERSION
     current = hass.data.get(frontend.DATA_PANELS, {}).get(URL_PATH)
     if current is not None:
         # Still there from before a reload: leave it, or the open page is sent to the
@@ -444,7 +449,7 @@ async def ws_market_remove(hass: HomeAssistant, connection: websocket_api.Active
 # Her settings on the page: the same list as Configure, saved the same way ------------
 
 def _texts() -> dict[str, Any]:
-    return json.loads((Path(__file__).parent / "translations" / "en.json").read_text(encoding="utf-8"))
+    return _TEXTS
 
 
 def _form(schema: vol.Schema) -> list[dict[str, Any]]:
