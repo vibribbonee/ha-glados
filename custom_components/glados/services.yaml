@@ -51,8 +51,10 @@ announce:
       selector:
         select:
           options:
-            - glados
-            - announcer
+            - value: glados
+              label: GLaDOS
+            - value: announcer
+              label: Announcer
     glados_after:
       selector:
         text:
@@ -79,8 +81,10 @@ test_announcement:
       selector:
         select:
           options:
-            - announcer
-            - glados
+            - value: announcer
+              label: Announcer warns, GLaDOS replies
+            - value: glados
+              label: GLaDOS alone
     reminder:
       default: false
       selector:

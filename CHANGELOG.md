@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.6
+
+### Changed
+- The voice choices in the announce actions read GLaDOS, Announcer and "Announcer warns, GLaDOS replies".
+
 ## 0.55.5
 
 ### Changed
