@@ -1021,8 +1021,6 @@ form[data-section] { padding: 0 20px 16px; }
 .save button, form.add button, button[data-market] {
   font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; background: ${BLUE}; color: var(--g-card); border: 1px solid ${BLUE}; border-radius: 2px; }
 button.plain { background: var(--g-card) !important; color: var(--g-text) !important; border-color: var(--g-line) !important; }
-.market-head { padding: 16px 20px 0; border-top: 1px solid var(--g-soft); }
-.market-head h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500; }
 .warning { margin: 0 0 12px; font-size: 13px; padding: 10px 12px; border-left: 3px solid ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 12%, var(--g-card)); max-width: 760px; }
 form.add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .offer { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center;
@@ -1094,7 +1092,6 @@ details.setup .steps { white-space: pre-wrap; font-size: 13px; color: var(--g-te
 .pad { padding: 0 20px; }
 .intro { margin: 14px 0 4px; color: var(--g-muted); }
 .chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; border-radius: 10px; background: var(--g-soft); font-size: 13px; }
-.known { max-width: 340px; }
 .filehead { margin-top: 18px; }
 .filehead h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
 .file { list-style: none; margin: 8px 0; padding: 0 20px; }

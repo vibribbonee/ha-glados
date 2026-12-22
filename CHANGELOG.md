@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.7
+
+### Removed
+- Styles left over from the old module marketplace and the old "what she knows" view. Nothing looks different.
+
 ## 0.55.6
 
 ### Changed
