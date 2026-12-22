@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.55.5
+
+### Changed
+- Shorter setting hints under Configure and in setup.
+
 ## 0.55.4
 
 ### Changed
